@@ -140,7 +140,8 @@ function pubTarget(){return pubSpatial()?.target(player,pubPatrons,pubLife?.walk
 function pubFacing(type,legacy){return pubSpatial()?pubTarget()?.type===type:legacy(player);}
 function washroomSpatial(){const id=insideCubicle?'cubicle':'lavatory';return threeRenderer?.[`${id}Spatial`];}
 function washroomTarget(){return washroomSpatial()?.target(player,insideLavatory?lavatoryLife?.walker:null);}
-function useDoor(){
+let blackoutStartedAt=0;
+function useDoor(forceCubicleExit=false){
   const previousRoom=debugScene(),previousPlayer={x:player.x,z:player.z};
   let exitReaction='';
   if(insideHotel&&hotelCorridor){
@@ -174,7 +175,7 @@ function useDoor(){
     if(cubicle){
       Object.assign(player,CUBICLE.spawn);insideLavatory=false;insideCubicle=cubicle;
       const blackout=lavatoryLife.enterCubicle(cubicle);
-      if(blackout){ladiesDoorEvent?.cancel();cubicleKnock?.dispose();cubicleKnock=null;}
+      if(blackout){blackoutStartedAt=performance.now();ladiesDoorEvent?.cancel();cubicleKnock?.dispose();cubicleKnock=null;}
       const emptyLadies=blackout||(cubicle.icon==='ladies'&&lavatoryLife.emptyLadies)||(cubicle.icon==='gents'&&lavatoryLife.emptyGents);
       if(!emptyLadies&&rollBanshee(Math.random,bansheeMisses)){
         bansheeMisses=0;banshee={started:performance.now()};register.PUB_PARANORMAL_ACTIVITIES=true;playBansheeScream(audioContext,2);
@@ -190,7 +191,7 @@ function useDoor(){
     else if(washroomSpatial()?target?.type==='exit':facingLavatoryExit(player)){Object.assign(player,{x:PUB.toiletDoor.x,z:PUB.toiletDoor.z-.9,angle:Math.PI});insideLavatory=false;insidePub=true;lavatoryLife.leaveRoom();}
     else return false;
   }else if(insideCubicle){
-    if(!(washroomSpatial()?washroomTarget()?.type==='exit':facingCubicleExit(player)))return false;
+    if(!forceCubicleExit&&!(washroomSpatial()?washroomTarget()?.type==='exit':facingCubicleExit(player)))return false;
     if(cubicleKnock){
       cubicleKnock.dispose();cubicleKnock=null;exitReaction=KNOCK_EXIT_TEXT;
       lavatoryLife.wait=Math.max(lavatoryLife.wait,8);
@@ -1082,6 +1083,8 @@ function tick(now){
     riverGrateClang??=new RiverGrateClang();
     riverGrateClang.update(cameraDt,player,audioContext,Boolean(running&&!indoors()&&!playerSeat&&!ping&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!banshee&&!debugMenu?.open&&browserFocused&&!document.hidden));
   }
+  const blackoutAge=insideCubicle&&lavatoryLife?.cubicleBlackout?now-blackoutStartedAt:0;
+  if(blackoutAge>=5000)useDoor(true);
   ladiesDoorEvent?.update(elapsed,audioContext,Boolean(insideLavatory),Boolean(running&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!debugMenu?.open&&browserFocused&&!document.hidden));
   cubicleKnock?.update(elapsed,audioContext,Boolean(running&&insideCubicle&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!debugMenu?.open&&browserFocused));
   if(running&&insideArcade)arcadeLife?.update(cameraDt,player,arcadePlayerMachine,Boolean(staffTalk));
@@ -1168,7 +1171,7 @@ function tick(now){
       document.querySelector('#location').textContent=`${currentPubName} / LAVATORY`;
     }else if(insideCubicle){
       if(!playerSeat)(washroomSpatial()?.move??moveInCubicle)(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
-      document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?MIRROR_CHILD_BLACKOUT_TEXT:cubicleKnock?.text||(notice?noticeText:'');
+      document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideBlueNote){
       moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
