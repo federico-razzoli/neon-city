@@ -155,7 +155,10 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
       attribute=new THREE.BufferAttribute(new Float32Array(capacity),size);
       attribute.setUsage(THREE.DynamicDrawUsage);geometry.setAttribute(name,attribute);
     }
-    attribute.array.set(values);attribute.needsUpdate=true;
+    attribute.array.set(values);
+    attribute.clearUpdateRanges();
+    if(values.length<attribute.array.length)attribute.addUpdateRange(0,values.length);
+    attribute.needsUpdate=true;
   }
   function hitsBenchFace(x,y){
     if(!benchFace)return false;
