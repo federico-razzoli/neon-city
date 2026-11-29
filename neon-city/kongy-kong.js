@@ -55,7 +55,7 @@ export class KongyKong{
     if(this.rivetStage){
       this.rivets=Array.from({length:4},(_,i)=>RIVET_X.map(x=>({floor:i+1,x,removed:false}))).flat();
       this.bonuses=[
-        {kind:'parasol',floor:4,x:204},
+        {kind:'parasol',floor:3,x:281},
         {kind:'hat',floor:2,x:280},
         {kind:'purse',floor:1,x:364}
       ];
@@ -141,6 +141,7 @@ export class KongyKong{
     this.time-=dt;if(this.time<=0){this.die();return;}
     this.hammer=Math.max(0,this.hammer-dt);
     const p=this.player;
+    const previousX=p.x,wasWalking=!p.air&&!p.climb;
     const surfaceY=this.rivetStage?rivetY:girderY;
     const ladders=this.rivetStage?RIVET_LADDERS:KONG_LADDERS;
     const supported=(floor,x)=>{
@@ -183,7 +184,7 @@ export class KongyKong{
       }else p.y=surfaceY(p.floor,p.x);
     }
     if(this.rivetStage){
-      this.stepRivets(dt);
+      this.stepRivets(dt,previousX,wasWalking);
       return;
     }
     if(p.x>=48&&p.x<=134&&p.floor===5&&p.y<=girderY(5,p.x)+8){
@@ -223,7 +224,7 @@ export class KongyKong{
     this.won=true;this.victoryTime=0;
     if(!this.rivetStage)this.score+=1000+Math.ceil(this.time)*10;
   }
-  stepRivets(dt){
+  stepRivets(dt,previousX,wasWalking){
     const p=this.player;
     const onCentralSpan=p.x>KONG_SUPPORT_X[0]&&p.x<KONG_SUPPORT_X[1];
     if(onCentralSpan&&p.y-14<=rivetY(4)&&p.y>=rivetY(4)-51){
@@ -251,18 +252,25 @@ export class KongyKong{
         this.score+=300;
       }
     }
-    const bridge=p.walkedBridge;
-    if(bridge){
-      if(Math.abs(p.x-bridge.x)<11&&p.y>=rivetY(bridge.floor)-1)return;
-      bridge.removed=true;
+    if(!wasWalking||p.air||p.climb){
       p.walkedBridge=null;
+      return;
+    }
+    if(p.walkedBridge){
+      const {bridge,entrySide}=p.walkedBridge;
+      const offset=p.x-bridge.x;
+      if(Math.abs(offset)<11)return;
+      p.walkedBridge=null;
+      if(Math.sign(offset)===entrySide)return;
+      bridge.removed=true;
       this.score+=100;
       if(this.rivets.every(r=>r.removed)){
         this.flames=[];
         this.finishLevel();
       }
-    }else if(!p.air&&!p.climb){
-      p.walkedBridge=this.rivets.find(r=>!r.removed&&r.floor===p.floor&&Math.abs(p.x-r.x)<=5);
+    }else{
+      const bridge=this.rivets.find(r=>!r.removed&&r.floor===p.floor&&Math.abs(previousX-r.x)>5&&Math.abs(p.x-r.x)<=5);
+      if(bridge)p.walkedBridge={bridge,entrySide:Math.sign(previousX-bridge.x)};
     }
   }
   platformDrop(floor,x){
