@@ -36,4 +36,4 @@ Compare each change against the same ordinary street walk, river approach and vi
 
 ## Project status
 
-Not started.
+Initial version implemented. Both populations activate at 288 units and retire at 320 units. Dormant pedestrians retain their route state while their chunk stays loaded. Traffic admits incoming stream cars at the active boundary. Frame-time savings and the smaller radii proposed above still need measurement.

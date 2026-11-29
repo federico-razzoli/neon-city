@@ -1,3 +1,4 @@
+import {pedestrianArea,withinArea} from './population-area.js';
 import {ageCarriedIceCreams} from './river-ice-cream.js';
 import {iceCreamVanSolid,iceCreamVanFloor} from './ice-cream-vans.js';
 /*
@@ -418,6 +419,50 @@ export const NEWSPAPERS = ['DAILY BUGLE', 'NEON NEWS', 'THE RECORD'];
 const signs = ['DISCO', 'HOTEL', 'COCKTAILS', 'NEON PUB', 'PARADISE', 'BLUE NOTE', 'DREAMS', 'ARCADE', 'MIDNITE BOOKS', 'CLUB 87'];
 const neon = ['#ff46b5', '#55e8ef', '#af78ff', '#ffbc57'];
 export class City {
+  // Keep dormant identities with their loaded route. The worker still generates
+  // the same population with the same random draws, including on a revisit.
+  updatePopulation(centre,time,speaker){
+    const last=this.populationCheck;
+    if(last&&time>=last.time&&time-last.time<.5&&withinArea(centre.x,centre.z,last,4))return;
+    this.populationCheck={x:centre.x,z:centre.z,time};
+    for(const chunk of this.chunks.values()){
+      const firstVisit=!chunk.populationInitialized;
+      chunk.populationInitialized=true;
+      const dormant=chunk.dormantPeople;
+      // An ordinary pavement loop stays inside its block. Only boundary
+      // blocks and the river's multi-block routes need individual positions.
+      const farX=(chunk.x+(centre.x<(chunk.x+.5)*BLOCK?1:0))*BLOCK;
+      const farZ=(chunk.z+(centre.z<(chunk.z+.5)*BLOCK?1:0))*BLOCK;
+      if(!chunk.river&&!dormant?.length&&withinArea(farX,farZ,centre,pedestrianArea.activate))continue;
+      const waking=[];
+      for(const walker of dormant??[]){
+        const at=pedestrian(chunk,walker,time);
+        if(withinArea(at.x,at.z,centre,pedestrianArea.activate))waking.push(walker);
+      }
+      if(waking.length){
+        const occupied=this.pedestrians(time);
+        for(const walker of waking){
+          const at=pedestrian(chunk,walker,time);
+          if(occupied.some(other=>Math.abs((other.ground??0)-(at.ground??0))<1.5&&
+              Math.hypot(other.x-at.x,other.z-at.z)<PERSON_CLEARANCE))continue;
+          chunk.people.push(walker);
+          dormant.splice(dormant.indexOf(walker),1);
+          occupied.push(at);
+        }
+      }
+      for(let i=chunk.people.length-1;i>=0;i--){
+        const walker=chunk.people[i];
+        if(walker===speaker||walker.crossing||walker.detour||walker.yielding||
+            walker.iceCream||walker.riverMotion?.mode==='ice-cream')continue;
+        const at=pedestrian(chunk,walker,time);
+        if(withinArea(at.x,at.z,centre,firstVisit?pedestrianArea.activate:pedestrianArea.retire))continue;
+        walker.walkTime??=time;
+        (chunk.dormantPeople??=[]).push(walker);
+        chunk.people.splice(i,1);
+      }
+    }
+  }
+
   constructor(seed = Date.now()) {
     this.rng = random(seed); this.chunks = new Map();
     this.startPark = START_PARKS[Math.floor(this.rng() * START_PARKS.length)];
@@ -1074,7 +1119,7 @@ export function traffic(chunk,time) {
     // Relative weights: normal 10, London taxi 1, hippie van 1, Mercedes 1.
     const model=appearance()*13;
     const type=model<1?'taxi':model<2?'hippie-van':model<3?'mercedes':'normal';
-    cars.push({x:chunk.x*64+(axis?t:dir*3),z:chunk.z*64+(axis?-dir*3:t),axis,dir,type,color:['#e94054','#397fe0','#f173bc','#43c18b'][Math.floor(colour*4)]});
+    cars.push({stream:`${axis}:${dir}:${lane}:${carId}`,x:chunk.x*64+(axis?t:dir*3),z:chunk.z*64+(axis?-dir*3:t),axis,dir,type,color:['#e94054','#397fe0','#f173bc','#43c18b'][Math.floor(colour*4)]});
   }
   return cars;
 }

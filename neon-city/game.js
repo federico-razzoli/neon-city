@@ -1144,7 +1144,8 @@ function tick(now){
       if(activeCompanion.gone)activeCompanion=null;
     }
     if(insideBookshop||insideBlueNote){
-      roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[]);
+      city.updatePopulation(streetPosition,time);
+      roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[],streetPosition);
       city.advancePedestrians(dt,{x:currentVenue.x+currentVenue.w/2,z:currentVenue.z+currentVenue.d/2},time,null,roadTraffic);
     }
     if(insidePub){
@@ -1205,6 +1206,7 @@ function tick(now){
       document.querySelector('#location').textContent=hotelCorridor?`HOTEL / FLOOR ${hotelStairs.floor} / CORRIDOR`:hotelStorage?'HOTEL / FLOOR 2 / STORAGE':hotelStairs?`HOTEL / FLOOR ${hotelStairs.floor} / STAIRWELL`:'HOTEL / LOBBY';
     }else{
     const companionBody=companionIn('street'),companionBlocks=companionBody?[companionBody]:[];
+    city.updatePopulation(player,time,walkerTalk.walker);
     const people=[...city.pedestrians(time-dt),...companionBlocks];
     const bumped=[],bumpedCars=[];
     const bumpedPedestrian=!playerSeat&&city.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,people,bumped,roadTraffic.cars,bumpedCars);
@@ -1220,7 +1222,7 @@ function tick(now){
     parkBirds.update(audioContext,parkVolume(player,city.chunks.values()),dt);
     const streetPlayer=player.riverWalk?null:player;
     // Companions stop traffic only on crossings.
-    const cars=roadTraffic.update(city.chunks.values(),time,dt,streetPlayer,[...(city.crossingPeople?.()??[]),...companionBlocks]);
+    const cars=roadTraffic.update(city.chunks.values(),time,dt,streetPlayer,[...(city.crossingPeople?.()??[]),...companionBlocks],player);
     if(hornWarning.update(dt,streetPlayer,cars))playHorn(audioContext);
     // Waiting cars remain solid even while their warning is on cooldown.
     for(const c of cars)if(c.waiting&&!player.riverWalk){
@@ -1273,7 +1275,8 @@ function tick(now){
   const ambient=!running&&!started&&!start.disabled&&!indoors();
   if(ambient){
     time+=dt;
-    roadTraffic.update(city.chunks.values(),time,dt,player,city.crossingPeople?.()??[]);
+    city.updatePopulation(player,time);
+    roadTraffic.update(city.chunks.values(),time,dt,player,city.crossingPeople?.()??[],player);
     city.advancePedestrians(dt,player,time,null,roadTraffic);
   }
   if(running&&!ping&&!staffTalk&&!inventoryBox.open&&!pubMenu.open&&!banshee)startFollowup();
