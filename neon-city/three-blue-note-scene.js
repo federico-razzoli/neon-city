@@ -205,10 +205,14 @@ function drawInstrumentShop({box,quad,face}){
     face([{x,y,z},{x,y,z:z+w},{x,y:y+h,z:z+w},{x,y:y+h,z}],color);
   }
   const colors=['#ad4936','#e0ad55','#438781','#67394b'];
+  const steelSide=[[-.06,.64],[-.14,.62],[-.20,.58],[-.225,.52],[-.22,.46],
+    [-.19,.41],[-.17,.37],[-.17,.33],[-.19,.29],[-.245,.23],[-.28,.17],
+    [-.29,.10],[-.28,.04],[-.25,-.015],[-.19,-.055],[-.11,-.078]];
+  const steelOutline=[[0,.645],...steelSide,[0,-.085],...steelSide.slice().reverse().map(([x,y])=>[-x,y])];
   for(let i=0;i<12;i++){
     // Facing this wall from the shop, the lowest x is on the right.
-    const x=1+i*1.25,bass=i>=8,steel=i===0,y=floor+1;
-    const outline=[[-.10,.64],[-.22,.70],[-.25,.48],[-.16,.33],[-.28,.18],[-.27,.03],
+    const x=1+i*1.25,bass=i>=8,steel=i===0,y=floor+(bass?.925:1);
+    const outline=steel?steelOutline:[[-.10,.64],[-.22,.70],[-.25,.48],[-.16,.33],[-.28,.18],[-.27,.03],
       [-.16,-.08],[.13,-.08],[.27,.02],[.28,.18],[.16,.35],[.24,.53],[.22,.64],[.10,.53]];
     // Fan triangles keep the cutaways on either side of the neck.
     const point=([dx,dy])=>({x:x+dx,y:y+dy,z:.31});
@@ -225,8 +229,22 @@ function drawInstrumentShop({box,quad,face}){
       }
       for(const offset of [-.09,-.045,.045,.09])
         box(x+offset-.009,y+.15,.317,.018,.14,.002,'#506165');
+    }else{
+      // Negative x is the viewer's right on this display wall.
+      for(const [dx,dy] of [[-.166,.17],[-.166,.065]]){
+        const rim=Array.from({length:10},(_,n)=>{
+          const angle=n*Math.PI/5;
+          return {x:x+dx+.027*Math.cos(angle),y:y+dy+.027*Math.sin(angle),z:.312};
+        });
+        const cap=rim.map(p=>({...p,z:.343}));
+        for(let n=0;n<rim.length;n++){
+          const next=(n+1)%rim.length;
+          face([rim[n],rim[next],cap[next],cap[n]],'#393735');
+        }
+        face(cap,'#d4c9ae');
+      }
     }
-    const neck=bass?1.12:.85;
+    const neck=bass?1.27:.85;
     box(x-.055,y+.48,.26,.11,neck,.07,'#aa7950');
     box(x-.08,y+.48+neck,.26,.16,.21,.07,'#d6ad70');
     box(x-.11,y+.2,.31,.22,.06,.03,'#e1d9cb');
@@ -504,18 +522,29 @@ export function createBlueNoteScene({streetScene}={}){
     const loader=new THREE.TextureLoader();
     const posters=[];
     const [upper]=blueNoteStairs;
-    let left=upper.x+.24;
-    for(const [band,aspect] of [['fault-choir',2/3],['paper-satellites',2/3],['radioactive-cows',3/4]]){
+    function addPoster(band,width,height,x,y,z,rotation=0){
       const texture=loader.load(new URL(`./assets/blue-note-${band}.png`,import.meta.url).href);
       texture.colorSpace=THREE.SRGBColorSpace;
       const poster=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
-      const height=2.3,width=height*aspect;
       poster.scale.set(width,height,1);
-      poster.position.set(left+width/2,2.95,-upper.z+stairWallThickness+.012);
+      poster.position.set(x,y,z);
+      poster.rotation.y=rotation;
       scene.add(poster);
       posters.push(poster);
+    }
+    let left=upper.x+.24;
+    for(const [band,aspect] of [['fault-choir',2/3],['paper-satellites',2/3],['radioactive-cows',3/4]]){
+      const height=2.3,width=height*aspect;
+      addPoster(band,width,height,left+width/2,2.95,-upper.z+stairWallThickness+.012);
       left+=width+.20;
     }
+    // Face the approaching player from the end wall at the basement stair turn.
+    const landingPosters=['tin-pan-riot','radioactive-cows-cowbell','night-ferry'];
+    const landingWidth=blueNoteStairs[1].z+blueNoteStairs[1].d-upper.z;
+    landingPosters.forEach((band,i)=>{
+      const z=upper.z+(i+.5)*landingWidth/landingPosters.length;
+      addPoster(band,1.12,1.68,upper.x+upper.w-.012,1.6-flightDrop,-z,-Math.PI/2);
+    });
     const material=new THREE.MeshBasicMaterial({color:'#7295aa',transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
     const cabinetGlass=new THREE.Mesh(geometry,material);
     cabinetGlass.scale.set(pedalCase.w-.12,pedalCase.h-.38,1);
