@@ -129,7 +129,7 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
     },
     drawCharacterCard({position:p,height,width,type,frame,back,variant,seated=false,iceCreamStage,iceCreamFlavour}){
       if(exteriorVisible&&!exteriorVisible(p.x-width/2,p.y,p.z-width/2,p.x+width/2,p.y+height,p.z+width/2))return;
-      const v=culling.transform(p);if(v.z<.3||v.z>105)return;
+      const depth=culling.depthAt(p.x,p.y,p.z);if(depth<.3||depth>105)return;
       let mesh=cardMeshes[cardCount];
       const geometry=cards.geometry(type,frame,back,variant,seated);
       if(!mesh){mesh=new THREE.Mesh(geometry,cards.material);mesh.name='street-character-card';cardMeshes.push(mesh);scene.add(mesh);}
@@ -140,7 +140,7 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
     },
     billboard({position:p,height,width,image,getImage}){
       if(exteriorVisible&&!exteriorVisible(p.x-width/2,p.y,p.z-width/2,p.x+width/2,p.y+height,p.z+width/2))return;
-      const v=culling.transform(p);if(v.z<.3||v.z>105)return;
+      const depth=culling.depthAt(p.x,p.y,p.z);if(depth<.3||depth>105)return;
       image??=getImage();
       const dx=Math.cos(view.position.angle)*width/2,dz=-Math.sin(view.position.angle)*width/2;
       face([{x:p.x-dx,y:p.y,z:p.z-dz,u:0,v:image.height},{x:p.x+dx,y:p.y,z:p.z+dz,u:image.width,v:image.height},{x:p.x+dx,y:p.y+height,z:p.z+dz,u:image.width,v:0},{x:p.x-dx,y:p.y+height,z:p.z-dz,u:0,v:0}],'#ffffff',image);

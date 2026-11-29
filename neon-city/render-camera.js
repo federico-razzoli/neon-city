@@ -49,11 +49,15 @@ export function createRenderCamera({width:W=640,height:H=360,focal:F=355,horizon
     }
     return true;
   }
+  function depthAt(x,y,z){
+    const forward=(x-player.x)*cameraSin+(z-player.z)*cameraCos;
+    return forward*pitchCos+(y-eye)*pitchSin;
+  }
   function camera(v){
     const dx=v.x-player.x,dz=v.z-player.z,y=v.y-eye,z=dx*cameraSin+dz*cameraCos;
     return {x:dx*cameraCos-dz*cameraSin,y:y*pitchCos-z*pitchSin,z:z*pitchCos+y*pitchSin,u:v.u||0,v:v.v||0};
   }
   function project(v){return {x:W/2+v.x*F/v.z,y:horizon-v.y*F/v.z};}
   function clip(vertices){const out=[];for(let i=0;i<vertices.length;i++){const a=vertices[i],b=vertices[(i+1)%vertices.length],ai=a.z>=near,bi=b.z>=near;if(ai)out.push(a);if(ai!==bi){const t=(near-a.z)/(b.z-a.z),v={};for(const k of ['x','y','z','u','v'])v[k]=a[k]+(b[k]-a[k])*t;out.push(v);}}return out;}
-  return {set:prepareCamera,transform:camera,project,clip,boundsVisible};
+  return {set:prepareCamera,transform:camera,depthAt,project,clip,boundsVisible};
 }
