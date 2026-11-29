@@ -53,6 +53,8 @@ import {hotelHIsDim,dimHotelH,drawHotel,hotelLook} from './hotel.js?v=park-entra
 // generators may reuse scratch arrays once face() returns.
 export function createWorldScene(renderer,{reduced=false}={}){
   const {boundsVisible,quad,box}=renderer;
+  const visibleChunks=[];
+  const streetViewDistanceSq=170*170,riverViewDistanceSq=RIVER_VIEW_DISTANCE*RIVER_VIEW_DISTANCE;
   let player,eye,windowView,playerSeat,running,time,
     insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
@@ -204,6 +206,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
     }
   }
   function renderScene(){
+    visibleChunks.length=0;
     renderer.beginFrame({position:player,eye,pitch:windowView?.pitch??playerSeat?.pitch??0,indoors});
     if(insideArcade){
       renderer.beginPass();drawArcadeInterior({face,quad,box});
@@ -262,12 +265,15 @@ export function createWorldScene(renderer,{reduced=false}={}){
     }
     renderer.drawSky({starfield,moon,shootingStars,skyView});
     renderer.beginPass();
-    const visible=[...city.chunks.values()].filter(chunk=>Math.hypot(chunk.x*64+32-player.x,chunk.z*64+32-player.z)<=(chunk.river?RIVER_VIEW_DISTANCE:170));
-    for(const chunk of visible)street(chunk);
+    for(const chunk of city.chunks.values()){
+      const dx=chunk.x*64+32-player.x,dz=chunk.z*64+32-player.z;
+      if(dx*dx+dz*dz<=(chunk.river?riverViewDistanceSq:streetViewDistanceSq))visibleChunks.push(chunk);
+    }
+    for(const chunk of visibleChunks)street(chunk);
     const terrain=renderer.endPass('ground');
     renderer.drawPass(terrain,{elevation:'below'});
     renderer.beginPass();
-    for(const chunk of visible)if(chunk.river){
+    for(const chunk of visibleChunks)if(chunk.river){
       if(renderer.drawRetainingWalls)renderer.drawRetainingWalls(chunk,player);
       else drawRiverbankFaces(chunk,{face,boundsVisible,nativeWater:!!renderer.drawWater},player);
       if(renderer.drawStaticBridges)renderer.drawStaticBridges(chunk);
@@ -277,14 +283,14 @@ export function createWorldScene(renderer,{reduced=false}={}){
     renderer.drawPass(terrain,{elevation:'above'});
     // Ground details go over the pavement, before people and buildings.
     renderer.beginPass();
-    for(const chunk of visible){
+    for(const chunk of visibleChunks){
       if(renderer.drawManholes)renderer.drawManholes(chunk);
       else for(const m of chunk.manholes)manhole(m);
       renderer.drawHotelDoormats?.(chunk);
     }
     renderer.drawPass(renderer.endPass());
     renderer.beginPass();
-    for(const chunk of visible){
+    for(const chunk of visibleChunks){
       if(chunk.river){
         renderer.drawRailings?.(chunk);
         if(!renderer.drawStaticBridges)drawRiverStructures(chunk,{face,boundsVisible},{x:player.x,y:eye,z:player.z});
@@ -299,7 +305,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       for(const p of chunk.people)person(pedestrian(chunk,p,time));
     }
     if(activeCompanion?.visible&&activeCompanion.room==='street')person(activeCompanion.view());
-    drawDroppedItems(visible);
+    drawDroppedItems(visibleChunks);
     if(renderer.drawMoneyNote)renderer.drawMoneyNote(wallet.note);
     else renderer.withStyle({detail:true,textureSmooth:true,groundTexture:true},()=>drawMoneyNote(wallet.note,face));
     if(renderer.drawFingerpost)renderer.drawFingerpost(START_SIGN,city.startSignBoards,signTexture);
@@ -307,7 +313,10 @@ export function createWorldScene(renderer,{reduced=false}={}){
     renderer.withStyle({detail:true,textureSmooth:true},()=>{
       for(const s of RIVE_GAUCHE_SIGNS)drawRiveGaucheSign(s,{face},{x:player.x,y:eye,z:player.z},riveGaucheTexture());
     });
-    for(const c of roadTraffic.cars)if(Math.hypot(c.x-player.x,c.z-player.z)<RIVER_VIEW_DISTANCE)car(c);
+    for(const c of roadTraffic.cars){
+      const dx=c.x-player.x,dz=c.z-player.z;
+      if(dx*dx+dz*dz<riverViewDistanceSq)car(c);
+    }
     renderer.finishStreet({reduced,shake,time,steps,running});
   }
   return {render(frame){
