@@ -200,7 +200,7 @@ function drawInstrumentShop({box,quad,face}){
   box(0,floor,-.1,16,-floor,.1,basementEndWall);
   box(0,floor,14,16,-floor,.1,basementEndWall);
   const door=blueNoteToiletDoor;
-  for(const panel of lavatoryDoorPanels(door.z,door.halfWidth,false,door.icon)){
+  for(const panel of lavatoryDoorPanels(door.z,door.halfWidth,false,door.icon,.8)){
     const {w,h,color}=panel,x=door.x-.01,y=floor+panel.y,z=panel.x;
     face([{x,y,z},{x,y,z:z+w},{x,y:y+h,z:z+w},{x,y:y+h,z}],color);
   }

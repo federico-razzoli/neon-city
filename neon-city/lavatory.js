@@ -257,7 +257,7 @@ function drawTiledRoom({face,quad},W,D,H,doors=[]){
   wall(0,0,W,0);wall(0,D,W,D);wall(0,0,0,D);wall(W,0,W,D);
 }
 // Each decoration replaces its patch of the door, on the same wall plane.
-export function lavatoryDoorPanels(x,halfWidth,south,icon=null){
+export function lavatoryDoorPanels(x,halfWidth,south,icon=null,signScale=1){
   let panels=[{x:x-halfWidth-.08,y:0,w:2*halfWidth+.16,h:2.3,color:'#a08057'}];
   function paint(x,y,w,h,color){
     const next=[];
@@ -274,8 +274,9 @@ export function lavatoryDoorPanels(x,halfWidth,south,icon=null){
   paint(x-halfWidth,0,2*halfWidth,2.22,'#49332d');
   paint(x+(south?1:-1)*(halfWidth-.22)-.06,1,.12,.16,'#d9b671');
   if(icon){
-    const rows=ICONS[icon],size=.032,width=rows[0].length*size,top=1.98,bottom=top-rows.length*size;
-    paint(x-width/2-.06,bottom-.07,width+.12,top-bottom+.14,SIGN_COLORS[icon]);
+    const rows=ICONS[icon],size=.032*signScale,width=rows[0].length*size;
+    const top=1.98-rows.length*(.032-size)/2,bottom=top-rows.length*size;
+    paint(x-width/2-.06*signScale,bottom-.07*signScale,width+.12*signScale,top-bottom+.14*signScale,SIGN_COLORS[icon]);
     rows.forEach((line,row)=>[...line].forEach((cell,col)=>{
       if(cell==='#')paint(x-width/2+col*size,top-(row+1)*size,size,size,'#f2efe4');
     }));
