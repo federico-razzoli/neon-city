@@ -521,7 +521,7 @@ export function createBlueNoteScene({streetScene}={}){
     const geometry=new THREE.PlaneGeometry(1,1);
     const loader=new THREE.TextureLoader();
     const posters=[];
-    const [upper]=blueNoteStairs;
+    const [upper,lower]=blueNoteStairs;
     function addPoster(band,width,height,x,y,z,rotation=0){
       const texture=loader.load(new URL(`./assets/blue-note-${band}.png`,import.meta.url).href);
       texture.colorSpace=THREE.SRGBColorSpace;
@@ -540,11 +540,18 @@ export function createBlueNoteScene({streetScene}={}){
     }
     // Face the approaching player from the end wall at the basement stair turn.
     const landingPosters=['tin-pan-riot','radioactive-cows-cowbell','night-ferry'];
-    const landingWidth=blueNoteStairs[1].z+blueNoteStairs[1].d-upper.z;
+    const landingWidth=lower.z+lower.d-upper.z;
     landingPosters.forEach((band,i)=>{
       const z=upper.z+(i+.5)*landingWidth/landingPosters.length;
       addPoster(band,1.12,1.68,upper.x+upper.w-.012,1.6-flightDrop,-z,-Math.PI/2);
     });
+    for(const [progress,entranceBand,basementBand] of [
+      [.28,'the-rattletraps','velvet-static'],[.73,'brass-orbit','low-tide']
+    ]){
+      const x=upper.x+stairRun*progress,rise=flightDrop*progress;
+      addPoster(entranceBand,1.12,1.68,x,1.6-rise,-(lower.z+lower.d)+.012);
+      addPoster(basementBand,1.12,1.68,x,basementFloor+rise+1.6,-upper.z-.012,Math.PI);
+    }
     const material=new THREE.MeshBasicMaterial({color:'#7295aa',transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
     const cabinetGlass=new THREE.Mesh(geometry,material);
     cabinetGlass.scale.set(pedalCase.w-.12,pedalCase.h-.38,1);
