@@ -62,35 +62,38 @@ export function createWorldScene(renderer,{reduced=false}={}){
   function face(vertices,color,texture=null,smooth=false,buildingWall=false){
     renderer.face(vertices,color,texture,smooth,buildingWall);
   }
-  function wallTexture(b,side,dim=hotelHIsDim(b,time)){
+  function wallTexture(b,side,cropped=false,dim=hotelHIsDim(b,time)){
     // Separate immutable textures keep the pitched renderer's pixel cache valid.
-    const textures=dim?(b.dimTextures??=[]):(b.textures??=[]);
+    const textures=cropped?(dim?(b.dimStorefronts??=[]):(b.storefronts??=[])):dim?(b.dimTextures??=[]):(b.textures??=[]);
     if(textures[side])return textures[side];
     if(dim){
-      const lit=wallTexture(b,side,false),c=document.createElement('canvas');
+      const lit=wallTexture(b,side,cropped,false),c=document.createElement('canvas');
       c.width=lit.width;c.height=lit.height;const g=c.getContext('2d');
       g.drawImage(lit,0,0);dimHotelH(g,c.height);
       textures[side]=c;return c;
     }
-    const c=document.createElement('canvas');c.width=160;c.height=b.h*9;const g=c.getContext('2d');
-    g.fillStyle=b.color;g.fillRect(0,0,c.width,c.height);
-    for(let y=8;y<c.height-42;y+=26)for(let x=9;x<155;x+=25){const lit=mod(x*17+y*13+b.seed,11)>4;g.fillStyle=lit?(mod(x+y+b.seed,3)?'#777086':'#b2968b'):'#14172a';g.fillRect(x,y,12,15);g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);}
-    g.fillStyle='#0e101e';g.fillRect(0,c.height-39,160,39);g.fillStyle='#54415d';g.fillRect(0,c.height-40,160,2);
-    for(let x=8;x<160;x+=50){g.fillStyle='#253046';g.fillRect(x,c.height-28,37,26);g.fillStyle='#121525';g.fillRect(x+2,c.height-26,33,22);g.fillStyle=b.neon;g.globalAlpha=.3;g.fillRect(x+3,c.height-25,31,2);g.globalAlpha=1;}
-    if(b.sign==='ARCADE')drawArcade(g,c.height,b,side);
-    if(b.sign==='NEON PUB')drawPub(g,c.height,b,side);
-    if(b.sign==='BLUE NOTE')drawBlueNote(g,c.height,b,side);
-    if(b.sign==='MIDNITE BOOKS')drawMidniteBooks(g,c.height,b,side);
-    if(b.sign==='HOTEL')drawHotel(g,c.height,b,side);
-    g.fillStyle='#100a20';g.fillRect(3,c.height-65,154,23);g.strokeStyle=b.neon;g.lineWidth=1;g.strokeRect(3,c.height-65,154,23);g.font='bold 16px monospace';g.textAlign='center';g.shadowColor=b.neon;g.shadowBlur=5;g.fillStyle=b.neon;g.fillText(b.sign==='ARCADE'?arcadeName(b):b.sign==='NEON PUB'?pubName(b):b.sign==='HOTEL'?hotelLook(b).sign:b.sign,80,c.height-48,146);g.shadowBlur=0;
+    const height=b.h*9,c=document.createElement('canvas');
+    c.width=160;c.height=cropped?Math.min(height,b.sign==='HOTEL'&&height>=137?137:72):height;
+    const top=height-c.height,g=c.getContext('2d');
+    g.translate(0,-top);
+    g.fillStyle=b.color;g.fillRect(0,0,c.width,height);
+    for(let y=8+26*Math.max(0,Math.ceil((top-22)/26));y<height-42;y+=26)for(let x=9;x<155;x+=25){const lit=mod(x*17+y*13+b.seed,11)>4;g.fillStyle=lit?(mod(x+y+b.seed,3)?'#777086':'#b2968b'):'#14172a';g.fillRect(x,y,12,15);g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);}
+    g.fillStyle='#0e101e';g.fillRect(0,height-39,160,39);g.fillStyle='#54415d';g.fillRect(0,height-40,160,2);
+    for(let x=8;x<160;x+=50){g.fillStyle='#253046';g.fillRect(x,height-28,37,26);g.fillStyle='#121525';g.fillRect(x+2,height-26,33,22);g.fillStyle=b.neon;g.globalAlpha=.3;g.fillRect(x+3,height-25,31,2);g.globalAlpha=1;}
+    if(b.sign==='ARCADE')drawArcade(g,height,b,side);
+    if(b.sign==='NEON PUB')drawPub(g,height,b,side);
+    if(b.sign==='BLUE NOTE')drawBlueNote(g,height,b,side);
+    if(b.sign==='MIDNITE BOOKS')drawMidniteBooks(g,height,b,side);
+    if(b.sign==='HOTEL')drawHotel(g,height,b,side);
+    g.fillStyle='#100a20';g.fillRect(3,height-65,154,23);g.strokeStyle=b.neon;g.lineWidth=1;g.strokeRect(3,height-65,154,23);g.font='bold 16px monospace';g.textAlign='center';g.shadowColor=b.neon;g.shadowBlur=5;g.fillStyle=b.neon;g.fillText(b.sign==='ARCADE'?arcadeName(b):b.sign==='NEON PUB'?pubName(b):b.sign==='HOTEL'?hotelLook(b).sign:b.sign,80,height-48,146);g.shadowBlur=0;
     // The vertical hotel sign must fit entirely below the roofline.
-    if(b.sign==='HOTEL'&&c.height>=137){g.fillStyle='#160c24';g.fillRect(132,c.height-137,24,72);g.fillStyle=b.neon;g.font='bold 12px monospace';for(let i=0;i<5;i++)g.fillText('HOTEL'[i],144,c.height-124+i*13);}
+    if(b.sign==='HOTEL'&&height>=137){g.fillStyle='#160c24';g.fillRect(132,height-137,24,72);g.fillStyle=b.neon;g.font='bold 12px monospace';for(let i=0;i<5;i++)g.fillText('HOTEL'[i],144,height-124+i*13);}
     textures[side]=c;return c;
   }
   function building(b){
     const x=b.x,z=b.z,w=b.w,d=b.d,h=b.h;
     if(!boundsVisible(x,0,z,x+w,h,z+d))return;
-    if(renderer.drawBuilding){renderer.drawBuilding(b,side=>wallTexture(b,side),player);return;}
+    if(renderer.drawBuilding){renderer.drawBuilding(b,side=>wallTexture(b,side,true),player);return;}
     const panels=buildingGeometry(b);
     function wall(side){
       const tex=wallTexture(b,side);

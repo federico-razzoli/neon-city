@@ -2,11 +2,56 @@
 import * as THREE from './vendor/three/three.module.js';
 import {buildingTemplate} from './building-geometry.js';
 
+// Each 26-pixel band contains one row of windows. Moving down a band
+// advances the original lighting seed by 8 modulo both 11 and 3.
+function createWindowAtlas(){
+  const canvas=document.createElement('canvas');
+  canvas.width=160;canvas.height=26*33;
+  const ctx=canvas.getContext('2d');
+  for(let seed=0;seed<33;seed++){
+    const y=26*seed+8;
+    for(let x=9;x<155;x+=25){
+      const lit=(x*17+8*13+seed)%11>4;
+      ctx.fillStyle=lit?((x+8+seed)%3?'#777086':'#b2968b'):'#14172a';
+      ctx.fillRect(x,y,12,15);
+      ctx.fillStyle='#252238';ctx.fillRect(x+5,y,2,15);ctx.fillRect(x,y+7,12,2);
+    }
+  }
+  const atlas=new THREE.CanvasTexture(canvas);
+  atlas.colorSpace=THREE.SRGBColorSpace;
+  atlas.magFilter=atlas.minFilter=THREE.NearestFilter;atlas.generateMipmaps=false;
+  return atlas;
+}
+
+function wallMaterial(texture,atlas,building){
+  const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.windowAtlas={value:atlas};
+    shader.uniforms.wallColour={value:new THREE.Color(building.color)};
+    shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height,building.seed%33)};
+    shader.fragmentShader=`uniform sampler2D windowAtlas;
+      uniform vec3 wallColour;
+      uniform vec3 wallLayout;
+      `+shader.fragmentShader.replace('#include <map_fragment>',`
+      float fromBottom = vMapUv.y * wallLayout.x;
+      if (fromBottom < wallLayout.y) {
+        diffuseColor *= texture2D(map, vec2(vMapUv.x, fromBottom / wallLayout.y));
+      } else {
+        float y = floor(clamp(wallLayout.x - fromBottom, 0.0, wallLayout.x - 1.0));
+        float band = mod(wallLayout.z + 8.0 * floor(y / 26.0), 33.0);
+        float atlasY = band * 26.0 + mod(y, 26.0) + 0.5;
+        vec4 pane = texture2D(windowAtlas, vec2(vMapUv.x, 1.0 - atlasY / 858.0));
+        diffuseColor.rgb *= mix(wallColour, pane.rgb, pane.a);
+      }`);
+  };
+  return material;
+}
+
 // Artwork differs by building, while all wall sides share four unit meshes.
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
-  const models=new Map(),buildings=new Map();let disposed=false;
+  const models=new Map(),buildings=new Map();let atlas=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
   function geometry(side){
@@ -64,7 +109,8 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         const image=imageFor(side);let artwork=entry.artwork.get(image);
         if(!artwork){
           const texture=new THREE.CanvasTexture(image);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
-          const material=new THREE.MeshBasicMaterial({map:texture,alphaTest:.05,toneMapped:false});
+          atlas??=createWindowAtlas();
+          const material=wallMaterial(texture,atlas,building);
           artwork={texture,material};entry.artwork.set(image,artwork);
         }
         let mesh=entry.walls.get(side);
@@ -74,7 +120,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     },
     dispose(){
       if(disposed)return;disposed=true;
-      for(const entry of buildings.values())release(entry);buildings.clear();for(const model of models.values())model.dispose();models.clear();
+      for(const entry of buildings.values())release(entry);buildings.clear();for(const model of models.values())model.dispose();models.clear();atlas?.dispose();
     }
   };
 }
