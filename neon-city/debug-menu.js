@@ -52,6 +52,7 @@ export function createDebugMenu(api){
     <section role="tabpanel" id="debug-panel-chunks" aria-labelledby="debug-tab-chunks" hidden>
     <p>Street chunk entries since reset: <span id="debug-chunk-entries"></span></p>
     <p>Missing chunk in camera view (once per absence): <span id="debug-view-misses"></span></p>
+    <p>Chunks drawn late during a continuous view: <span id="debug-drawn-late"></span></p>
     <p>Chunk missing on entry: <span id="debug-chunk-misses"></span></p>
     <button type="button" id="debug-reset-chunks">RESET</button>
     </section>
@@ -61,10 +62,11 @@ export function createDebugMenu(api){
   const attempt=fn=>{try{fn();}catch(error){status(error.message);}};
   const tabs=[...dialog.querySelectorAll('[role="tab"]')];
   function refreshChunkStats(){
-    const {entries,missing,missingInView}=api.chunkStats();
+    const {entries,missing,missingInView,drawnLate}=api.chunkStats();
     find('chunk-entries').textContent=entries;
     find('chunk-misses').textContent=missing;
     find('view-misses').textContent=missingInView;
+    find('drawn-late').textContent=drawnLate;
   }
   find('reset-chunks').onclick=()=>{
     api.resetChunkStats();

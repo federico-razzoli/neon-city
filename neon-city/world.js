@@ -310,7 +310,9 @@ export function startSignBoards(park){
 export const FOOTPATH_CHANCE = .25;
 export const LOAD_RADIUS = 2;
 export const KEEP_RADIUS = 3;
+export const STREET_VIEW_DISTANCE = 170;
 export const RIVER_VIEW_DISTANCE = 260;
+const CHUNK_PRELOAD_LEAD = BLOCK / 4;
 export const RIVER_LOAD_RADIUS = 4;
 export const PEDESTRIAN_MIN_SPEED = .9;
 export const PEDESTRIAN_MAX_SPEED = PEDESTRIAN_MIN_SPEED * 2;
@@ -620,8 +622,16 @@ export class City {
   update(x, z) {
     const cx = Math.floor(x / BLOCK), cz = Math.floor(z / BLOCK);
     for (const [key, c] of this.chunks) if (Math.max(Math.abs(c.x - cx), Math.abs(c.z - cz)) > (c.river?RIVER_LOAD_RADIUS:KEEP_RADIUS)) this.chunks.delete(key);
-    for (let i = cx - RIVER_LOAD_RADIUS; i <= cx + RIVER_LOAD_RADIUS; i++) for (let j = cz - LOAD_RADIUS; j <= cz + LOAD_RADIUS; j++) {
-      if(Math.abs(i-cx)>LOAD_RADIUS&&!isRiverRow(j))continue;
+    for (let i = cx - RIVER_LOAD_RADIUS; i <= cx + RIVER_LOAD_RADIUS; i++) for (let j = cz - RIVER_LOAD_RADIUS; j <= cz + RIVER_LOAD_RADIUS; j++) {
+      const offsetX=Math.abs(i-cx),offsetZ=Math.abs(j-cz);
+      const river=isRiverRow(j);
+      if(offsetZ>LOAD_RADIUS || (offsetX>LOAD_RADIUS && !river)){
+        // Updates happen on block entry. Cover the view from every point in
+        // this block, plus walking distance for the next worker response.
+        const dx=Math.max(0,offsetX-.5)*BLOCK,dz=Math.max(0,offsetZ-.5)*BLOCK;
+        const preloadDistance=(river?RIVER_VIEW_DISTANCE:STREET_VIEW_DISTANCE)+CHUNK_PRELOAD_LEAD;
+        if(dx*dx+dz*dz>preloadDistance*preloadDistance)continue;
+      }
       const key = `${i},${j}`;
       if (!this.chunks.has(key)) this.chunks.set(key, this.generate(i, j));
     }

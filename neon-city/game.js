@@ -729,6 +729,8 @@ function selectRenderSurface(useThree){
   if(!useThree)threeRenderer?.leave();
 }
 function render(){
+  const trackStreetView=DEBUG_MODE&&running&&!ping&&!indoors();
+  if(!trackStreetView)chunkViewStats.previousMisses.clear();
   syncArcadeDisplay();
   document.querySelector('#game').classList.toggle('amigos-pointer',Boolean(ping?.kind==='amigos'&&ping.pointerColor&&ping.pointerVisible&&!ping.over));
   if(ping){if(cabinetRenderer){selectRenderSurface(false);cabinetRenderer.draw(ping,running,!overlay.hidden);}return;}
@@ -745,7 +747,7 @@ function render(){
     banshee,shake,steps,starfield,moon,shootingStars,skyView:skyView(),hotelGuests:hotelGuests(),itemRoom:itemRoom(),indoors:indoors(),
     benchHeart:foregroundTalk?.isPresent()&&foregroundTalk.conversation.currentCue?.heart,
     riverWisps:indoors()?null:riverWisps.view,
-    chunkViewStats:DEBUG_MODE&&running&&!indoors()?chunkViewStats:null,
+    chunkViewStats:trackStreetView?chunkViewStats:null,
     dimmed:!overlay.hidden
   };
   selectRenderSurface(true);
@@ -788,15 +790,17 @@ async function debugTravel(id,park){
   }
   notice=shake=steps=0;painted=false;
 }
-const chunkViewStats={missingInView:0};
+const chunkViewStats={missingInView:0,drawnLate:0,previousMisses:new Set(),currentMisses:new Set()};
 let streetChunkEntries=0,missingStreetChunkEntries=0;
 const debugMenu=DEBUG_MODE?createDebugMenu({
   resetChunkStats(){
     streetChunkEntries=0;
     missingStreetChunkEntries=0;
     chunkViewStats.missingInView=0;
+    chunkViewStats.drawnLate=0;
+    chunkViewStats.previousMisses.clear();
   },
-  chunkStats:()=>({entries:streetChunkEntries,missing:missingStreetChunkEntries,...chunkViewStats}),
+  chunkStats:()=>({entries:streetChunkEntries,missing:missingStreetChunkEntries,missingInView:chunkViewStats.missingInView,drawnLate:chunkViewStats.drawnLate}),
   canOpen:()=>running&&!ping&&!cabinetSession&&!banshee&&!pubMenu.open&&!inventoryBox.open&&!staffTalk,
   pause:()=>{running=false;keys.clear();shiftKeys.clear();coverPressed=startSpaceHeld=false;arcadeAmbience.mute();parkBirds.mute();tapWater.mute();muteBackgroundMusic();document.querySelector('#pace').hidden=true;},
   resume:()=>{running=true;last=performance.now();canvas.focus();},
