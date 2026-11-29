@@ -59,14 +59,14 @@ import {facingBench,pineCone,treeReply,bushReply,signReply} from './parks.js?v=r
 import {WalkerTalk,talksHere} from './walker-talk.js?v=punk-girl-1';
 import {ParkBirds,parkVolume} from './park-birds.js?v=parks-4';
 import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entrances-1';
-import {blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
+import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
 import {drawPastisBottle,drawMarijuanaPlant} from './backpack-contents.js';
 import {pubName} from './pub.js?v=park-entrances-1';
 import {PUB,BOTTLES_REPLY,BARTENDER_GIFTS,BARTENDER_TALK,BARTENDER_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,behindBar,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
-import {LAVATORY,CUBICLE,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,facingLavatoryExit,facingSink,tapVolume,facingVacantCubicle,facingCubicle,facingCubicleExit,facingToilet,outsideCubicle,rollOccupancy,lavatoryReply,moveInLavatory,moveInCubicle} from './lavatory.js?v=staff-room-1';
+import {LAVATORY,CUBICLE,blueNoteSink,facingBlueNoteSink,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,facingLavatoryExit,facingSink,tapVolume,facingVacantCubicle,facingCubicle,facingCubicleExit,facingToilet,outsideCubicle,rollOccupancy,lavatoryReply,moveInLavatory,moveInCubicle} from './lavatory.js?v=staff-room-1';
 import {playFlush} from './flush.js?v=toilet-2';
 import {TapWater} from './water.js?v=taps-1';
 import {LobbyMusic,LOBBY_MUSIC,LOBBY_PIECES} from './lobby-music.js?v=visit-buffer-1';
@@ -160,6 +160,9 @@ function useDoor(forceCubicleExit=false){
     Object.assign(player,{x:HOTEL_STAIR_DOOR.x,z:HOTEL_STAIR_DOOR.z-.9,angle:Math.PI});hotelStairs=null;
   }else if(insideHotel&&facingHotelStairDoor(player)){
     hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
+  }else if(insideBlueNote&&facingBlueNoteToilet(player)){
+    insideBlueNote=false;insideCubicle=blueNoteToiletDoor;
+    Object.assign(player,CUBICLE.spawn);
   }else if(insidePub&&pubFacing('toilet',facingToiletDoor)){Object.assign(player,LAVATORY.spawn);insidePub=false;insideLavatory=true;lavatoryOccupied=rollOccupancy();lavatoryLife=new LavatoryLife();lavatoryTaps=LAVATORY.sinks.map(()=>false);}
   else if(insideLavatory){
     const target=washroomSpatial()?washroomTarget():null;
@@ -193,12 +196,18 @@ function useDoor(forceCubicleExit=false){
     else return false;
   }else if(insideCubicle){
     if(!forceCubicleExit&&!(washroomSpatial()?washroomTarget()?.type==='exit':facingCubicleExit(player)))return false;
-    if(cubicleKnock){
-      cubicleKnock.dispose();cubicleKnock=null;exitReaction=KNOCK_EXIT_TEXT;
-      lavatoryLife.wait=Math.max(lavatoryLife.wait,8);
+    if(insideCubicle===blueNoteToiletDoor){
+      Object.assign(player,{x:blueNoteToiletDoor.x-.9,z:blueNoteToiletDoor.z,angle:-Math.PI/2,blueLevel:2});
+      insideBlueNote=true;
+    }else{
+      if(cubicleKnock){
+        cubicleKnock.dispose();cubicleKnock=null;exitReaction=KNOCK_EXIT_TEXT;
+        lavatoryLife.wait=Math.max(lavatoryLife.wait,8);
+      }
+      lavatoryLife.leaveCubicle();
+      Object.assign(player,outsideCubicle(insideCubicle));insideLavatory=true;
     }
-    lavatoryLife.leaveCubicle();
-    Object.assign(player,outsideCubicle(insideCubicle));insideCubicle=null;insideLavatory=true;
+    insideCubicle=null;
   }else if(indoors()){
     if(!(insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
     if(insideBookshop&&bookshopLife?.carried(inventory)){
@@ -355,7 +364,7 @@ function useSeat(cabSeat=null){
   }else if(insideCubicle){
     if(lavatoryLife?.cubicleBlackout)return false;
     const target=washroomSpatial()?washroomTarget():null;
-    const seat=washroomSpatial()?(target?.type==='toilet'?target.data:null):facingToilet(player);
+    const seat=washroomSpatial()?(target?.type==='toilet'?target.data:null):facingToilet(player,insideCubicle===blueNoteToiletDoor);
     if(!seat)return false;
     playerSeat={toilet:true,standing:{x:player.x,z:player.z},angle:seat.angle,pitch:0};
     player.x=seat.x;player.z=seat.z;player.angle=seat.angle;eye=seat.eye;
@@ -707,7 +716,7 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'corridor': moveInHotelCorridor(actor,dx,dz,hotelGuests());break;
     case 'storage': moveInHotelStorage(actor,dx,dz);break;
     case 'lavatory': moveInLavatory(actor,dx,dz,lavatoryLife?.walker);break;
-    case 'cubicle': moveInCubicle(actor,dx,dz);break;
+    case 'cubicle': moveInCubicle(actor,dx,dz,currentVenue?.sign==='BLUE NOTE');break;
     case 'blue-note': moveInBlueNote(actor,dx,dz);break;
     case 'bookshop': moveInBookshop(actor,dx,dz,bookshopLife.seller,bookshopLife.people);break;
     case 'arcade': moveInArcade(actor,dx,dz,arcadeLife.people);break;
@@ -991,7 +1000,12 @@ function handleWorldInput(k,e){
       if(target?.type==='cubicle'&&lavatoryOccupied[LAVATORY.cubicles.indexOf(target.data)]!==false){notice=2.5;noticeText=randomReply(CUBICLE_REPLIES);}
       else if(target?.type==='sink'){enableSound();lavatoryTaps[target.data]=!lavatoryTaps[target.data];lavatoryLife.triggerMirrorChild(register);}
       return;
-    }const reply=lavatoryReply(player,lavatoryOccupied);if(reply){notice=2.5;noticeText=reply;return;}const sink=facingSink(player);if(sink!=null){enableSound();lavatoryTaps[sink]=!lavatoryTaps[sink];lavatoryLife.triggerMirrorChild(register);}return;}if(insideCubicle)return;if(insidePub){if(pubSpatial()){
+    }const reply=lavatoryReply(player,lavatoryOccupied);if(reply){notice=2.5;noticeText=reply;return;}const sink=facingSink(player);if(sink!=null){enableSound();lavatoryTaps[sink]=!lavatoryTaps[sink];lavatoryLife.triggerMirrorChild(register);}return;}if(insideCubicle){
+      if(insideCubicle===blueNoteToiletDoor&&(washroomSpatial()?washroomTarget()?.type==='sink':facingBlueNoteSink(player))){
+        enableSound();currentVenue.toiletTapOn=!currentVenue.toiletTapOn;
+      }
+      return;
+    }if(insidePub){if(pubSpatial()){
       const target=pubTarget();
       if(target?.type==='bartender'){
         if(player.z>PUB.bar.z+PUB.bar.d)bartenderBehindBarReply();
@@ -1174,9 +1188,15 @@ function tick(now){
       document.querySelector('#message').textContent=ladiesDoorEvent?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=`${currentPubName} / LAVATORY`;
     }else if(insideCubicle){
-      if(!playerSeat)(washroomSpatial()?.move??moveInCubicle)(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
+      if(!playerSeat){
+        const dx=(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed;
+        const dz=(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed;
+        const spatial=washroomSpatial();
+        if(spatial)spatial.move(player,dx,dz);
+        else moveInCubicle(player,dx,dz,insideCubicle===blueNoteToiletDoor);
+      }
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
-      document.querySelector('#location').textContent=`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
+      document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideBlueNote){
       moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
       const stair=blueNoteStairFacing(player);
@@ -1286,7 +1306,7 @@ function tick(now){
   }
   if(running&&!ping&&!staffTalk&&!inventoryBox.open&&!pubMenu.open&&!banshee)startFollowup();
   // Running taps are heard only in the lavatory, louder nearer the sinks.
-  if(running&&!pubMenu.open&&!inventoryBox.open)tapWater.update(audioContext,insideLavatory?tapVolume(player,lavatoryTaps):0);
+  if(running&&!pubMenu.open&&!inventoryBox.open)tapWater.update(audioContext,insideLavatory?tapVolume(player,lavatoryTaps):insideCubicle===blueNoteToiletDoor?tapVolume(player,[currentVenue.toiletTapOn],[blueNoteSink]):0);
   // Ambient music plays throughout the hotel lobby, and boogie-woogie in the
   // pub, heard faintly from the lavatory but not from inside a cubicle.
   if(running&&browserFocused&&!document.hidden){

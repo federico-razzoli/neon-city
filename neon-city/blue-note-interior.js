@@ -34,6 +34,13 @@ export const wallRecordRacks=[
 ];
 const [upper,lower]=blueNoteStairs;
 export const stairRun=.29*17,flightDrop=.18*17,basementFloor=-2*flightDrop;
+export const blueNoteToiletDoor={x:lower.x,z:lower.z+lower.d/2,halfWidth:.6,icon:'unisex'};
+export function facingBlueNoteToilet(player){
+  const door=blueNoteToiletDoor;
+  if(player.blueLevel!==2||player.x>=door.x)return false;
+  const view={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
+  return facingDoorway(view,{x:door.z,z:door.x},door.halfWidth,2);
+}
 export const instrumentDesk={x:0,z:10,w:7,d:1},instrumentClerk={x:4,z:11.5,radius:.5};
 export const instrumentTill={x:instrumentDesk.x+.74,z:instrumentDesk.z+.475,radius:.38};
 export const shopCat={x:instrumentDesk.x+instrumentDesk.w-.48,z:instrumentDesk.z+.45,radius:.38};

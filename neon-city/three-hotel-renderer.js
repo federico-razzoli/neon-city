@@ -27,7 +27,7 @@ function createScene(destination,hotel,floor,streetScene){
   if(windowVenue)return windowVenue({streetScene});
   if(destination==='street')return createThreeStreetScene();
   if(destination==='lavatory')return createThreeLavatoryScene();
-  if(destination==='cubicle')return createThreeCubicleScene();
+  if(destination==='cubicle')return createThreeCubicleScene({withSink:hotel?.sign==='BLUE NOTE'});
   if(destination==='pub')return createThreePubScene();
   if(destination==='arcade')return createThreeArcadeScene();
   if(destination==='hotel')return createThreeHallScene(hotel);
@@ -69,7 +69,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
   function leave(){bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();lavatorySpatial?.dispose();cubicleSpatial?.dispose();pubSpatial=lavatorySpatial=cubicleSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
   return {
     get lavatorySpatial(){return lavatorySpatial??=createThreeLavatorySpatial();},
-    get cubicleSpatial(){return cubicleSpatial??=createThreeLavatorySpatial('cubicle');},
+    get cubicleSpatial(){return cubicleSpatial??=createThreeLavatorySpatial('cubicle',hotel?.sign==='BLUE NOTE');},
     get bookshopSpatial(){return bookshopSpatial??=createThreeBookshopSpatial();},
     get pubSpatial(){return pubSpatial??=createThreePubSpatial();},
     hitsBenchFace(x,y){return destination==='street'&&room.hitsBenchFace(x,y);},

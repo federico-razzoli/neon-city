@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Box3,Sphere,Vector3,Line3,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide} from './vendor/three/three.module.js';
-import {LAVATORY,CUBICLE} from './lavatory.js?v=staff-room-1';
+import {LAVATORY,CUBICLE,BLUE_NOTE_CUBICLE,blueNoteSink} from './lavatory.js?v=staff-room-1';
 
-export function createThreeLavatorySpatial(kind='lavatory'){
-  const cubicle=kind==='cubicle',layout=cubicle?CUBICLE:LAVATORY;
+export function createThreeLavatorySpatial(kind='lavatory',withSink=false){
+  const cubicle=kind==='cubicle',layout=withSink?BLUE_NOTE_CUBICLE:cubicle?CUBICLE:LAVATORY;
   const geometry=new BoxGeometry(1,1,1),cylinder=new CylinderGeometry(1,1,1,24),material=new MeshBasicMaterial({side:DoubleSide});
   const entries=[],solids=[];
   function box(b,height,type,data,solid=true){
@@ -16,7 +16,8 @@ export function createThreeLavatorySpatial(kind='lavatory'){
   box({x:0,z:layout.depth,w:layout.width,d:.04},layout.height);
   function door(x,z,halfWidth,type,data){box({x:x-halfWidth,z:z-.03,w:halfWidth*2,d:.06},2.4,type,data,false);}
   door(layout.door.x,0,layout.door.halfWidth,'exit');
-  if(cubicle)box(CUBICLE.toilet,.94,'toilet',CUBICLE.seat);
+  if(withSink)box(blueNoteSink,1.2,'sink',0);
+  if(cubicle)box(layout.toilet,.94,'toilet',layout.seat);
   else{
     LAVATORY.sinks.forEach((sink,i)=>box(sink,1.2,'sink',i));
     LAVATORY.cubicles.forEach(c=>door(c.x,LAVATORY.depth,c.halfWidth,'cubicle',c));

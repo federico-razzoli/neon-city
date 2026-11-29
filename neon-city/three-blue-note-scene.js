@@ -3,7 +3,8 @@ import * as THREE from './vendor/three/three.module.js';
 import {createCat} from './vendor/three-cats/cat.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
-import {blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
+import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
+import {blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawStaff} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
@@ -198,6 +199,11 @@ function drawInstrumentShop({box,quad,face}){
   box(16,floor,0,.1,-floor,14,basementSideWall);
   box(0,floor,-.1,16,-floor,.1,basementEndWall);
   box(0,floor,14,16,-floor,.1,basementEndWall);
+  const door=blueNoteToiletDoor;
+  for(const panel of lavatoryDoorPanels(door.z,door.halfWidth,false,door.icon)){
+    const {w,h,color}=panel,x=door.x-.01,y=floor+panel.y,z=panel.x;
+    face([{x,y,z},{x,y,z:z+w},{x,y:y+h,z:z+w},{x,y:y+h,z}],color);
+  }
   const colors=['#ad4936','#e0ad55','#438781','#67394b'];
   for(let i=0;i<12;i++){
     // Facing this wall from the shop, the lowest x is on the right.

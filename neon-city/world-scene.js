@@ -235,7 +235,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       return;
     }
     if(insideCubicle){
-      renderer.beginPass();drawCubicle({face,quad,box});
+      renderer.beginPass();drawCubicle({face,quad,box,withSink:currentVenue?.sign==='BLUE NOTE',tapOn:currentVenue?.toiletTapOn,time});
       drawDroppedItems(city.chunks.values());
       renderer.drawInterior();
       if(lavatoryLife?.cubicleBlackout){

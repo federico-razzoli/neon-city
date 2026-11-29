@@ -128,9 +128,9 @@ export function lavatoryReply(player,occupied,random=Math.random){
 export const tapStream=sink=>({x:sink.x+sink.w-.25,z:sink.z+sink.d/2,top:1.08,bottom:.941});
 // How loud the running taps are where the player stands: each open tap is
 // loudest beside its basin and fades with distance across the room.
-export function tapVolume(player,open){
+export function tapVolume(player,open,sinks=LAVATORY.sinks){
   let volume=0;
-  for(const [i,sink] of LAVATORY.sinks.entries())if(open[i]){
+  for(const [i,sink] of sinks.entries())if(open[i]){
     const {x,z}=tapStream(sink);
     volume+=.3/Math.max(1,Math.hypot(player.x-x,player.z-z));
   }
@@ -216,7 +216,8 @@ const ICONS={
   disabled:['......##.......','......##.......','...............','......##.......','......##.......','......#######..','......##.......','...#..##.......','..#...#######..','.#...........#.','#............#.','#............#.','#...........###','.#.......#.....','..#.....#......','...#####.......'],
   ladies:['...###...','..#####..','..#####..','...###...','.........','..#####..','.#######.','#.#####.#','#.#####.#','#..###..#','#.#####.#','.#######.','#########','...#.#...','...#.#...','...#.#...','...#.#...']
 };
-const SIGN_COLORS={gents:'#2f5aa3',ladies:'#b03a5a',disabled:'#1f6fb5'};
+ICONS.unisex=ICONS.gents.map((row,i)=>row+'...'+ICONS.ladies[i]);
+const SIGN_COLORS={unisex:'#316368',gents:'#2f5aa3',ladies:'#b03a5a',disabled:'#1f6fb5'};
 
 // Black and white floor tiles, a plain ceiling, and walls tiled to shoulder
 // height in two near-white glazes, painted above.
@@ -279,7 +280,7 @@ export function lavatoryDoorPanels(x,halfWidth,south,icon=null){
       if(cell==='#')paint(x-width/2+col*size,top-(row+1)*size,size,size,'#f2efe4');
     }));
     // Filled by the separately updated occupancy indicator.
-    paint(x-halfWidth+.15,1.22,.14,.06,null);
+    if(icon!=='unisex')paint(x-halfWidth+.15,1.22,.14,.06,null);
   }
   return panels;
 }
@@ -350,9 +351,18 @@ export const CUBICLE={width:1.5,depth:3.4,height:3,
   seat:{x:.75,z:3.02,radius:.3,angle:Math.PI,eye:1.25},
   // Seated players only look up, so the roll is ahead of the seat, not beside it.
   paper:{z:1.95,y:.78}};
-export function moveInCubicle(player,dx,dz){
-  const radius=.3,{width:W,depth:D,toilet:t}=CUBICLE;
+const extraDepth=CUBICLE.depth*.30;
+const fartherFromDoor=fixture=>({...fixture,z:fixture.z+extraDepth});
+export const BLUE_NOTE_CUBICLE={
+  ...CUBICLE,depth:CUBICLE.depth+extraDepth,
+  toilet:fartherFromDoor(CUBICLE.toilet),seat:fartherFromDoor(CUBICLE.seat),paper:fartherFromDoor(CUBICLE.paper)
+};
+export const blueNoteSink={x:0,z:.9+extraDepth,w:.48,d:.56};
+export const facingBlueNoteSink=player=>facingNearest(player,[{...tapStream(blueNoteSink),radius:.22}]);
+export function moveInCubicle(player,dx,dz,withSink=false){
+  const radius=.3,{width:W,depth:D,toilet:t}=withSink?BLUE_NOTE_CUBICLE:CUBICLE;
   const clear=(x,z)=>x>=radius&&x<=W-radius&&z>=radius&&z<=D-radius&&
+    !(withSink&&x<blueNoteSink.w+radius&&z>blueNoteSink.z-radius&&z<blueNoteSink.z+blueNoteSink.d+radius)&&
     !(x>t.x-radius&&x<t.x+t.w+radius&&z>t.z-radius&&z<t.z+t.d+radius);
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
   for(let i=0;i<count;i++){
@@ -361,16 +371,25 @@ export function moveInCubicle(player,dx,dz){
   }
 }
 export const facingCubicleExit=player=>player.z>CUBICLE.door.z&&facingDoorway(player,CUBICLE.door,CUBICLE.door.halfWidth);
-export const facingToilet=player=>facingNearest(player,[CUBICLE.seat]);
+export const facingToilet=(player,withSink=false)=>facingNearest(player,[(withSink?BLUE_NOTE_CUBICLE:CUBICLE).seat]);
 // Back in the lavatory, just in front of the cubicle's door.
 export const outsideCubicle=cubicle=>({x:cubicle.x,z:LAVATORY.depth-.9,angle:Math.PI});
 
-export function drawCubicle({face,quad,box}){
-  const {width:W,depth:D,height:H,seat}=CUBICLE,x=seat.x;
+export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
+  const {width:W,depth:D,height:H,seat,paper}=withSink?BLUE_NOTE_CUBICLE:CUBICLE,x=seat.x;
   const cylinder=(...args)=>drawCylinder(face,...args);
   const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
   drawTiledRoom({face,quad},W,D,H,[CUBICLE.door]);
   drawDoor({face,box},CUBICLE.door.x,0,CUBICLE.door.halfWidth,true);
+  if(withSink){
+    const s=blueNoteSink,flow=tapStream(s);
+    box(s.x,.78,s.z,s.w,.16,s.d,china,white);
+    quad(s.x+.07,.941,s.z+.08,s.w-.2,s.d-.16,'#aab4b4');
+    cylinder(.06,.94,flow.z,.026,.16,chrome);
+    box(.04,1.08,flow.z-.02,flow.x-.02,.035,.04,chrome);
+    cylinder(.06,1.1,flow.z,.035,.035,chrome);
+    if(tapOn)drawLavatoryWater({face,quad},s,time);
+  }
   // A coat hook on the back of the door.
   box(CUBICLE.door.x-.03,1.85,.06,.06,.06,.08,chrome);
   // The toilet: pedestal, bowl, a white seat round the water, the lid raised
@@ -384,9 +403,8 @@ export function drawCubicle({face,quad,box}){
   box(x-.24,.42,z+.24,.48,.52,D-z-.24,china,white);
   cylinder(x,.94,(z+.24+D)/2,.04,.015,chrome);
   // A paper roll on its holder.
-  const {paper}=CUBICLE;
   box(.02,paper.y+.04,paper.z-.1,.04,.03,.2,chrome);
   drawRod(face,{x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
   // A small ceiling light.
-  box(W/2-.2,H-.06,D/2-.2,.4,.06,.4,'#f4f2e6');
+  box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
 }
