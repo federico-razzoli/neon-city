@@ -36,6 +36,7 @@ export function createDebugMenu(api){
       <button type="button" role="tab" id="debug-tab-locations" aria-controls="debug-panel-locations" aria-selected="true">LOCATIONS</button>
       <button type="button" role="tab" id="debug-tab-inventory" aria-controls="debug-panel-inventory" aria-selected="false" tabindex="-1">INVENTORY</button>
       <button type="button" role="tab" id="debug-tab-events" aria-controls="debug-panel-events" aria-selected="false" tabindex="-1">EVENTS</button>
+      <button type="button" role="tab" id="debug-tab-chunks" aria-controls="debug-panel-chunks" aria-selected="false" tabindex="-1">CHUNKS</button>
     </div>
     <section role="tabpanel" id="debug-panel-locations" aria-labelledby="debug-tab-locations">
     <label>Companion <select id="debug-companion"><option value=""></option><option value="lisa">Lisa</option></select></label>
@@ -48,6 +49,11 @@ export function createDebugMenu(api){
     <section role="tabpanel" id="debug-panel-events" aria-labelledby="debug-tab-events" hidden>
     <fieldset><legend>Game event register</legend><label for="debug-events">Edit JSON to add, change or delete keys. Changes take effect only on Apply.</label><textarea id="debug-events" rows="8" spellcheck="false"></textarea><button type="button" id="debug-events-apply">Apply events</button></fieldset>
     </section>
+    <section role="tabpanel" id="debug-panel-chunks" aria-labelledby="debug-tab-chunks" hidden>
+    <p>Street chunk entries this session: <span id="debug-chunk-entries"></span></p>
+    <p>Missing chunk in camera view (once per absence): <span id="debug-view-misses"></span></p>
+    <p>Chunk missing on entry: <span id="debug-chunk-misses"></span></p>
+    </section>
     <p id="debug-status" role="status" aria-live="polite"></p><button type="button" id="debug-close">Close and resume</button>`;
   document.body.append(dialog);
   const find=id=>dialog.querySelector(`#debug-${id}`),status=message=>{find('status').textContent=message;};
@@ -58,6 +64,12 @@ export function createDebugMenu(api){
       const active=tab===selected;
       tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden=!active;
+    }
+    if(selected.id==='debug-tab-chunks'){
+      const {entries,missing,missingInView}=api.chunkStats();
+      find('chunk-entries').textContent=entries;
+      find('chunk-misses').textContent=missing;
+      find('view-misses').textContent=missingInView;
     }
     status('');
   }

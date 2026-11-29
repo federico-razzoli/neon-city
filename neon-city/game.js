@@ -745,6 +745,7 @@ function render(){
     banshee,shake,steps,starfield,moon,shootingStars,skyView:skyView(),hotelGuests:hotelGuests(),itemRoom:itemRoom(),indoors:indoors(),
     benchHeart:foregroundTalk?.isPresent()&&foregroundTalk.conversation.currentCue?.heart,
     riverWisps:indoors()?null:riverWisps.view,
+    chunkViewStats:DEBUG_MODE&&running&&!indoors()?chunkViewStats:null,
     dimmed:!overlay.hidden
   };
   selectRenderSurface(true);
@@ -787,7 +788,10 @@ async function debugTravel(id,park){
   }
   notice=shake=steps=0;painted=false;
 }
+const chunkViewStats={missingInView:0};
+let streetChunkEntries=0,missingStreetChunkEntries=0;
 const debugMenu=DEBUG_MODE?createDebugMenu({
+  chunkStats:()=>({entries:streetChunkEntries,missing:missingStreetChunkEntries,...chunkViewStats}),
   canOpen:()=>running&&!ping&&!cabinetSession&&!banshee&&!pubMenu.open&&!inventoryBox.open&&!staffTalk,
   pause:()=>{running=false;keys.clear();shiftKeys.clear();coverPressed=startSpaceHeld=false;arcadeAmbience.mute();parkBirds.mute();tapWater.mute();muteBackgroundMusic();document.querySelector('#pace').hidden=true;},
   resume:()=>{running=true;last=performance.now();canvas.focus();},
@@ -1241,6 +1245,13 @@ function tick(now){
     // On the promenade or a footpath, someone with lines for it answers a bump with them instead.
     if(bumpedPedestrian&&!bumped.some(talksHere)){notice=2.5;noticeText='HEY! WATCH OUT!';}
     if(!playerSeat&&(forward||side))steps+=dt*10*pace;
+    if(DEBUG_MODE){
+      const cx=Math.floor(player.x/BLOCK),cz=Math.floor(player.z/BLOCK);
+      if(city.center && (city.center.x!==cx || city.center.z!==cz)){
+        streetChunkEntries++;
+        if(!city.chunks.has(`${cx},${cz}`))missingStreetChunkEntries++;
+      }
+    }
     city.update(player.x,player.z);
     arcadeAmbience.update(audioContext,arcadeVolume(player,[...city.chunks.values()].flatMap(chunk=>chunk.buildings)),dt);
     parkBirds.update(audioContext,parkVolume(player,city.chunks.values()),dt);

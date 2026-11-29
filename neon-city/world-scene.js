@@ -32,7 +32,7 @@ import {drawHotelStorage} from './hotel-storage.js?v=hotel-note-3';
 import {drawArcadeInterior} from './arcade-interior.js?v=bricks-2';
 import {bansheeFrame} from './banshee.js?v=6';
 import {sprite,outfit} from './sprites.js?v=bumps-1';
-import {pedestrian,pedestrianShowsBack,mod,RIVER_VIEW_DISTANCE,groundHeight,characterHeight,characterGirth,START_SIGN,RIVE_GAUCHE_SIGNS} from './world.js?v=start-pub-1';
+import {pedestrian,pedestrianShowsBack,mod,BLOCK,isRiverRow,WATER_LEVEL,RIVER_VIEW_DISTANCE,groundHeight,characterHeight,characterGirth,START_SIGN,RIVE_GAUCHE_SIGNS} from './world.js?v=start-pub-1';
 import {drawRiverTerrain,drawRiverStructures,drawRiverbankFaces,drawBridgeFascias} from './rivers.js?v=visibility-reuse-1';
 import {drawStreetGround} from './street-ground.js';
 import {drawParkStructures,drawFingerpost} from './parks.js?v=rive-gauche-6';
@@ -55,6 +55,33 @@ export function createWorldScene(renderer,{reduced=false}={}){
   const {boundsVisible,quad,box}=renderer;
   const visibleChunks=[];
   const streetViewDistanceSq=170*170,riverViewDistanceSq=RIVER_VIEW_DISTANCE*RIVER_VIEW_DISTANCE;
+  // Keep candidate keys across frames and count a continuous absence only once.
+  let candidateX,candidateZ;
+  const candidates=[];
+  let previousMisses=new Set(),currentMisses=new Set();
+  function checkMissingInView(stats){
+    const cx=Math.floor(player.x/BLOCK),cz=Math.floor(player.z/BLOCK);
+    if(cx!==candidateX||cz!==candidateZ){
+      candidateX=cx;candidateZ=cz;candidates.length=0;
+      const radius=Math.ceil(RIVER_VIEW_DISTANCE/BLOCK);
+      for(let z=cz-radius;z<=cz+radius;z++){
+        const distanceSq=isRiverRow(z)?riverViewDistanceSq:streetViewDistanceSq;
+        for(let x=cx-radius;x<=cx+radius;x++){
+          candidates.push({key:`${x},${z}`,x:x*BLOCK,z:z*BLOCK,distanceSq});
+        }
+      }
+    }
+    for(const c of candidates){
+      const dx=c.x+BLOCK/2-player.x,dz=c.z+BLOCK/2-player.z;
+      if(dx*dx+dz*dz>c.distanceSq||city.chunks.has(c.key))continue;
+      // Conservative vertical bounds cover the riverbed and building rooftops.
+      if(!boundsVisible(c.x,WATER_LEVEL-2,c.z,c.x+BLOCK,64,c.z+BLOCK))continue;
+      currentMisses.add(c.key);
+      if(!previousMisses.has(c.key))stats.missingInView++;
+    }
+    const scratch=previousMisses;previousMisses=currentMisses;currentMisses=scratch;
+    currentMisses.clear();
+  }
   let player,eye,windowView,playerSeat,running,time,
     insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
@@ -205,7 +232,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       });
     }
   }
-  function renderScene(){
+  function renderScene(chunkViewStats){
     visibleChunks.length=0;
     renderer.beginFrame({position:player,eye,pitch:windowView?.pitch??playerSeat?.pitch??0,indoors});
     if(insideArcade){
@@ -263,6 +290,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       drawDroppedItems(city.chunks.values());
       renderer.drawInterior();return;
     }
+    if(chunkViewStats)checkMissingInView(chunkViewStats);
     renderer.drawSky({starfield,moon,shootingStars,skyView});
     renderer.beginPass();
     for(const chunk of city.chunks.values()){
@@ -326,6 +354,6 @@ export function createWorldScene(renderer,{reduced=false}={}){
       insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
       pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,wallet,
       banshee,shake,steps,starfield,moon,shootingStars,skyView,hotelGuests,itemRoom,indoors}=frame);
-    renderScene();
+    renderScene(frame.chunkViewStats);
   }};
 }
