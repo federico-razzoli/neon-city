@@ -1,152 +1,39 @@
 # Statistical street population
 
-Status: design goal, not yet implemented.
-
 ## Goal
 
-Pedestrians and cars that the player cannot see should cost no simulation time.
-Instead of moving every character and car in every loaded chunk in real time,
-the game should only simulate the ones that can be seen. Unseen ones are not
-tracked: they appear where and when they would be *likely* to appear, and
-disappear once they can no longer be seen.
+Reduce the time spent updating outdoor pedestrians and traffic as the player moves through the city. Streets the player can observe should keep their existing movement, density and interactions. Turning around should reveal people and cars already on their way, and someone watching a crossing from a venue window should be able to step outside and see it continue.
 
-This applies to pedestrians and cars alike, outdoors and in venues.
+## Simulation area
 
-## Current behaviour
+Maintain a circular simulation area around the player, independent of the direction they face. Give pedestrians and cars separate activation distances, initially set to the same conservative value. The current street renderer considers cars up to 260 world units away. An initial activation distance of 288 units would leave 28 units for traffic to enter the simulation before reaching that limit. Treat this value as a starting point to verify during play. Keep the existing drawing and fog rules.
 
-- On the street, every car and pedestrian in every loaded chunk is simulated in
-  full each frame: routes, road crossings, stepping aside, collisions and
-  queuing at junctions. This includes chunks beyond the street draw distance
-  (170 units; 260 for river chunks), characters beyond the 105-unit character
-  draw cutoff, and objects hidden in fog.
-- Inside the bookshop and the Blue Note, the whole loaded area is still
-  simulated in full, although the windows show only a small part of it.
-- Inside venues without windows, the street freezes: cars and pedestrians
-  stop where they were and resume when the player leaves.
-- Pedestrians are created with their chunk, belong to it, and are handed from
-  chunk to chunk when they cross a road. Cars are owned separately by the
-  traffic system.
+Use a slightly larger retirement distance for each population. As the player approaches, populate routes and lanes entering the activation area. Once active, an actor continues moving until it passes the retirement distance, provided it can safely leave play. The gap between the two distances prevents repeated spawning and removal when the player moves back and forth near a boundary.
 
-## Principles
+The first version should preserve behaviour and establish a baseline. Ordinary chunks are 64 units wide and the city loads a five-by-five square around the player's chunk. A 288-unit circle covers that entire square, even from a corner of the current chunk. Initial savings will therefore come mainly from previously visited chunks still held in memory and from the outer river area. A substantial reduction on ordinary streets will depend on later tuning.
 
-- **Visibility limits stay as they are.** Characters and cars keep the
-  105-unit character cutoff, the street draw distance and the fog. "Coming out
-  of the fog" is shorthand: newcomers appear only where the player cannot see
-  them, then walk or drive into view as usual.
-- **Only what can be seen is simulated faithfully.** Crossing, stepping-aside
-  and junction behaviour that nobody can see is not reproduced.
-- **Cars and characters are treated uniformly** wherever the policy is the
-  same.
-- **Characters with identity are never replaced by statistics.**
+## Population and movement
 
-## Population manager
+Keep pedestrian routes and movement with the city and keep car movement and junction handling with the traffic system. Both systems use the same distance policy to select their active population. Apply it to the movement loops and their inputs, including collision indexes, crossing requests and traffic candidate generation. Scanning every loaded actor each frame merely to decide whether to skip it would retain some of the cost this change is intended to remove.
 
-A single population manager owns every pedestrian and car. It takes that
-ownership away from chunks and from the traffic system, and is the only place
-that decides which actors exist and how they are simulated. Movement itself
-stays with the existing pedestrian and traffic logic; the manager decides who
-it runs for.
+Populate the starting area before its first visible frame. As new areas enter range, use the expected pedestrian density for each route and the existing traffic streams for each lane. Reuse spacing and spawn checks so incoming actors have room to move. Traffic must be able to admit a stream when a lane becomes active again inside a chunk that stayed loaded. Keep enough route context for river walkers whose paths extend beyond their home chunk. Preserve the city's random sequence when changing when pedestrians are created, since subsequent draws also determine parks and street fixtures.
 
-Each actor carries a few properties the manager uses:
-
-- **Simulation level:** *full* while seen; *dropped* once it has been unseen for
-  longer than the grace period.
-- **Protected:** whether the actor has identity and must never be dropped.
-- **Last seen:** when the actor was last in the seen area, for the grace period.
-
-### Seen and unseen
-
-An actor is **seen** when it is within draw distance and inside the camera's
-view, or inside a window's view while the player is in a venue. Everything
-else is **unseen**.
-
-Seen actors are simulated in full, with all current interactions. Unseen actors
-that are not protected are not simulated at all.
-
-### Spawn points
-
-Newcomers appear only where they are unseen:
-
-- beyond the distance at which characters or cars are drawn;
-- outside the camera's view, including behind the player;
-- outside every window's view, when the player is inside a venue.
-
-Positions hidden only by buildings are also unseen, but the renderer does not
-currently compute occlusion, so they are not used as spawn points.
-
-### Appearing
-
-- Spawn rates follow each street's expected density and flow, so busy streets
-  stay busy and quiet ones stay quiet.
-- Pedestrians start on a valid route position and cars in a valid lane and
-  direction.
-- A newcomer must not overlap anyone or anything already present, and must not
-  start in the middle of a crossing or a junction manoeuvre.
-
-### Disappearing
-
-- An actor that leaves the seen area keeps its state for a short grace period.
-  If the player turns back quickly, it is still roughly where it was.
-- After the grace period, an unprotected actor is dropped and may later be
-  replaced by a statistical newcomer.
-
-### Protected actors
-
-These keep their identity and are simulated normally wherever they are:
-
-- the active companion;
-- anyone the player is talking to or has just bumped into;
-- characters holding an item or otherwise carrying state, such as a carried
-  ice cream;
-- river walkers with dialogue and other characters with lines;
-- fixed characters such as the ice cream vendors.
-
-## Chunks
-
-A chunk no longer creates or owns pedestrians. It describes how busy its
-streets and paths are, and the manager uses that description to set spawn rates
-and initial densities. Actors are created and dropped as the player moves.
-
-The city's random number generator is stateful, so taking pedestrians out of
-chunk generation changes the sequence of random values chunk generation uses.
-Any layout that relies on that sequence must be checked.
+Within the active area, run the current movement rules, including following, braking, giving way, crossing and reacting to the player. Let a crossing or junction interaction finish before retiring a participant if its removal would affect someone still active. Beyond the retirement distance, ordinary passers-by can be discarded and replaced later at the expected density. Preserve individual state for companions, ongoing conversations and characters carrying items or other persistent state. A distant character whose identity matters can retain that state until their route becomes active again. A companion currently travelling with the player continues to use the companion system.
 
 ## Venues
 
-### With windows (bookshop, Blue Note)
+In the bookshop and Blue Note, centre the outdoor simulation on the venue's street entrance. Keep the surrounding population active while the player is inside and hand it back to the outdoor view on exit. A car waiting for a pedestrian seen through the window should still be waiting if the player steps outside a moment later.
 
-- Only actors inside the windows' view are seen and simulated in full.
-- Passers-by appear in the windows at believable rates.
-- Actors seen through a window keep their identity. When the player leaves,
-  they continue from where they were last seen.
+In venues without a street view, retain the existing outdoor pause and resume on exit.
 
-### Without windows
+## Later optimisations
 
-- Nothing outside is simulated, as today.
+- **Reduce the pedestrian radius first.** Character cards have a 105-unit camera-depth cutoff. Check their farthest visible position at the edges of the screen and through windows, then allow space for walkers to enter view and for an approaching car to respond to a crossing request. Tune pedestrian activation and retirement distances together while leaving traffic at its initial settings.
+- **Tune the car radius independently.** Check long streets, bridges, river approaches and window views to establish where a moving car can first be seen. Include enough distance for following, braking and junction priority before reducing the margin. If a long sightline needs the full radius in only part of the city, consider a smaller radius elsewhere.
+- **Reduce outdoor work around windowed venues.** If measurements show a worthwhile cost indoors, limit simulation to the streets and approaches serving the visible windows. Keep enough population around the exit for the first outdoor view, including actors the player just watched.
 
-### Leaving any venue
+Compare each change against the same ordinary street walk, river approach and visit to a windowed venue. Record active pedestrian and car counts, time spent updating each population, and total frame time. Include quick turns, reversing direction at the activation boundary, and stepping outside during a crossing when checking continuity.
 
-On exit, the manager performs one tidy-up step:
+## Project status
 
-- returns any pedestrian left in the middle of a crossing or a step-aside to
-  their normal route;
-- places cars along the roads with sensible gaps, not overlapping each other
-  or sitting on an occupied crossing;
-- fills the street to its expected density outside the player's initial view.
-
-For venues without windows this replaces resuming the frozen street, so time
-appears to have passed outside.
-
-## Implementation order
-
-1. Introduce the population manager and move ownership of pedestrians and cars
-   into it, without changing behaviour.
-2. Add the per-actor properties: simulation level, protected and last seen.
-3. Build statistical spawning, the grace period and dropping on top of them.
-4. Apply the same rules to venues, including the tidy-up step on exit.
-
-## Related
-
-- [Pedestrian movement](PEDESTRIAN-MOVEMENT.md)
-- [Traffic movement](TRAFFIC-MOVEMENT.md)
-- [Companions](COMPANIONS.md)
+Not started.
