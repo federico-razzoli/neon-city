@@ -50,27 +50,33 @@ export function createDebugMenu(api){
     <fieldset><legend>Game event register</legend><label for="debug-events">Edit JSON to add, change or delete keys. Changes take effect only on Apply.</label><textarea id="debug-events" rows="8" spellcheck="false"></textarea><button type="button" id="debug-events-apply">Apply events</button></fieldset>
     </section>
     <section role="tabpanel" id="debug-panel-chunks" aria-labelledby="debug-tab-chunks" hidden>
-    <p>Street chunk entries this session: <span id="debug-chunk-entries"></span></p>
+    <p>Street chunk entries since reset: <span id="debug-chunk-entries"></span></p>
     <p>Missing chunk in camera view (once per absence): <span id="debug-view-misses"></span></p>
     <p>Chunk missing on entry: <span id="debug-chunk-misses"></span></p>
+    <button type="button" id="debug-reset-chunks">RESET</button>
     </section>
     <p id="debug-status" role="status" aria-live="polite"></p><button type="button" id="debug-close">Close and resume</button>`;
   document.body.append(dialog);
   const find=id=>dialog.querySelector(`#debug-${id}`),status=message=>{find('status').textContent=message;};
   const attempt=fn=>{try{fn();}catch(error){status(error.message);}};
   const tabs=[...dialog.querySelectorAll('[role="tab"]')];
+  function refreshChunkStats(){
+    const {entries,missing,missingInView}=api.chunkStats();
+    find('chunk-entries').textContent=entries;
+    find('chunk-misses').textContent=missing;
+    find('view-misses').textContent=missingInView;
+  }
+  find('reset-chunks').onclick=()=>{
+    api.resetChunkStats();
+    refreshChunkStats();
+  };
   function selectTab(selected){
     for(const tab of tabs){
       const active=tab===selected;
       tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden=!active;
     }
-    if(selected.id==='debug-tab-chunks'){
-      const {entries,missing,missingInView}=api.chunkStats();
-      find('chunk-entries').textContent=entries;
-      find('chunk-misses').textContent=missing;
-      find('view-misses').textContent=missingInView;
-    }
+    if(selected.id==='debug-tab-chunks')refreshChunkStats();
     status('');
   }
   for(const [index,tab] of tabs.entries()){

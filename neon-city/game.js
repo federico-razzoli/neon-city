@@ -791,6 +791,11 @@ async function debugTravel(id,park){
 const chunkViewStats={missingInView:0};
 let streetChunkEntries=0,missingStreetChunkEntries=0;
 const debugMenu=DEBUG_MODE?createDebugMenu({
+  resetChunkStats(){
+    streetChunkEntries=0;
+    missingStreetChunkEntries=0;
+    chunkViewStats.missingInView=0;
+  },
   chunkStats:()=>({entries:streetChunkEntries,missing:missingStreetChunkEntries,...chunkViewStats}),
   canOpen:()=>running&&!ping&&!cabinetSession&&!banshee&&!pubMenu.open&&!inventoryBox.open&&!staffTalk,
   pause:()=>{running=false;keys.clear();shiftKeys.clear();coverPressed=startSpaceHeld=false;arcadeAmbience.mute();parkBirds.mute();tapWater.mute();muteBackgroundMusic();document.querySelector('#pace').hidden=true;},
