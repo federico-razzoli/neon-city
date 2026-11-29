@@ -19,7 +19,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {BLOCK,RIVER_ROWS,hasBridge,isRiverRow,traffic} from './world.js?v=traffic-random-1';
 
-import {carArea,nearTile,withinArea} from './population-area.js';
+import {carArea,nearTile,populationActive} from './population-area.js';
 
 const SPEED=10,RADIUS=6,HEADWAY=9;
 const BRAKING=4,ACCELERATION=4;
@@ -129,21 +129,22 @@ export class Traffic {
 
   update(chunks,time,dt,player,pedestrians=[],centre=null){
     const tiles=[...chunks],loaded=new Set(tiles.map(c=>`${c.x},${c.z}`));
-    const sources=centre?tiles.filter(chunk=>nearTile(chunk,BLOCK,centre,carArea.activate,3)):tiles;
+    const sources=centre?tiles.filter(chunk=>nearTile(chunk,BLOCK,centre,carArea.activate,centre.wall?27:3)):tiles;
     this.cars=this.cars.filter(c=>loaded.has(tile(c.x,c.z))&&
-      (!centre||withinArea(c.x,c.z,centre,carArea.retire)||c.turn||c.waiting||
+      (!centre||populationActive(centre,c.x,c.z,carArea.retire)||c.turn||c.waiting||
         Math.abs((c.axis?c.x:c.z)-Math.round((c.axis?c.x:c.z)/BLOCK)*BLOCK)<JUNCTION_EDGE));
     this.updateSpawnLocks();
     for(const chunk of sources)for(const candidate of traffic(chunk,time)){
-      if(centre&&!withinArea(candidate.x,candidate.z,centre,carArea.activate))continue;
-      if(this.blockedLanes.has(lane(candidate)))continue;
-      if([player,...pedestrians].some(p=>p&&Math.hypot(candidate.x-p.x,candidate.z-p.z)<12))continue;
+      if(centre&&!populationActive(centre,candidate.x,candidate.z,carArea.activate))continue;
       const candidateTile=tile(candidate.x,candidate.z);
       if(!loaded.has(candidateTile))continue;
       const previousX=candidate.x-(candidate.axis?candidate.dir*SPEED*dt:0);
       const previousZ=candidate.z-(candidate.axis?0:candidate.dir*SPEED*dt);
       if(this.loaded.has(`${chunk.x},${chunk.z}`)&&this.loaded.has(candidateTile)&&loaded.has(tile(previousX,previousZ))&&
-          (!centre||this.previousCentre&&withinArea(previousX,previousZ,this.previousCentre,carArea.activate)))continue;
+          (!centre||this.previousCentre&&populationActive(this.previousCentre,previousX,previousZ,carArea.activate)))continue;
+      if(this.blockedLanes.has(lane(candidate)))continue;
+      if(player&&Math.hypot(candidate.x-player.x,candidate.z-player.z)<12)continue;
+      if(pedestrians.some(p=>p&&Math.hypot(candidate.x-p.x,candidate.z-p.z)<12))continue;
       const turn=junction(candidate);
       if(turn&&(turn.bank-candidate.z)*candidate.dir<9)continue;
       // Leave extra room for cars joining the riverside lanes.
@@ -158,7 +159,7 @@ export class Traffic {
       this.cars.push({...candidate});
     }
     this.loaded=loaded;
-    this.previousCentre=centre?{x:centre.x,z:centre.z}:null;
+    this.previousCentre=centre?.active?centre:centre&&{x:centre.x,z:centre.z};
     this.advance(dt,player,pedestrians);
     return this.cars;
   }

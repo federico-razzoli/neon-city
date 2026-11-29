@@ -1,6 +1,7 @@
 import {randomReply} from './random-reply.js';
 import {ageCarriedIceCream,dropCarriedIceCream} from './carried-ice-cream.js';
 import {iceCreamVendorTalk,LEFT_CAB_DOOR_REPLY,iceCreamVanCabTarget,iceCreamVanCabExit,iceCreamVanCabSeat,interactIceCreamVan} from './ice-cream-vans.js';
+import {populationCentre} from './population-area.js';
 import {WorkerCity} from './worker-city.js';
 import {preloadSignArtwork} from './sign-artwork.js';
 import {installSeatedTouch} from './seated-touch.js';
@@ -1144,8 +1145,10 @@ function tick(now){
       if(activeCompanion.gone)activeCompanion=null;
     }
     if(insideBookshop||insideBlueNote){
-      city.updatePopulation(streetPosition,time);
-      roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[],streetPosition);
+      const wall=entranceWall(currentVenue);
+      const area=populationCentre(city,wall,BLOCK,wall);
+      city.updatePopulation(area,time,null,dt,roadTraffic);
+      roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[],area);
       city.advancePedestrians(dt,{x:currentVenue.x+currentVenue.w/2,z:currentVenue.z+currentVenue.d/2},time,null,roadTraffic);
     }
     if(insidePub){
@@ -1206,7 +1209,8 @@ function tick(now){
       document.querySelector('#location').textContent=hotelCorridor?`HOTEL / FLOOR ${hotelStairs.floor} / CORRIDOR`:hotelStorage?'HOTEL / FLOOR 2 / STORAGE':hotelStairs?`HOTEL / FLOOR ${hotelStairs.floor} / STAIRWELL`:'HOTEL / LOBBY';
     }else{
     const companionBody=companionIn('street'),companionBlocks=companionBody?[companionBody]:[];
-    city.updatePopulation(player,time,walkerTalk.walker);
+    const area=populationCentre(city,player,BLOCK);
+    city.updatePopulation(area,time,walkerTalk.walker,dt,roadTraffic,[player,...companionBlocks]);
     const people=[...city.pedestrians(time-dt),...companionBlocks];
     const bumped=[],bumpedCars=[];
     const bumpedPedestrian=!playerSeat&&city.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,people,bumped,roadTraffic.cars,bumpedCars);
@@ -1222,7 +1226,7 @@ function tick(now){
     parkBirds.update(audioContext,parkVolume(player,city.chunks.values()),dt);
     const streetPlayer=player.riverWalk?null:player;
     // Companions stop traffic only on crossings.
-    const cars=roadTraffic.update(city.chunks.values(),time,dt,streetPlayer,[...(city.crossingPeople?.()??[]),...companionBlocks],player);
+    const cars=roadTraffic.update(city.chunks.values(),time,dt,streetPlayer,[...(city.crossingPeople?.()??[]),...companionBlocks],area);
     if(hornWarning.update(dt,streetPlayer,cars))playHorn(audioContext);
     // Waiting cars remain solid even while their warning is on cooldown.
     for(const c of cars)if(c.waiting&&!player.riverWalk){
@@ -1275,8 +1279,9 @@ function tick(now){
   const ambient=!running&&!started&&!start.disabled&&!indoors();
   if(ambient){
     time+=dt;
-    city.updatePopulation(player,time);
-    roadTraffic.update(city.chunks.values(),time,dt,player,city.crossingPeople?.()??[],player);
+    const area=populationCentre(city,player,BLOCK);
+    city.updatePopulation(area,time,null,dt,roadTraffic,[player]);
+    roadTraffic.update(city.chunks.values(),time,dt,player,city.crossingPeople?.()??[],area);
     city.advancePedestrians(dt,player,time,null,roadTraffic);
   }
   if(running&&!ping&&!staffTalk&&!inventoryBox.open&&!pubMenu.open&&!banshee)startFollowup();

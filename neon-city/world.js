@@ -1,4 +1,4 @@
-import {pedestrianArea,withinArea} from './population-area.js';
+import {pedestrianArea,populationActive,withinArea} from './population-area.js';
 import {ageCarriedIceCreams} from './river-ice-cream.js';
 import {iceCreamVanSolid,iceCreamVanFloor} from './ice-cream-vans.js';
 /*
@@ -22,7 +22,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {orientEntrances} from './entrances.js';
 import {pedestrianCollisionKernel} from './pedestrian-collisions-wasm.js';
-import {seedRiverPeople,riverPerson,advanceRiverPeople} from './river-pedestrians.js';
+import {seedRiverPeople,riverPerson,advanceRiverPeople,advanceDormantRiver,canOffsetRiverWalker} from './river-pedestrians.js';
 export const PEDESTRIAN_TYPES=16;
 // Optional per-character traits; characters without an entry use the defaults.
 const CHARACTER_TRAITS={
@@ -418,13 +418,141 @@ export function random(seed) {
 export const NEWSPAPERS = ['DAILY BUGLE', 'NEON NEWS', 'THE RECORD'];
 const signs = ['DISCO', 'HOTEL', 'COCKTAILS', 'NEON PUB', 'PARADISE', 'BLUE NOTE', 'DREAMS', 'ARCADE', 'MIDNITE BOOKS', 'CLUB 87'];
 const neon = ['#ff46b5', '#55e8ef', '#af78ff', '#ffbc57'];
+const CROSSING_CHANCE=.5;
+const FOOTPATH_EXIT_REVERSE_CHANCE=.5;
+function dormantChoice(p){
+  // The saved appearance seed costs no additional chunk-generator draws.
+  const seed=p.choiceSeed??Math.floor(p.variant*4294967296);
+  p.choiceSeed=(Math.imul(1664525,seed)+1013904223)>>>0;
+  return p.choiceSeed/4294967296;
+}
+
+function finishCrossing(p,c,destination){
+  const x=c.x+c.dx*c.distance-destination.x*BLOCK,z=c.z+c.dz*c.distance-destination.z*BLOCK;
+  const corner=x===11?(z===11?0:3):(z===11?1:2);
+  p.reverse=!p.reverse;
+  p.phase=mod(corner*42-p.walkTime*p.speed*(p.reverse?-1:1),168);
+  delete p.crossing;
+}
+
+function advanceDormantWalker(city,chunk,p,distance){
+  if(p.riverMotion){
+    advanceDormantRiver(chunk,p,distance,dormantChoice);
+    p.walkTime+=distance/p.speed;
+    return chunk;
+  }
+  const saved=p.crossing;
+  if(saved&&city.chunks.get(`${saved.target.x},${saved.target.z}`)!==saved.target){
+    // Rejoin the original corner if the other pavement unloaded during sleep.
+    const west=saved.x===chunk.x*BLOCK+11,north=saved.z===chunk.z*BLOCK+11;
+    const corner=west?(north?0:3):(north?1:2);
+    p.phase=corner*42-p.walkTime*p.speed*(p.reverse?-1:1);
+    delete p.crossing;
+  }
+  for(let events=0;distance>1e-8;events++){
+    const crossing=p.crossing,detour=p.detour,dir=p.reverse?-1:1;
+    const phase=mod(p.phase+p.walkTime*p.speed*dir,168);
+    let junction=null,corner=-1,remaining;
+    if(crossing)remaining=22-crossing.distance;
+    else if(detour)remaining=detour.total-detourDistance(detour,p);
+    else{
+      // Skip the arrival just processed, including floating-point roundoff.
+      for(let i=0;i<4;i++){
+        const d=mod((i*42-phase)*dir,168);
+        if(d>1e-7&&(corner<0||d<remaining)){corner=i;remaining=d;}
+      }
+      for(const end of chunk.park?footpathJunctions(chunk):[]){
+        const d=mod((end.at-phase)*dir,168);
+        if(d>1e-7&&d<remaining){junction=end;remaining=d;}
+      }
+    }
+    remaining=Math.max(0,remaining);
+    const step=events>=16?dormantChoice(p)*Math.min(distance,remaining):Math.min(distance,remaining);
+    p.walkTime+=step/p.speed;
+    if(crossing)crossing.distance+=step;
+    if(step<remaining||events>=16)break;
+    distance-=step;
+    if(crossing){
+      crossing.distance=22;
+      chunk=crossing.target;
+      finishCrossing(p,crossing,chunk);
+    }else if(detour){
+      p.reverse=p.footpathChoice?.reverse??(dormantChoice(p)<FOOTPATH_EXIT_REVERSE_CHANCE);
+      p.phase=detour.exit-p.walkTime*p.speed*(p.reverse?-1:1);
+      delete p.detour;
+      delete p.footpathChoice;
+    }else if(junction){
+      const take=p.footpathChoice?.at===junction.at?p.footpathChoice.take:dormantChoice(p)<FOOTPATH_CHANCE;
+      delete p.footpathChoice;
+      if(take){
+        p.detour=footpathDetour(chunk,junction.end);
+        p.detour.start=p.walkTime;
+      }
+    }else{
+      const side=mod(corner-(p.reverse?0:1),4);
+      if((side===0||side===3)&&dormantChoice(p)<CROSSING_CHANCE){
+        const dx=side===0?dir:0,dz=side===3?-dir:0;
+        const target=city.chunks.get(`${chunk.x+dx},${chunk.z+dz}`);
+        if(target&&!target.river){
+          const x=chunk.x*BLOCK+[11,53,53,11][corner],z=chunk.z*BLOCK+[11,11,53,53][corner];
+          p.crossing={x,z,dx,dz,target,distance:0,started:true,request:{x:x+11*dx,z:z+11*dz}};
+        }
+      }
+    }
+  }
+  return chunk;
+}
+// Try neighbours on the same route segment without crossing another decision.
+function placeDormantWalker(chunk,p,time,occupied,traffic){
+  const m=p.riverMotion,c=p.crossing,d=p.detour;
+  if(c&&traffic&&!traffic.canCross(c.request)){
+    c.distance=0;
+    c.started=false;
+  }
+  if(m?.mode==='stairs'&&occupied.some(q=>{
+    const other=q.walker?.riverMotion;
+    return other?.mode==='stairs'&&other.key===m.key&&(m.retreating||other.retreating||other.direction!==m.direction);
+  }))return null;
+  const originalTime=p.walkTime,originalS=m?.s,originalDistance=c?.distance;
+  const dir=p.reverse?-1:1;
+  const phase=mod(p.phase+originalTime*p.speed*dir,168);
+  const stops=!c&&!m&&!d?[0,42,84,126,...(chunk.park?footpathJunctions(chunk).map(j=>j.at):[])]:[];
+  for(const offset of [0,-1.4,1.4,-2.8,2.8]){
+    if(c){
+      const distance=originalDistance+offset;
+      if(distance<0||distance>22||(!c.started&&offset!==0))continue;
+      c.distance=distance;
+    }else if(d){
+      const distance=(originalTime-d.start)*p.speed+offset;
+      if(distance<0||distance>d.total)continue;
+    }else if(m){
+      if(!canOffsetRiverWalker(chunk,p,originalS,offset))continue;
+      m.s=originalS+offset;
+    }else if(offset&&stops.some(stop=>mod((stop-phase)*dir*Math.sign(offset),168)<=Math.abs(offset)))continue;
+    p.walkTime=originalTime+offset/p.speed;
+    const at=pedestrian(chunk,p,time),ground=at.ground??groundHeight(at.x,at.z);
+    if(occupied.some(q=>Math.abs((q.ground??groundHeight(q.x,q.z,q.riverWalk))-ground)<1.5&&
+        Math.hypot(q.x-at.x,q.z-at.z)<PERSON_CLEARANCE))continue;
+    if(traffic?.cars.some(car=>Math.abs(groundHeight(car.x,car.z)-ground)<2&&
+        Math.abs(car.x-at.x)<(car.turn||car.axis?3.4:1.7)&&Math.abs(car.z-at.z)<(car.turn||!car.axis?3.4:1.7)))continue;
+    return {...at,walker:p};
+  }
+  p.walkTime=originalTime;
+  if(m)m.s=originalS;
+  if(c)c.distance=originalDistance;
+  return null;
+}
+
 export class City {
   // Keep dormant identities with their loaded route. The worker still generates
   // the same population with the same random draws, including on a revisit.
-  updatePopulation(centre,time,speaker){
+  updatePopulation(centre,time,speaker,dt=0,traffic=null,blockers=[]){
+    this.populationTime=(this.populationTime??0)+dt;
     const last=this.populationCheck;
-    if(last&&time>=last.time&&time-last.time<.5&&withinArea(centre.x,centre.z,last,4))return;
-    this.populationCheck={x:centre.x,z:centre.z,time};
+    if(last&&last.windowed===!!centre.wall&&time>=last.time&&time-last.time<.5&&withinArea(centre.x,centre.z,last,4))return;
+    this.populationCheck={x:centre.x,z:centre.z,time,windowed:!!centre.wall};
+    let occupied;
+    const transfers=[];
     for(const chunk of this.chunks.values()){
       const firstVisit=!chunk.populationInitialized;
       chunk.populationInitialized=true;
@@ -433,34 +561,54 @@ export class City {
       // blocks and the river's multi-block routes need individual positions.
       const farX=(chunk.x+(centre.x<(chunk.x+.5)*BLOCK?1:0))*BLOCK;
       const farZ=(chunk.z+(centre.z<(chunk.z+.5)*BLOCK?1:0))*BLOCK;
-      if(!chunk.river&&!dormant?.length&&withinArea(farX,farZ,centre,pedestrianArea.activate))continue;
-      const waking=[];
-      for(const walker of dormant??[]){
-        const at=pedestrian(chunk,walker,time);
-        if(withinArea(at.x,at.z,centre,pedestrianArea.activate))waking.push(walker);
-      }
-      if(waking.length){
-        const occupied=this.pedestrians(time);
-        for(const walker of waking){
-          const at=pedestrian(chunk,walker,time);
-          if(occupied.some(other=>Math.abs((other.ground??0)-(at.ground??0))<1.5&&
-              Math.hypot(other.x-at.x,other.z-at.z)<PERSON_CLEARANCE))continue;
-          chunk.people.push(walker);
-          dormant.splice(dormant.indexOf(walker),1);
-          occupied.push(at);
+      if(!chunk.river&&!dormant?.length&&withinArea(farX,farZ,centre,72)&&!centre.wall)continue;
+      for(let i=(dormant?.length??0)-1;i>=0;i--){
+        const walker=dormant[i],anchor=walker.dormantPosition;
+        const distance=(this.populationTime-walker.dormantAt)*walker.speed;
+        // No route can get closer than this straight-line travel bound.
+        if(!withinArea(anchor.x,anchor.z,centre,pedestrianArea.activate+(centre.wall?24:0)+distance))continue;
+        if(!populationActive(centre,anchor.x,anchor.z,pedestrianArea.activate)&&distance<4){
+          delete walker.waitingToWake;
+          continue;
+        }
+        const destination=advanceDormantWalker(this,chunk,walker,walker.waitingToWake?0:distance);
+        walker.dormantAt=this.populationTime;
+        const at=pedestrian(destination,walker,time);
+        walker.dormantPosition=at;
+        if(populationActive(centre,at.x,at.z,pedestrianArea.activate)){
+          occupied??=[...blockers,...this.pedestrians(time)];
+          const placed=placeDormantWalker(destination,walker,time,occupied,traffic);
+          if(placed){
+            dormant.splice(i,1);
+            delete walker.dormantAt;
+            delete walker.dormantPosition;
+            delete walker.waitingToWake;
+            destination.people.push(walker);
+            occupied.push(placed);
+            continue;
+          }
+          walker.waitingToWake=true;
+          walker.dormantPosition=pedestrian(destination,walker,time);
+        }else delete walker.waitingToWake;
+        if(destination!==chunk){
+          dormant.splice(i,1);
+          transfers.push({destination,walker});
         }
       }
       for(let i=chunk.people.length-1;i>=0;i--){
         const walker=chunk.people[i];
-        if(walker===speaker||walker.crossing||walker.detour||walker.yielding||
+        if(walker===speaker||walker.crossing||walker.yielding||
             walker.iceCream||walker.riverMotion?.mode==='ice-cream')continue;
         const at=pedestrian(chunk,walker,time);
-        if(withinArea(at.x,at.z,centre,firstVisit?pedestrianArea.activate:pedestrianArea.retire))continue;
+        if(populationActive(centre,at.x,at.z,firstVisit?pedestrianArea.activate:pedestrianArea.retire))continue;
         walker.walkTime??=time;
+        walker.dormantAt=this.populationTime;
+        walker.dormantPosition=at;
         (chunk.dormantPeople??=[]).push(walker);
         chunk.people.splice(i,1);
       }
     }
+    for(const {destination,walker} of transfers)(destination.dormantPeople??=[]).push(walker);
   }
 
   constructor(seed = Date.now()) {
@@ -570,8 +718,15 @@ export class City {
   advanceCrossings(dt,player,time,traffic,others=[]){
     const blockers=[player,...others];
     const handled=new Set(),transfers=[];
-    const people=this.pedestrians(time),positions=new CrossingPositions(people);
-    const crossingPeople=people.filter(p=>p.walker.crossing?.started);
+    let positions;
+    const crossingBlocked=(walker,before,after)=>{
+      positions??=new CrossingPositions(this.pedestrians(time));
+      return positions.blocked(walker,before,after);
+    };
+    const crossingPeople=[];
+    for(const chunk of this.chunks.values())for(const walker of chunk.people){
+      if(walker.crossing?.started)crossingPeople.push({...pedestrian(chunk,walker,time),walker});
+    }
     for(let i=0;i<crossingPeople.length;i++)for(let j=i+1;j<crossingPeople.length;j++){
       const a=crossingPeople[i],b=crossingPeople[j],ca=a.walker.crossing,cb=b.walker.crossing;
       if(ca.returning||cb.returning||ca.yielding||cb.yielding||ca.dx*cb.dx+ca.dz*cb.dz!==-1)continue;
@@ -593,11 +748,11 @@ export class City {
           if(remaining>p.speed*dt+1e-8)continue;
           const corner=mod(side+(p.reverse?0:1),4);
           const x=chunk.x*BLOCK+[11,53,53,11][corner],z=chunk.z*BLOCK+[11,11,53,53][corner];
-          if(crossesAny(at,{x,z},blockers)||positions.blocked(p,at,{x,z}))continue;
+          if(crossesAny(at,{x,z},blockers)||crossingBlocked(p,at,{x,z}))continue;
           // Only the north and west pavement edges have painted stripes.
           if(at.facingX&&z!==chunk.z*BLOCK+11||at.facingZ&&x!==chunk.x*BLOCK+11)continue;
           // One draw per arrival, including a declined crossing.
-          const attempt=this.rng()<.5;
+          const attempt=this.rng()<CROSSING_CHANCE;
           if(!attempt)continue;
           const dx=at.facingX,dz=at.facingZ;
           const target=this.chunks.get(`${chunk.x+dx},${chunk.z+dz}`);
@@ -613,7 +768,7 @@ export class City {
           c.started=true;
         }
         const before=pedestrian(chunk,p,time),y=c.yielding;
-        const blocked=after=>crossesAny(before,after,blockers)||positions.blocked(p,before,after);
+        const blocked=after=>crossesAny(before,after,blockers)||crossingBlocked(p,before,after);
         const point=(distance,offset)=>({x:c.x+c.dx*distance-c.dz*offset,z:c.z+c.dz*distance-c.dx*offset});
         const direction=c.returning?-1:1,offset=c.offset??0;
         let nextOffset=offset,distance=c.distance;
@@ -643,16 +798,12 @@ export class City {
           if(y.stage==='back'&&nextOffset===0)delete c.yielding;
         }
         if(!nextOffset&&!c.yielding&&(c.returning?distance===0:distance===22))transfers.push({chunk,p,c});
-      }finally{positions.set(p,pedestrian(chunk,p,time));}
+      }finally{if(positions&&handled.has(p))positions.set(p,pedestrian(chunk,p,time));}
     }
     for(const {chunk,p,c} of transfers){
       const destination=c.returning?chunk:c.target;
       if(destination!==chunk){chunk.people.splice(chunk.people.indexOf(p),1);destination.people.push(p);}
-      const x=c.x+c.dx*c.distance-destination.x*BLOCK,z=c.z+c.dz*c.distance-destination.z*BLOCK;
-      const corner=x===11?(z===11?0:3):(z===11?1:2);
-      p.reverse=!p.reverse;
-      p.phase=mod(corner*42-p.walkTime*p.speed*(p.reverse?-1:1),168);
-      delete p.crossing;p.crossingExit=true;
+      finishCrossing(p,c,destination);p.crossingExit=true;
     }
     return handled;
   }
@@ -662,14 +813,21 @@ export class City {
     const blockers=[player,...others];
     ageCarriedIceCreams(this,dt);
     const crossingWalkers=traffic?this.advanceCrossings(dt,player,time,traffic,others):new Set();
-    const crossingPositions=this.pedestrians(time).filter(person=>crossingWalkers.has(person.walker));
+    const crossingPositions=[];
+    if(crossingWalkers.size){
+      for(const chunk of this.chunks.values())for(const walker of chunk.people){
+        if(crossingWalkers.has(walker))crossingPositions.push(pedestrian(chunk,walker,time));
+      }
+    }
     const heldInPlace=advanceRiverPeople(this,dt,player,time,speaker,others);
     const riverCells=new Map();
-    for(const q of this.pedestrians(time))if(q.walker.riverMotion){
+    for(const chunk of this.chunks.values())for(const walker of chunk.people)if(walker.riverMotion){
+      const q=pedestrian(chunk,walker,time);
       const key=`${Math.floor(q.x/4)},${Math.floor(q.z/4)}`;
       if(!riverCells.has(key))riverCells.set(key,[]);riverCells.get(key).push(q);
     }
     const riverBlocked=(before,after)=>{
+      if(!riverCells.size)return false;
       const ground=groundHeight(after.x,after.z);
       for(let x=Math.floor((Math.min(before.x,after.x)-PERSON_CLEARANCE)/4);x<=Math.floor((Math.max(before.x,after.x)+PERSON_CLEARANCE)/4);x++)
         for(let z=Math.floor((Math.min(before.z,after.z)-PERSON_CLEARANCE)/4);z<=Math.floor((Math.max(before.z,after.z)+PERSON_CLEARANCE)/4);z++)
@@ -856,7 +1014,7 @@ export class City {
       const walked=(walkTime-p.detour.start)*p.speed;
       if(walked<p.detour.total)return null;
       // Back on the sidewalk at the far end, heading left or right at random.
-      p.footpathChoice??={reverse:this.rng()<.5};
+      p.footpathChoice??={reverse:this.rng()<FOOTPATH_EXIT_REVERSE_CHANCE};
       const {reverse}=p.footpathChoice,dir=reverse?-1:1;
       return {detour:undefined,reverse,phase:p.detour.exit+(walked-p.detour.total)*dir-walkTime*p.speed*dir};
     }

@@ -93,6 +93,42 @@ function transition(chunk,p,event){
     route:path(down?[start,upperPoint,landing,bottom,lowerPoint]:[start,lowerPoint,bottom,landing,upperPoint]),
     exit:{mode:down?'lower':'upper',bank,offset,s:down?lower.s:upper.s,lastDecision:-Infinity},reverse};
 }
+// A small wake-up adjustment may follow the bank but must not skip a stair choice.
+export function canOffsetRiverWalker(chunk,p,s,offset){
+  if(!offset)return true;
+  const m=p.riverMotion;
+  if(m.mode==='stairs')return s+offset>=0&&s+offset<=m.route.total;
+  const route=m.mode==='lower'?routes(chunk,p.reverse,m.lane).lower[m.bank]:routes(chunk,p.reverse,m.lane).upper;
+  return route.junctions.every(j=>mod((j.s-STAGING-s)*Math.sign(offset),route.total)>Math.abs(offset));
+}
+
+// Use the live stair geometry and junctions, jumping directly between events.
+export function advanceDormantRiver(chunk,p,distance,choose){
+  for(let eventCount=0;distance>1e-8;eventCount++){
+    const m=p.riverMotion;
+    const route=m.mode==='stairs'?m.route:m.mode==='lower'?routes(chunk,p.reverse,m.lane).lower[m.bank]:routes(chunk,p.reverse,m.lane).upper;
+    if(eventCount>=16){
+      m.s+=choose(p)*Math.min(distance,m.mode==='stairs'?route.total-m.s:route.total);
+      return;
+    }
+    const event=m.mode==='stairs'?null:m.pending??nextEvent(route,m);
+    const toEvent=Math.max(0,(event?event.s:route.total)-m.s);
+    const step=Math.min(distance,toEvent);
+    m.s+=step;
+    distance-=step;
+    if(step<toEvent)return;
+    if(!event){
+      p.reverse=m.reverse;
+      p.riverMotion=m.exit;
+    }else{
+      m.lastDecision=event.s;
+      const take=m.pending||choose(p)<RIVER_STAIR_CHANCE;
+      delete m.pending;
+      if(take)p.riverMotion=transition(chunk,p,event);
+    }
+  }
+}
+
 function reverseRiverRoute(m,reverse){
   return {...m,lane:m.lane??reverse,s:-m.s,pending:undefined,lastDecision:-Infinity,
     lastIceCreamPass:m.lastIceCreamPass&&{...m.lastIceCreamPass,s:-m.lastIceCreamPass.s}};

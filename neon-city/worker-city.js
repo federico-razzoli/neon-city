@@ -38,6 +38,7 @@ export class WorkerCity extends City {
       if(this.chunks.has(key))continue;
       this.chunks.set(key,chunk);
       this.populationCheck=null;
+      this.populationSightlines=null;
       if(chunk.park)this.parkBlocks.add(key);else this.parkBlocks.delete(key);
     }
     for(const chunk of this.chunks.values())orientEntrances(chunk,this.parkBlocks);
