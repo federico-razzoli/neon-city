@@ -348,7 +348,9 @@ function drawRoom({box,quad,face}){
     hanging(x,basementFloor+3.05,.04,-2.8,0,.6,sign);
   }
   box(upper.x,basementFloor,upper.z-stairWallThickness,upper.w,-basementFloor,stairWallThickness,basementEndWall);
-  box(upper.x,basementFloor,upper.z+upper.d,stairRun,-basementFloor,lower.z-upper.z-upper.d,basementEndWall);
+  // A continuous mid-tone separates the divider at the turn from the outer walls.
+  const stairDivider='#596e73';
+  box(upper.x,basementFloor,upper.z+upper.d,stairRun,6.2-basementFloor,lower.z-upper.z-upper.d,stairDivider);
   box(lower.x,basementFloor,lower.z,.08,ceiling-basementFloor,lower.d,basementSideWall);
   const concrete='#73797b';
   quad(0,0,0,16,lower.z,concrete);quad(0,0,lower.z,lower.x,lower.d,concrete);
@@ -441,7 +443,6 @@ function drawRoom({box,quad,face}){
   drawStaff({box,face},clerk,'rocker');
   const metal='#384851',steel='#adb9ba',plaster='#718489';
   box(upper.x,0,upper.z-stairWallThickness,upper.w,6.2,stairWallThickness,plaster);
-  box(upper.x,0,upper.z+upper.d,stairRun,6.2,lower.z-upper.z-upper.d,plaster);
   box(upper.x,2.65,upper.z,.12,3.55,14-upper.z,wall);
   for(const {x,z,w,d,direction} of blueNoteStairs){
     const run=.29,rise=.18,steps=17;
