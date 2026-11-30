@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
 
+import {drawToiletFixture} from './lavatory.js';
 import {TAKEN} from './inventory.js';
 import {drawTill} from './three-till.js';
 
@@ -18,7 +19,21 @@ const frontFrames=[
     pane:{x:CAFE.door.x-.78,y:1.05,z:.08,w:1.56,h:1.62}}
 ];
 export const cafePanes=frontFrames.map(frame=>frame.pane);
-const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.22};
+// The staff lobby opens to the office on the left and the washroom on the right.
+const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.46};
+const officeLeft=2.5-(6.4-2.62)*.5;
+const staffWalls=[
+  [0,8,6.45,.12],[8.09,8,3.41,.12],
+  [officeLeft,8,.12,3.5],[11.38,8,.12,3.5],[officeLeft,11.5,11.5-officeLeft,.12],
+  ...[6.4,8.14].flatMap(x=>[[x,8.12,.12,.7],[x,10.14,.12,1.36]])
+];
+const toiletDoor=[8.26,8.82,1.18,.08];
+const officeWall=officeLeft+.128;
+const desk=[officeWall,9.65,2.025,.65],officeChair=[officeWall+.7875,10.58,.45,.45];
+CAFE.officeSeat={x:officeChair[0]+.225,z:officeChair[1]+.225,angle:Math.PI,radius:.32};
+const cartons=[[officeWall,8.18,.8,.65],[officeWall,8.9,.55,.47]];
+const basin=[10.88,9.1,.5,.68],wc=[9.85,10.65,.48,.85];
+const staffObstacles=[...staffWalls,toiletDoor,desk,officeChair,...cartons,basin,wc];
 export const pastryCase={centerX:2.20,width:1.52};
 const farPassage=.98;
 const counter={x:farPassage,z:CAFE.barZ-.06,w:CAFE.width-farPassage,d:1};
@@ -70,9 +85,19 @@ export function facingCafeDoor(player,buildings){
     return (player.z-door.z)*door.nz>0&&facingDoorway(player,door,b.w*10.5/160);
   });
 }
+export function useCafeStaffDoor(player){
+  const door={x:staffDoor.x+staffDoor.w/2,z:CAFE.depth};
+  if(Math.abs(player.x-door.x)>staffDoor.w/2||
+    !facingDoorway(player,door,staffDoor.w/2,1.4))return false;
+  player.x=door.x;
+  player.z=door.z+(player.z<door.z?.8:-.8);
+  return true;
+}
 export function cafeFloorClear(x,z){
   const outside=(x,z,b)=>x<=b.x-.25||x>=b.x+b.w+.25||z<=b.z-.25||z>=b.z+b.d+.25;
-  return x>=.25&&x<=CAFE.width-.25&&z>=.25&&z<=CAFE.depth-.25&&
+  const inCafe=x>=.25&&x<=CAFE.width-.25&&z>=.25&&z<=CAFE.depth;
+  const inStaff=x>=officeLeft+.25&&x<=11.25&&z>=8&&z<=11.25;
+  return (inCafe||inStaff)&&staffObstacles.every(([left,near,w,d])=>outside(x,z,{x:left,z:near,w,d}))&&
     outside(x,z,entryDoor)&&outside(x,z,staffDoor)&&
     outside(x,z,counter)&&outside(x,z,backbar)&&
     CAFE.tables.every(t=>Math.hypot(x-t.x,z-t.z)>.87)&&
@@ -131,7 +156,61 @@ export function drawCafeRoom({box,face,quad}){
   quad(0,h,0,w,d,'#d4b99a');
   box(-.12,0,0,.12,h,d,'#aa8a71');
   box(w,0,0,.12,h,d,'#c8aa86');
-  box(0,0,d,w,h,.12,'#d8bb91');
+  quad(officeLeft,0,d,11.5-officeLeft,3.5,'#867665');
+  quad(8.26,.004,d,3.12,3.5,'#c6ccc5');
+  for(let x=8.26;x<11.38;x+=.5)quad(x,.006,d,.015,3.5,'#969e98');
+  for(let z=d;z<11.5;z+=.5)quad(8.26,.006,z,3.12,.015,'#969e98');
+  quad(officeLeft,h,d,11.5-officeLeft,3.5,'#d4b99a');
+  for(const [x,z,w,depth] of staffWalls)box(x,0,z,w,h,depth,'#d8bb91');
+  box(6.45,2.86,d,1.64,h-2.86,.12,'#d8bb91');
+  for(const x of [6.4,8.14])box(x,2.55,8.82,.12,h-2.55,1.32,'#d8bb91');
+  const [doorX,doorZ,doorWidth,doorDepth]=toiletDoor;
+  box(doorX,0,doorZ,doorWidth,2.55,doorDepth,'#3f5950');
+  // Paint the inward faces so shared partitions take each room's finish.
+  const rooms=[
+    [officeLeft+.12,6.4,'#8a503c','#d6a381','#ab7054','#e8bea1'],
+    [6.52,8.14,'#516b50','#b2be98','#79906e','#c9d4ab'],
+    [8.26,11.38,'#517c88','#b9d7da','#7ba5ae','#d4e7e6']
+  ];
+  for(const [left,right,back,front,west,east] of rooms){
+    box(left,0,11.492,right-left,h,.008,back);
+    if(left!==6.52)box(left,0,8.12,right-left,h,.008,front);
+    else box(left,2.86,8.12,right-left,h-2.86,.008,front);
+    for(const [edge,paint] of [[left,west],[right-.008,east]]){
+      if(edge===left&&left===officeLeft+.12||edge===right-.008&&right===11.38){
+        box(edge,0,8.12,.008,h,3.38,paint);
+      }else{
+        box(edge,0,8.12,.008,h,.7,paint);
+        box(edge,0,10.14,.008,h,1.36,paint);
+        box(edge,2.55,8.82,.008,h-2.55,1.32,paint);
+      }
+    }
+  }
+  box(9.3,1.06,8.9,.09,.06,.07,'#deb574');
+  drawToiletFixture({face,box},10.09,10.95,11.5);
+  box(basin[0],.78,basin[1],basin[2],.16,basin[3],'#eceae2');
+  quad(10.96,.941,9.19,.34,.49,'#aab4b4');
+  box(11.29,.94,9.42,.04,.16,.04,'#c6ccd0');
+  box(11.14,1.07,9.42,.19,.035,.04,'#c6ccd0');
+  function furniture([x,z,w,depth],height,color){
+    for(const dx of [.04,w-.1])for(const dz of [.04,depth-.1])
+      box(x+dx,0,z+dz,.06,height,.06,'#584232');
+    box(x,height,z,w,.08,depth,color);
+  }
+  furniture(desk,.75,'#966d49');
+  furniture(officeChair,.44,'#76604c');
+  box(officeChair[0],.52,officeChair[1]+.4,.45,.43,.05,'#76604c');
+  box(desk[0]+.58,.83,9.83,.36,.055,.28,'#354d42');
+  box(desk[0]+.60,.848,9.825,.33,.025,.01,'#d9cdb0');
+  quad(desk[0]+.67,.886,9.91,.18,.085,'#cdb98a');
+  for(const [i,color] of ['#263749','#572e2c','#31312e'].entries())
+    box(desk[0]+1.08+i*.045,.83,9.85+i*.025,.014,.014,.15,color);
+  for(const [i,[x,z,w,depth]] of cartons.entries()){
+    for(let layer=0;layer<2-i;layer++){
+      box(x,layer*.43,z,w,.425,depth,'#a57e53');
+      box(x+w*.45,layer*.43+.38,z-.002,.075,.047,depth+.004,'#cfac7a');
+    }
+  }
   let wallX=0;
   for(const {x,y,w:width,h:height,depth,color,pane} of frontFrames){
     box(wallX,0,-.12,x-wallX,h,.12,'#a98569');
@@ -213,8 +292,10 @@ export function drawCafeRoom({box,face,quad}){
     drawCylinder(face,x,worktopY+.39,z,.045,.14,color);
     drawCylinder(face,x,worktopY+.11,z,.112,.10,'#ddcfaa');
   }
-  box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.12,'#71573f');
+  box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.24,'#71573f');
   box(6.54,.02,d-.15,1.46,2.73,.04,'#3f5950');
+  box(6.54,.02,d+.12,1.46,2.73,.04,'#3f5950');
+  box(7.76,1.1,d+.16,.14,.07,.08,'#deb574');
   box(7.76,1.1,staffDoor.z,.14,.07,.08,'#deb574');
   const sign=document.createElement('canvas');sign.width=192;sign.height=48;
   const g=sign.getContext('2d');g.fillStyle='#f2e4c7';g.fillRect(0,0,192,48);

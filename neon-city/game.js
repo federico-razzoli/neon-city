@@ -62,7 +62,7 @@ import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entranc
 import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {CafeService} from './cafe-service.js';
-import {CAFE,cafeEntrance,cafeReply,facingCafeDoor,moveInCafe,takeCafeTissue} from './cafe-interior.js';
+import {CAFE,cafeEntrance,cafeReply,facingCafeDoor,moveInCafe,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
@@ -212,6 +212,8 @@ function useDoor(forceCubicleExit=false){
       Object.assign(player,outsideCubicle(insideCubicle));insideLavatory=true;
     }
     insideCubicle=null;
+  }else if(insideCafe&&useCafeStaffDoor(player)){
+    return true;
   }else if(indoors()){
     if(!(insideCafe?facingDoorway(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
     if(insideBookshop&&bookshopLife?.carried(inventory)){
@@ -382,11 +384,11 @@ function useSeat(cabSeat=null){
   }else if(insideLavatory||insideBlueNote)return false;
   else if(!insidePub){
     // Park benches outside; the sofa in a hotel lobby; the arcade's bridge chairs.
-    const seat=insideCafe?facingNearest(player,CAFE.chairs):insideBookshop?(bookshopSpatial()?(bookshopTarget()?.type==='chair'?bookshopTarget().data:null):facingBookshopSeat(player)):insideHotel?facingHotelSeat(player):insideArcade?facingArcadeSeat(player):facingBench(player,city.chunks.values(),activeCompanion?.benchSeated?activeCompanion:null);
+    const seat=insideCafe?(player.z>CAFE.depth?facingNearest(player,[CAFE.officeSeat]):facingNearest(player,CAFE.chairs)):insideBookshop?(bookshopSpatial()?(bookshopTarget()?.type==='chair'?bookshopTarget().data:null):facingBookshopSeat(player)):insideHotel?facingHotelSeat(player):insideArcade?facingArcadeSeat(player):facingBench(player,city.chunks.values(),activeCompanion?.benchSeated?activeCompanion:null);
     if(!seat)return false;
     if(insideBookshop&&bookshopLife.occupied(BOOKSHOP.chairs.indexOf(seat))){notice=2.5;noticeText='THIS TABLE IS OCCUPIED.';return true;}
     playerSeat={bench:seat.bench,standing:{x:player.x,z:player.z},angle:seat.angle,pitch:0};
-    if(insideCafe)cafeService.sit(seat);
+    if(insideCafe&&seat!==CAFE.officeSeat)cafeService.sit(seat);
     if(insideBookshop){playerSeat.bookshopChair=seat;seatReply=bookshopLife.sit(seat,inventory);}
     player.x=seat.x;player.z=seat.z;player.angle=seat.angle;eye=SEATED_EYE;
   }else{

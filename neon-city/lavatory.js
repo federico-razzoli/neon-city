@@ -393,9 +393,19 @@ export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
   }
   // A coat hook on the back of the door.
   box(CUBICLE.door.x-.03,1.85,.06,.06,.06,.08,chrome);
+  drawToiletFixture({face,box},x,seat.z,D);
+  // A paper roll on its holder.
+  box(.02,paper.y+.04,paper.z-.1,.04,.03,.2,chrome);
+  drawRod(face,{x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
+  // A small ceiling light.
+  box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
+}
+
+export function drawToiletFixture({face,box},x,z,D){
   // The toilet: pedestal, bowl, a white seat round the water, the lid raised
   // against a low cistern with a chrome flush button on top.
-  const z=seat.z;
+  const cylinder=(...args)=>drawCylinder(face,...args);
+  const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
   cylinder(x,0,z+.08,.13,.26,china,china,.16);
   cylinder(x,.26,z+.04,.17,.14,china,china,.21);
   cylinder(x,.4,z+.02,.22,.035,white);
@@ -403,9 +413,4 @@ export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
   box(x-.21,.44,z+.21,.42,.5,.03,white);
   box(x-.24,.42,z+.24,.48,.52,D-z-.24,china,white);
   cylinder(x,.94,(z+.24+D)/2,.04,.015,chrome);
-  // A paper roll on its holder.
-  box(.02,paper.y+.04,paper.z-.1,.04,.03,.2,chrome);
-  drawRod(face,{x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
-  // A small ceiling light.
-  box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
 }
