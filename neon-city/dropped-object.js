@@ -14,6 +14,12 @@ import {drawArbreMagique} from './arbre-magique.js';
 export function drawDroppedObject(item,{face,quad,box},viewer=null){
   if(item.item.id==='flower')drawFlower({...item.item,...item},quad);
   else if(['hotel-note','ticket'].includes(item.item.id))drawDroppedNote(item,face);
+  else if(item.item.id==='tissue'){
+    const {x,z,ground=0}=item,y=ground+.012;
+    const creaseA={x:x-.085,y:y+.025,z:z-.07},creaseB={x:x+.08,y:y+.018,z:z+.07};
+    face([creaseA,{x:x+.09,y,z:z-.065},creaseB],'#f5efdf');
+    face([creaseA,creaseB,{x:x-.09,y,z:z+.075}],'#dad9cb');
+  }
   else if(item.item.id==='arcade-token')drawDroppedToken(item,face);
   else if(item.item.id==='lamp')drawHotelLamp(item.x,(item.ground??0)+.006,item.z,box);
   else if(item.item.id==='backpack')previewBackpack(item,face);

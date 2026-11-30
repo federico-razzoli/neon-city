@@ -206,7 +206,7 @@ export class StaffTalk{
     if(this.line)this.answer.shift();
     else{
       const option=this.script[choice];
-      if(!option)return;
+      if(!option||option.disabled)return;
       if(option.action==='give'){this.returnSelection=choice;this.giving=true;this.selected=0;return;}
       if(option.action==='back'){this.giving=false;this.selected=this.returnSelection;return;}
       if(this.giving&&option.accept){
@@ -463,7 +463,7 @@ export function drawStaff({face,box},at,type){
     staffBox(x-.08,1.28,z-depth/2-.03,.16,.08,.04,'#fff3e4');
   }
   if(blonde){
-    // Long blonde hair falls behind her shoulders, with a soft fringe and
+    // Long hair falls behind her shoulders, with a soft fringe and
     // strands framing her face.
     for(let i=0;i<12;i++){
       const point=(angle,y)=>({x:x+Math.cos(angle)*(head+.025),y,z:z+Math.sin(angle)*(head+.025)});

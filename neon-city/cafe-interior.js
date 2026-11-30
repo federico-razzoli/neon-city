@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
+
+import {TAKEN} from './inventory.js';
+import {drawTill} from './three-till.js';
+
+export const CAFE={
+  width:9,depth:8,door:{x:7.25,z:0},spawn:{x:7.25,z:1,angle:-.28},
+  tables:[{x:1.74,z:1.12},{x:4.29,z:1.12}],barZ:4.45
+};
+// Full door footprints, including the handles. Movement adds .25 clearance,
+// enough to contain the near plane even when the camera turns beside a jamb.
+const entryDoor={x:CAFE.door.x-1,z:0,w:2,d:.25};
+const frontFrames=[
+  ...[.5,3.05].map(x=>({x,y:.78,w:2.48,h:2.05,depth:.06,color:'#594537',
+    pane:{x:x+.09,y:.88,z:.04,w:2.30,h:1.85}})),
+  {x:entryDoor.x,y:0,w:entryDoor.w,h:2.95,depth:.11,color:'#305049',
+    pane:{x:CAFE.door.x-.78,y:1.05,z:.08,w:1.56,h:1.62}}
+];
+export const cafePanes=frontFrames.map(frame=>frame.pane);
+const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.22};
+export const pastryCase={centerX:2.20,width:1.52};
+const farPassage=.98;
+const counter={x:farPassage,z:CAFE.barZ-.06,w:CAFE.width-farPassage,d:1};
+const staff=['cafe-puffs','cafe-bob','cafe-oxford'];
+const staffByLocation=new Map();
+const availableStaff=[];
+export function cafeBartender(venue){
+  const location=`${venue.x},${venue.z}`;
+  if(staffByLocation.has(location))return staffByLocation.get(location);
+  if(!availableStaff.length)availableStaff.push(...staff);
+  const [type]=availableStaff.splice(venue.seed%availableStaff.length,1);
+  staffByLocation.set(location,type);
+  return type;
+}
+const backbar={x:.35,z:CAFE.depth-.7,w:5.65,d:.7};
+export const coffees=['AN ESPRESSO','AN AMERICANO','A CAPPUCCINO'];
+export const pastries=['A PLAIN CROISSANT','AN ALMOND CROISSANT','A PAN AU CHOCOLAT'];
+export const cafeHome={x:4.25,z:CAFE.barZ+1.62};
+const defaultBartender={...cafeHome,radius:.45};
+const till={x:CAFE.width-.22-.38,z:CAFE.barZ+.16+.275,radius:.38};
+
+const tissue={id:'tissue',name:'TISSUE',description:'A PAPER TISSUE.'};
+export function takeCafeTissue(player,inventory){
+  const inReach=CAFE.tables.some(t=>Math.hypot(player.x-t.x,player.z-t.z)<=1.35&&
+    facingCounterObject(player,{x:t.x,z:t.z,radius:.16}));
+  if(!inReach)return null;
+  const reply=inventory.take(tissue);
+  return reply===TAKEN?'TAKEN.':reply;
+}
+
+export function cafeReply(player,bartender=defaultBartender){
+  if(facingCounterObject(player,till))return "DON'T TOUCH IT, PLEASE.";
+  if(facingAcrossCounter(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
+  if(player.z>counter.z+counter.d&&facingNearest(player,[bartender]))return BARTENDER_REPLY;
+  return null;
+}
+CAFE.chairs=CAFE.tables.flatMap(({x,z})=>[-1,1].map(side=>({
+  x:x+side*.96,z,angle:-side*Math.PI/2,radius:.35
+})));
+
+export function cafeEntrance(b){
+  const u=(b.i===b.j?80:0)+64.5;
+  return {x:b.x+b.w*(b.j===0?u/160:1-u/160),z:b.z+b.j*b.d,nx:0,nz:b.j===0?-1:1};
+}
+export function facingCafeDoor(player,buildings){
+  return buildings.find(b=>{
+    if(b.sign!=='CAFE')return false;
+    const door=cafeEntrance(b);
+    return (player.z-door.z)*door.nz>0&&facingDoorway(player,door,b.w*10.5/160);
+  });
+}
+export function cafeFloorClear(x,z){
+  const outside=(x,z,b)=>x<=b.x-.25||x>=b.x+b.w+.25||z<=b.z-.25||z>=b.z+b.d+.25;
+  return x>=.25&&x<=CAFE.width-.25&&z>=.25&&z<=CAFE.depth-.25&&
+    outside(x,z,entryDoor)&&outside(x,z,staffDoor)&&
+    outside(x,z,counter)&&outside(x,z,backbar)&&
+    CAFE.tables.every(t=>Math.hypot(x-t.x,z-t.z)>.87)&&
+    CAFE.chairs.every(c=>Math.abs(x-c.x)>.5||Math.abs(z-c.z)>.51);
+}
+
+export function moveInCafe(p,dx,dz,bartender=defaultBartender){
+  const clear=(x,z)=>cafeFloorClear(x,z)&&Math.hypot(x-bartender.x,z-bartender.z)>.64;
+  if(clear(p.x+dx,p.z))p.x+=dx;
+  if(clear(p.x,p.z+dz))p.z+=dz;
+}
+
+// Fluted rings taper toward both tips of the crescent.
+function drawCroissant(face,x,y,z,bites=0){
+  const sides=8,segments=14;
+  let previous;
+  const first=bites*5;
+  for(let i=first;i<=segments;i++){
+    const t=i/segments,angle=(t-.5)*Math.PI*1.13;
+    const radius=.009+.082*Math.sin(t*Math.PI)**.8*(i%2?.81:1);
+    const ring=Array.from({length:sides},(_,j)=>{
+      const phi=j*2*Math.PI/sides;
+      const edge=angle+(bites&&i===first?.14*Math.sin(phi)**2:0);
+      return {x:x+.76*Math.sin(edge)*(.205+radius*Math.cos(phi)),
+        y:y+.065+radius*.78*Math.sin(phi),
+        z:z+Math.cos(edge)*(.18+radius*Math.cos(phi))-.07};
+    });
+    if(!previous&&bites)face(ring,'#ead09a');
+    if(previous)for(let j=0;j<sides;j++){
+      const next=(j+1)%sides;
+      face([previous[j],ring[j],ring[next],previous[next]],j>=4?'#794023':i%2?'#a26032':'#c38548');
+    }
+    previous=ring;
+  }
+}
+
+function drawPainAuChocolat(face,box,x,y,z,bites=0){
+  const scale=.6;
+  const profile=[[-.16,0],[-.17,.065],[-.12,.13],[-.055,.15],[.07,.145],[.14,.12],[.17,.06],[.16,0]];
+  const end=offset=>profile.map(([dx,dy])=>({x:x+dx*scale,y:y+dy*scale,z:z+offset*scale}));
+  const cut=dx=>-.115+bites*.073+(bites?.035*Math.cos(dx*27)**2:0);
+  const front=profile.map(([dx,dy])=>({x:x+dx*scale,y:y+dy*scale,z:z+cut(dx)*scale})),back=end(.115);
+  face(front,bites?'#e9c98d':'#c48c57');face(back,'#be8250');
+  const crust=['#924f2c','#b57540','#c58a4e','#ad6838','#be7e43','#9e5b31','#854828'];
+  for(let i=0;i<crust.length;i++)face([front[i],front[i+1],back[i+1],back[i]],crust[i]);
+  for(const dx of [-.095,.055]){
+    const start=cut(dx+.022)-.01;
+    box(x+dx*scale,y+.038*scale,z+start*scale,.045*scale,.045*scale,(.12-start)*scale,'#47291f');
+  }
+}
+
+export function drawCafeRoom({box,face,quad}){
+  const {width:w,depth:d,barZ}=CAFE,h=3.65;
+  quad(0,0,0,w,d,'#80624e');
+  for(let x=0;x<w;x+=.75)quad(x,.003,0,.018,d,'#594638');
+  quad(0,h,0,w,d,'#d4b99a');
+  box(-.12,0,0,.12,h,d,'#aa8a71');
+  box(w,0,0,.12,h,d,'#c8aa86');
+  box(0,0,d,w,h,.12,'#d8bb91');
+  let wallX=0;
+  for(const {x,y,w:width,h:height,depth,color,pane} of frontFrames){
+    box(wallX,0,-.12,x-wallX,h,.12,'#a98569');
+    if(y>0)box(x,0,-.12,width,y,.12,'#a98569');
+    box(x,y+height,-.12,width,h-y-height,.12,'#a98569');
+    box(x,y,0,width,pane.y-y,depth,color);
+    box(x,pane.y+pane.h,0,width,y+height-pane.y-pane.h,depth,color);
+    box(x,pane.y,0,pane.x-x,pane.h,depth,color);
+    box(pane.x+pane.w,pane.y,0,x+width-pane.x-pane.w,pane.h,depth,color);
+    wallX=x+width;
+  }
+  box(wallX,0,-.12,w-wallX,h,.12,'#a98569');
+  box(CAFE.door.x+.73,.94,entryDoor.d-.10,.08,.32,.10,'#dcb777');
+
+  for(const {x,z} of CAFE.tables){
+    drawCylinder(face,x,.05,z,.36,.08,'#403933');
+    drawCylinder(face,x,.13,z,.085,.72,'#51473b');
+    drawCylinder(face,x,.85,z,.63,.09,'#835d42','#cd9b69');
+    box(x-.16,.94,z-.085,.32,.12,.17,'#45695e','#688a79');
+    box(x-.10,1.06,z-.018,.20,.005,.036,'#31483f');
+    // Two folded faces give the tissue a visible crease from either seat.
+    const fold={x,y:1.19,z:z-.025},base={x,y:1.065,z};
+    face([{x:x-.075,y:1.065,z},base,fold,{x:x-.10,y:1.16,z:z+.02}],'#f5efdf');
+    face([base,{x:x+.075,y:1.065,z},{x:x+.085,y:1.15,z:z+.03},fold],'#dad9cb');
+    drawCylinder(face,x,2.75,z,.34,.20,'#a8774d','#dbc59b',.15);
+    drawCylinder(face,x,2.95,z,.022,h-2.95,'#493d36');
+  }
+  for(const {x,z,angle} of CAFE.chairs){
+    for(const dx of [-.19,.14])for(const dz of [-.19,.14])box(x+dx,0,z+dz,.055,.48,.055,'#584232');
+    box(x-.25,.45,z-.25,.5,.10,.5,'#536e60');
+    box(x-Math.sign(angle)*.22-.035,.55,z-.25,.07,.40,.5,'#486253');
+  }
+  box(counter.x+.05,0,barZ,counter.w-.05,1.12,.85,'#365449');
+  for(let x=counter.x+.22;x+.62<counter.x+counter.w;x+=.78)box(x,.15,barZ-.018,.62,.81,.02,'#436356');
+  box(counter.x,1.12,counter.z,counter.w,.13,counter.d,'#77583f','#c99868');
+  drawTill(box,till.x-.38,1.25,till.z-.275);
+  const displayZ=barZ+.05,left=pastryCase.centerX-pastryCase.width/2;
+  box(left,1.25,displayZ,pastryCase.width,.09,.77,'#685343','#cfb58a');
+  for(const x of [left+.03,left+pastryCase.width-.07])for(const z of [displayZ+.02,displayZ+.70]){
+    box(x,1.34,z,.045,.48,.045,'#b69870');
+  }
+  for(const z of [displayZ+.02,displayZ+.70])box(left+.03,1.80,z,pastryCase.width-.055,.035,.045,'#d6c6ab');
+  for(const offset of [.24,.52]){
+    for(const dx of [.21,.48])drawPainAuChocolat(face,box,left+dx,1.34,displayZ+offset);
+    for(const dx of [.84,1.25])drawCroissant(face,left+dx,1.34,displayZ+offset);
+  }
+
+  // Glazed running-bond tile behind the worktop, ending before the door trim.
+  const tile=document.createElement('canvas');tile.width=576;tile.height=144;
+  const glaze=tile.getContext('2d');
+  glaze.fillStyle='#859588';glaze.fillRect(0,0,576,144);
+  const greens=['#41645d','#456a61','#486d65','#42675e'];
+  for(let row=0;row<6;row++)for(let col=-1;col<12;col++){
+    const left=col*48+(row%2)*24;
+    glaze.fillStyle=greens[(row*3+col+5)%4];glaze.fillRect(left+1,row*24+1,46,22);
+    glaze.fillStyle='#68877a';glaze.fillRect(left+2,row*24+2,44,1);
+  }
+  const tileZ=d-.018;
+  face([{x:.24,y:2.89,z:tileZ,u:0,v:0},{x:6.14,y:2.89,z:tileZ,u:576,v:0},
+    {x:6.14,y:1.31,z:tileZ,u:576,v:144},{x:.24,y:1.31,z:tileZ,u:0,v:144}],'#ffffff',tile);
+  const worktopZ=backbar.z,worktopY=1.32+.07;
+  box(backbar.x,.08,worktopZ+.05,backbar.w,1.24,.65,'#79604b');
+  for(let x=.48;x+.72<6;x+=.88){
+    box(x,.17,worktopZ+.032,.78,1.04,.025,'#93755a');
+    box(x+.29,1.06,worktopZ+.006,.2,.032,.035,'#c1ab82');
+  }
+  box(backbar.x,1.32,worktopZ,backbar.w,.07,backbar.d,'#a99c84','#d7cbb5');
+  box(.88,worktopY,worktopZ+.04,1.44,.08,.55,'#676962');
+  box(.88,1.47,worktopZ+.42,1.44,.43,.17,'#963f38');
+  box(.88,1.90,worktopZ+.04,1.44,.20,.55,'#ad5446','#b5a48e');
+  for(const x of [1.24,1.91]){
+    drawCylinder(face,x,1.81,worktopZ+.19,.07,.09,'#484847');
+    drawCylinder(face,x,2.10,worktopZ+.29,.10,.13,'#eee1c9');
+  }
+  for(const [i,color] of ['#557855','#95633e','#586e87','#875355','#597561','#af8152'].entries()){
+    const x=3.18+i*.44,z=d-.20;
+    drawCylinder(face,x,worktopY,z,.11,.32,color);
+    drawCylinder(face,x,worktopY+.32,z,.11,.07,color,color,.045);
+    drawCylinder(face,x,worktopY+.39,z,.045,.14,color);
+    drawCylinder(face,x,worktopY+.11,z,.112,.10,'#ddcfaa');
+  }
+  box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.12,'#71573f');
+  box(6.54,.02,d-.15,1.46,2.73,.04,'#3f5950');
+  box(7.76,1.1,staffDoor.z,.14,.07,.08,'#deb574');
+  const sign=document.createElement('canvas');sign.width=192;sign.height=48;
+  const g=sign.getContext('2d');g.fillStyle='#f2e4c7';g.fillRect(0,0,192,48);
+  g.fillStyle='#293b36';g.font='bold 27px sans-serif';g.textAlign='center';g.fillText('STAFF ONLY',96,34);
+  const z=d-.17;
+  face([{x:6.65,y:2.22,z,u:0,v:0},{x:7.88,y:2.22,z,u:192,v:0},
+    {x:7.88,y:1.91,z,u:192,v:48},{x:6.65,y:1.91,z,u:0,v:48}],'#ffffff',sign);
+  const menu=document.createElement('canvas');menu.width=640;menu.height=440;
+  const chalk=menu.getContext('2d');
+  chalk.fillStyle='#304c43';chalk.fillRect(0,0,640,440);
+  chalk.fillStyle='#f5e5c7';chalk.font='bold 44px serif';chalk.textAlign='center';
+  chalk.fillText('CAFÉ MENU',320,65);
+  chalk.font='bold 29px sans-serif';
+  [...coffees,...pastries].forEach((item,i)=>{
+    const y=126+i*54;
+    chalk.textAlign='left';chalk.fillText(item.replace(/^(AN? )/,''),32,y);
+    chalk.textAlign='right';chalk.fillText('£1',608,y);
+  });
+  box(0,1.38,2.27,.06,1.72,2.48,'#6c4832');
+  face([{x:.062,y:3.04,z:2.33,u:0,v:0},{x:.062,y:3.04,z:4.69,u:640,v:0},
+    {x:.062,y:1.44,z:4.69,u:640,v:440},{x:.062,y:1.44,z:2.33,u:0,v:440}],'#ffffff',menu);
+}
+
+export function drawCafeItem({face,box},item,stage){
+  if(coffees.includes(item)){
+    const small=item===coffees[0],radius=small?.068:.095,height=small?.09:.13;
+    drawCylinder(face,0,0,0,radius,.015,'#ded2b9');
+    const ring=(r,y)=>Array.from({length:16},(_,i)=>({
+      x:r*Math.cos(i*Math.PI/8),y,z:r*Math.sin(i*Math.PI/8)
+    }));
+    const outer=ring(radius,height+.015),rim=ring(radius*.89,height+.015);
+    const base=ring(radius*.72,.015),floor=ring(radius*.62,.024);
+    for(let i=0;i<16;i++){
+      const j=(i+1)%16;
+      face([base[i],base[j],outer[j],outer[i]],'#f4e7d2');
+      face([outer[i],outer[j],rim[j],rim[i]],'#fff4e2');
+      face([rim[i],rim[j],floor[j],floor[i]],'#cfc1ac');
+    }
+    face(floor,'#ddcfbb');
+    if(stage<3){
+      const fill=(3-stage)*.31;
+      face(ring(radius*(.62+.27*fill),.024+(height-.009)*fill),item===coffees[2]?'#d4b085':'#492f22');
+    }
+    box(radius*.88,height*.42,-.025,.045,.045,.05,'#e5d8c2');
+  }else if(item===pastries[2])drawPainAuChocolat(face,box,0,0,0,stage);
+  else{
+    drawCroissant(face,0,0,0,stage);
+    if(item===pastries[1])for(const dx of [-.08,-.025,.045,.09])
+      if(!stage||stage===1&&dx>-.065)box(dx,.113,.084,.031,.009,.05,'#e8c99a');
+  }
+}
