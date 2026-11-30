@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export function drawCafeExterior(g,height,b,side){
+  const front=b.j===0?0:1,flank=b.i===0?2:3;
+  if(side!==front&&side!==flank)return;
+  // North and south wall textures run in opposite directions.
+  const cornerAtLeft=side===front?b.i===b.j:b.i!==b.j;
+  const halfWidth=80;
+  const cornerHalfX=cornerAtLeft?0:halfWidth;
+  const farHalfX=halfWidth-cornerHalfX;
+  const doorHalfX=side===front?cornerHalfX:farHalfX;
+  const doorCenter=doorHalfX+halfWidth/2;
+  g.save();
+  g.translate(0,height);
+  function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h);}
+  rect('#514653',doorHalfX,-3,halfWidth,3);
+  rect('#82726d',doorCenter-14,-50,28,50);
+  rect('#aa9484',doorCenter-16,-52,32,3);
+  rect('#30272c',doorCenter-12,-48,24,48);
+  rect('#8a7564',doorCenter-10,-46,20,6);
+  for(const x of [doorCenter-11,doorCenter+1]){
+    rect('#564048',x,-38,10,37);
+    rect('#262c38',x+2,-35,6,20);
+  }
+  rect('#d3ad75',doorCenter-3,-13,1,4);
+  rect('#d3ad75',doorCenter+2,-13,1,4);
+  if(side===front){
+    g.translate(farHalfX,0);
+    rect('#25483f',0,-49,80,49);
+    rect('#ebcb92',3,-47,74,14);
+    g.font='bold 13px serif';g.textAlign='center';g.fillStyle='#273e35';
+    g.fillText('CAFE',40,-35);
+    rect('#b99770',4,-29,46,25);
+    rect('#705047',6,-27,42,20);
+    // A pendant lights the table for two in the left pane.
+    rect('#d6a373',7,-27,19,13);
+    rect('#997055',7,-14,19,7);
+    rect('#654a43',16,-27,1,3);
+    rect('#f9d99a',14,-24,5,2);
+    for(const chair of [8,22]){
+      rect('#643e37',chair,-18,3,4);
+      rect('#553932',chair,-14,3,1);
+      rect('#553932',chair+1,-13,1,4);
+    }
+    rect('#593c33',16,-15,2,6);
+    rect('#593c33',14,-9,6,1);
+    rect('#774731',11,-17,12,3);
+    rect('#edba80',12,-17,10,1);
+    rect('#fff0cb',15,-19,3,2);
+
+    // A wall sconce lights a green booth and a bud vase in the right pane.
+    rect('#bd8769',28,-27,19,13);
+    rect('#86614e',28,-14,19,7);
+    rect('#f8d290',42,-25,4,3);
+    rect('#79533c',43,-22,2,2);
+    rect('#36554d',29,-20,16,8);
+    rect('#668277',30,-19,14,1);
+    rect('#45695e',29,-13,16,2);
+    rect('#583c34',32,-14,2,6);
+    rect('#583c34',41,-14,2,6);
+    rect('#e0ad78',31,-16,13,2);
+    rect('#a6c8b9',35,-19,3,3);
+    rect('#3e624a',36,-22,1,3);
+    rect('#f4aba4',35,-23,3,2);
+    rect('#ab8563',54,-30,21,30);
+    rect('#32423e',56,-28,17,27);
+    rect('#a37e61',58,-26,13,16);
+    rect('#efd495',69,-9,2,4);
+  }
+  g.restore();
+}
+
+export const cafeAwningDepth=1.275;

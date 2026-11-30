@@ -38,6 +38,7 @@ import {drawStreetGround} from './street-ground.js';
 import {drawParkStructures,drawFingerpost} from './parks.js?v=rive-gauche-6';
 import {drawRiveGaucheSign} from './rive-gauche.js?v=5';
 import {drawArcade,arcadeName} from './arcade.js?v=park-entrances-1';
+import {cafeAwningDepth,drawCafeExterior} from './cafe.js';
 import {drawMidniteBooks} from './midnite-books.js?v=unique-labels-4';
 import {drawBlueNote} from './blue-note.js?v=unique-labels-4';
 import {drawPub,pubName} from './pub.js?v=park-entrances-1';
@@ -114,7 +115,12 @@ export function createWorldScene(renderer,{reduced=false}={}){
     const top=height-c.height,g=c.getContext('2d');
     g.translate(0,-top);
     g.fillStyle=b.color;g.fillRect(0,0,c.width,height);
-    for(let y=8+26*Math.max(0,Math.ceil((top-22)/26));y<height-42;y+=26)for(let x=9;x<155;x+=25){const lit=mod(x*17+y*13+b.seed,11)>4;g.fillStyle=lit?(mod(x+y+b.seed,3)?'#777086':'#b2968b'):'#14172a';g.fillRect(x,y,12,15);g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);}
+    const windowLimit=height-42-(b.sign==='CAFE'?26:0);
+    for(let y=8+26*Math.max(0,Math.ceil((top-22)/26));y<windowLimit;y+=26)for(let x=9;x<155;x+=25){const lit=mod(x*17+y*13+b.seed,11)>4;g.fillStyle=lit?(mod(x+y+b.seed,3)?'#777086':'#b2968b'):'#14172a';g.fillRect(x,y,12,15);g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);}
+    if(b.sign==='CAFE'){
+      drawCafeExterior(g,height,b,side);
+      textures[side]=c;return c;
+    }
     g.fillStyle='#0e101e';g.fillRect(0,height-39,160,39);g.fillStyle='#54415d';g.fillRect(0,height-40,160,2);
     for(let x=8;x<160;x+=50){g.fillStyle='#253046';g.fillRect(x,height-28,37,26);g.fillStyle='#121525';g.fillRect(x+2,height-26,33,22);g.fillStyle=b.neon;g.globalAlpha=.3;g.fillRect(x+3,height-25,31,2);g.globalAlpha=1;}
     if(b.sign==='ARCADE')drawArcade(g,height,b,side);
@@ -129,7 +135,9 @@ export function createWorldScene(renderer,{reduced=false}={}){
   }
   function building(b){
     const x=b.x,z=b.z,w=b.w,d=b.d,h=b.h;
-    if(!boundsVisible(x,0,z,x+w,h,z+d))return;
+    const cafe=b.sign==='CAFE';
+    const overhang=cafe?cafeAwningDepth:0;
+    if(!boundsVisible(x,0,z-(b.j===0?overhang:0),x+w,h,z+d+(b.j===1?overhang:0)))return;
     if(renderer.drawBuilding){renderer.drawBuilding(b,side=>wallTexture(b,side,true),player);return;}
     const panels=buildingGeometry(b);
     function wall(side){

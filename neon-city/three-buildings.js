@@ -2,6 +2,34 @@
 import * as THREE from './vendor/three/three.module.js';
 import {buildingTemplate} from './building-geometry.js';
 
+import {cafeAwningDepth} from './cafe.js';
+
+function createCafeAwning(){
+  const canvas=document.createElement('canvas');
+  canvas.width=10;canvas.height=1;
+  const ctx=canvas.getContext('2d');
+  for(let i=0;i<10;i++){
+    ctx.fillStyle=i%2?'#e6c999':'#98514c';
+    ctx.fillRect(i,0,1,1);
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.magFilter=THREE.NearestFilter;
+  const fabric=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,toneMapped:false});
+  const drop=33/9-3.36,hemHeight=.21;
+  const canopy=new THREE.Mesh(new THREE.PlaneGeometry(1,Math.hypot(cafeAwningDepth,drop)),fabric);
+  canopy.rotation.x=-Math.atan2(cafeAwningDepth,drop);
+  canopy.position.set(0,-drop/2,cafeAwningDepth/2);
+  const hemFabric=fabric.clone();
+  hemFabric.color.set('#cbb7af');
+  const hem=new THREE.Mesh(new THREE.PlaneGeometry(1,hemHeight),hemFabric);
+  hem.position.set(0,-drop-hemHeight/2,cafeAwningDepth);
+  const model=new THREE.Group();
+  model.name='cafe-awning';
+  model.add(canopy,hem);
+  return model;
+}
+
 // Each 26-pixel band contains one row of windows. Moving down a band
 // advances the original lighting seed by 8 modulo both 11 and 3.
 function createWindowAtlas(){
@@ -51,7 +79,7 @@ function wallMaterial(texture,atlas,building){
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
-  const models=new Map(),buildings=new Map();let atlas=null,disposed=false;
+  const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
   function geometry(side){
@@ -87,6 +115,15 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       let entry=buildings.get(building);
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
+        if(building.sign==='CAFE'){
+          awningModel??=createCafeAwning();
+          const awning=awningModel.clone();
+          // The building group scales unit walls to the lot dimensions.
+          awning.position.set(building.i===0?.75:.25,33/9/h,building.j===0?0:-1);
+          awning.scale.set(.5,1/h,1/d);
+          if(building.j===1)awning.rotation.y=Math.PI;
+          group.add(awning);
+        }
         entry={group,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
       }
       // Previous version, which allocated an array and a callback every frame:
@@ -120,6 +157,10 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     },
     dispose(){
       if(disposed)return;disposed=true;
+      if(awningModel){
+        awningModel.children[0].material.map.dispose();
+        for(const mesh of awningModel.children){mesh.geometry.dispose();mesh.material.dispose();}
+      }
       for(const entry of buildings.values())release(entry);buildings.clear();for(const model of models.values())model.dispose();models.clear();atlas?.dispose();
     }
   };
