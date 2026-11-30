@@ -1,5 +1,6 @@
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 // SPDX-License-Identifier: AGPL-3.0-only
+import {createDialogueHeart,animateDialogueHeart} from './three-dialogue-heart.js';
 import * as THREE from './vendor/three/three.module.js';
 import {isSignArtwork} from './sign-artwork.js';
 import {sharpenSignSampling} from './sign-texture-filter.js';
@@ -50,14 +51,7 @@ export function createThreeStreetScene({boundsVisible:exteriorVisible}={}){
   const seatedCharacters=createThreeSeatedCharacters(),benchLegMeshes=[];
   let benchLegCount=0,benchFace=null;
   const faceRay=new THREE.Raycaster();
-  const shape=new THREE.Shape();
-  shape.moveTo(0,-.30);
-  shape.bezierCurveTo(-.10,-.18,-.35,-.02,-.35,.14);
-  shape.bezierCurveTo(-.35,.33,-.10,.36,0,.19);
-  shape.bezierCurveTo(.10,.36,.35,.33,.35,.14);
-  shape.bezierCurveTo(.35,-.02,.10,-.18,0,-.30);
-  const heart=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xff3868,depthTest:false,depthWrite:false}));
-  heart.name='bench-dialogue-heart';
+  const heart=createDialogueHeart();
   const heartOverlay=new THREE.Scene(),faceAnchor=new THREE.Group();
   faceAnchor.matrixAutoUpdate=false;
   heartOverlay.add(faceAnchor);faceAnchor.add(heart);
@@ -189,8 +183,7 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
     fingerposts.beginFrame(frame);retainingWalls.beginFrame(frame);manholes.beginFrame(frame);doormats.beginFrame(frame);trees.beginFrame(frame);water.beginFrame(frame);riverWalks.beginFrame();roads.beginFrame();railings.beginFrame();traffic.beginFrame();sky.update(frame);world.render(frame);
     if(frame.benchHeart){
       heartStarted??=frame.time;
-      const progress=Math.min(1,(frame.time-heartStarted)/.8);
-      heart.scale.setScalar(.12+.88*progress*(2-progress));
+      animateDialogueHeart(heart,frame.time-heartStarted);
     }else heartStarted=null;
     carriedIceCreams.endFrame();
     for(let i=benchLegCount;i<benchLegMeshes.length;i++)benchLegMeshes[i].visible=false;

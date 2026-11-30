@@ -21,6 +21,7 @@ const frontFrames=[
 export const cafePanes=frontFrames.map(frame=>frame.pane);
 // The staff lobby opens to the office on the left and the washroom on the right.
 const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.46};
+export const cafeStaffDoorFront={x:staffDoor.x+staffDoor.w/2,z:CAFE.depth-.8,angle:0};
 const officeLeft=2.5-(6.4-2.62)*.5;
 const staffWalls=[
   [0,8,6.45,.12],[8.09,8,.91,.12],
@@ -128,10 +129,17 @@ export function takeCafeTissue(player,inventory){
   return reply===TAKEN?'TAKEN.':reply;
 }
 
+export const officeDeskSide={x:desk[0]+desk[2]+.48,z:desk[1]+desk[3]/2};
+export function facingCafeBartender(player,bartender){
+  if((player.z>CAFE.depth)!==(bartender.z>CAFE.depth))return false;
+  return !!facingNearest(player,[bartender])||
+    (bartender.z>counter.z+counter.d&&facingAcrossCounter(player,counter,bartender));
+}
+
 export function cafeReply(player,bartender=defaultBartender){
   if(facingCounterObject(player,till))return "DON'T TOUCH IT, PLEASE.";
   if(facingAcrossCounter(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
-  if(player.z>counter.z+counter.d&&facingNearest(player,[bartender]))return BARTENDER_REPLY;
+  if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&facingNearest(player,[bartender]))return BARTENDER_REPLY;
   return null;
 }
 CAFE.chairs=CAFE.tables.flatMap(({x,z})=>[-1,1].map(side=>({

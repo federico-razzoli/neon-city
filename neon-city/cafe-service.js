@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear,cafeBartenderClearance} from './cafe-interior.js';
+import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear,cafeBartenderClearance,cafeBartender,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
 
 import {cafeSignClosed,reopenCafeSign,signOffset} from './cafe-door-sign.js';
+
+import {register} from './register.js';
 
 export const consumptionTime=30;
 const pickupDelay=3;
 const insideGap={x:.49,z:cafeHome.z},outsideGap={x:.49,z:3.45};
+
+const names={'cafe-bob':'NIAMH','cafe-puffs':'NAOMI','cafe-oxford':'EDGAR'};
+const afterOffice=['WOW...','IT WAS... GREAT.','I GUESS WE SHOULD OPEN THE BAR AGAIN.'];
 
 // Search the walkable floor for a spot within arm's reach of the tissue.
 function pathToTissue(tissue){
@@ -31,6 +36,10 @@ export class CafeService {
   meals=[];
   constructor(chunk,room,venue){
     this.venue=venue;
+    this.name=venue?names[cafeBartender(venue)]:null;
+    const prefix='CAFE_'+this.name;
+    this.events={introduced:prefix+'_INTRODUCED',complimented:prefix+'_COMPLIMENTED',
+      invited:prefix+'_OFFICE_INVITATION',completed:prefix+'_OFFICE_ENCOUNTER'};
     this.chunk=chunk;
     this.room=room;
   }
@@ -66,21 +75,79 @@ export class CafeService {
   returnToBar(arrive){
     this.route.push(outsideGap,insideGap,{...cafeHome,rotation:0,arrive});
   }
+  reopenSign(){
+    const signX=CAFE.door.x-signOffset;
+    const aisle={x:signX-.48,z:outsideGap.z};
+    this.route.push(insideGap,outsideGap,aisle,{x:aisle.x,z:.72,rotation:Math.atan2(signX-aisle.x,.72-.15),wait:.35,
+      arrive:()=>reopenCafeSign(this.venue)},aisle);
+    this.returnToBar();
+  }
+  interact(player){
+    if(!facingCafeBartender(player,this.bartender))return false;
+    if((this.encounter==='walking'||this.encounter==='waiting')&&this.bartender.z>CAFE.depth){
+      this.walkToDesk();
+      return true;
+    }
+    if(this.encounter==='desk'){
+      this.encounter='heart';
+      this.heartAge=0;
+      player.angle=Math.atan2(this.bartender.x-player.x,this.bartender.z-player.z);
+      return true;
+    }
+    if(this.encounter==='after'){
+      const line=afterOffice[this.lineIndex++];
+      if(this.lineIndex===afterOffice.length){
+        this.encounter=null;
+        this.reopenSign();
+      }
+      return line;
+    }
+    if(this.encounter)return true;
+    if(!register[this.events.complimented]||
+      register[this.events.invited]||!cafeSignClosed(this.venue))return false;
+    register[this.events.invited]=true;
+    this.encounter='invited';
+    return true;
+  }
+  walkToOffice(){
+    this.encounter='walking';
+    // Use the same staff doorway crossing as the player.
+    this.route.push({x:7.27,z:6.9},{x:7.27,z:7.2,arrive:()=>{this.bartender.z=8.8;}},
+      {x:7.27,z:9.48},{x:5.65,z:9.48,rotation:Math.PI/2,arrive:()=>{
+        if(this.encounter==='walking')this.encounter='waiting';
+      }});
+  }
+  walkToDesk(){
+    this.encounter='goingToDesk';
+    this.route.push({...officeDeskSide,rotation:Math.PI/2,arrive:()=>{this.encounter='desk';}});
+  }
   update(dt,openTalk,wallet,player){
     for(const meal of this.meals){
       // Once the meal is finished, the empty cup's pickup delay runs independently.
       if(meal.table===this.seatedTable||meal.age>=consumptionTime)meal.age+=dt;
     }
     this.meals=this.meals.filter(meal=>meal.coffee||meal.age<consumptionTime);
-    if(!this.route.length&&!this.talking&&this.venue&&cafeSignClosed(this.venue)){
-      // Approach from beside the sign, leaving the entrance and spawn clear.
-      const signX=CAFE.door.x-signOffset;
-      const aisle={x:signX-.48,z:outsideGap.z};
-      this.route.push(insideGap,outsideGap,aisle,{x:aisle.x,z:.72,rotation:Math.atan2(signX-aisle.x,.72-.15),wait:.35,
-        arrive:()=>reopenCafeSign(this.venue)},aisle);
-      this.returnToBar();
+    if(this.encounter==='invited'&&!this.route.length)this.walkToOffice();
+    if(this.encounter==='heart'){
+      player.angle=Math.atan2(this.bartender.x-player.x,this.bartender.z-player.z);
+      this.heartAge+=dt;
+      if(this.heartAge>=1.6){
+        Object.assign(player,cafeStaffDoorFront);
+        Object.assign(this.bartender,cafeHome,{rotation:0});
+        this.encounter='after';
+        this.lineIndex=0;
+        register[this.events.completed]=true;
+      }
+      return;
     }
-    if(!this.route.length){
+    if(this.encounter==='waiting'&&player?.z>CAFE.depth&&player.x<6.4){
+      this.walkToDesk();
+    }
+    if(this.encounter&&!this.route.length)return;
+    if(!this.route.length&&!this.talking&&this.venue&&(!register[this.events.complimented]||register[this.events.completed])&&cafeSignClosed(this.venue)){
+      this.reopenSign();
+    }
+    if(!this.route.length&&!this.talking){
       const empty=this.meals.find(meal=>meal.coffee&&meal.age>=consumptionTime+pickupDelay);
       if(empty)this.route.push(insideGap,outsideGap,{...this.atTable(empty.table),arrive:()=>{
         this.meals.splice(this.meals.indexOf(empty),1);
@@ -157,8 +224,14 @@ export class CafeService {
       }};
       return option;
     });
-    return [[{ask:'HI!',answer:['HELLO THERE!']},
+    const {introduced,complimented}=this.events;
+    const options=[
+      {ask:'HI!',answer:['HELLO THERE!']},
+      {ask:"WHAT'S YOUR NAME?",unless:introduced,answer:[{say:`MY NAME? I'M ${this.name}...`,sets:introduced}]},
+      {ask:`YOUR EYES ARE BEAUTIFUL, ${this.name}.`,needs:introduced,unless:complimented,
+        answer:[{say:"THANK YOU. YOU DON'T SAY THAT TO ANYONE, DO YOU?",sets:complimented}]},
       {ask:"I'M READY TO ORDER.",answer:['WOULD YOU LIKE SOME COFFEE?'],next:1},
-      {ask:'BYE!',answer:['SEE YOU LATER!'],ends:true}],coffeeOptions,pastryOptions];
+      {ask:'BYE!',answer:['SEE YOU LATER!'],ends:true}];
+    return [options,coffeeOptions,pastryOptions];
   }
 }

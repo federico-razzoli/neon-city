@@ -222,7 +222,7 @@ function useDoor(forceCubicleExit=false){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
       document.querySelector('#message').textContent=noticeText;return true;
     }
-    if(insideCafe&&cafeSignClosed(currentVenue))unattendedCafes.set(itemRoom(),cafeService);
+    if(insideCafe&&(cafeSignClosed(currentVenue)||cafeService.encounter))unattendedCafes.set(itemRoom(),cafeService);
     Object.assign(player,streetPosition);insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
     lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
   }else{
@@ -758,7 +758,7 @@ function render(){
   if(ping){if(cabinetRenderer){selectRenderSurface(false);cabinetRenderer.draw(ping,running,!overlay.hidden);}return;}
   if(!indoors())eye=playerSeat?.cabVan?playerSeat.eye+(playerSeat.slide?.lift??0):(playerSeat?SEATED_EYE:1.65)+(player.riverFall?.height??streetFloorHeight(city,player));
   else if(!playerSeat)eye=1.65+(insideBlueNote?blueNoteFloor(player):insideHotel&&!hotelStorage&&!hotelCorridor?(hotelStairs?stairwellHeight(player,hotelStairs):hotelFloorHeight(player.x,player.z)):0);
-  const cafeRearDark=insideCafe&&player.z>CAFE.depth&&
+  const cafeRearDark=insideCafe&&cafeService.encounter!=='heart'&&player.z>CAFE.depth&&
     currentVenue.cafeLights?.office===false&&currentVenue.cafeLights?.toilet===false;
   document.querySelector('#game').classList.toggle('cafe-rear-dark',cafeRearDark);
   document.querySelector('.scanlines').classList.toggle('pub-shade',insidePub||insideLavatory||insideCubicle!=null);
@@ -958,6 +958,7 @@ function interactTouchGround(){
   if(!indoors()){coverPressed=true;enableSound();}
 }
 function handleWorldInput(k,e){
+  if(insideCafe&&cafeService.encounter==='heart')return;
   if(e.key==='Enter'&&!e.repeat&&!foregroundTalk?.isPresent()&&startBenchDialogue())return;
   if(k===' '&&!e.repeat&&!playerSeat&&!indoors()){
     for(const chunk of city.chunks.values()){
@@ -1031,6 +1032,11 @@ function handleWorldInput(k,e){
   if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
     if(insideCafe&&!playerSeat){
       if(turnCafeSign(player,currentVenue,CAFE.door))return;
+      const encounterReply=cafeService.interact(player);
+      if(encounterReply){
+        if(typeof encounterReply==='string'){notice=4.5;noticeText=encounterReply;}
+        return;
+      }
       if(toggleCafeLight(player,currentVenue))return;
       if(facingCafeSink(player)){
         enableSound();currentVenue.toiletTapOn=!currentVenue.toiletTapOn;return;
@@ -1160,6 +1166,7 @@ function tick(now){
   if(ping?.crossed||ping?.won)keys.clear();
   if(running&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk){
     for(const [room,service] of unattendedCafes){
+      if(service.encounter)continue;
       service.update(cameraDt,null,wallet);
       if(!cafeSignClosed(service.venue)&&!service.route.length)unattendedCafes.delete(room);
     }
@@ -1256,7 +1263,7 @@ function tick(now){
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideCafe){
       cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet,player);
-      if(!playerSeat)moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
+      if(!playerSeat&&cafeService.encounter!=='heart')moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){

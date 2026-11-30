@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {CAFE,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
+import {createDialogueHeart,animateDialogueHeart} from './three-dialogue-heart.js';
 import {createThreeSinkWater} from './three-sink-water.js';
 import {blueNoteSink} from './lavatory.js';
 import {drawCafeBartender} from './cafe-bartenders.js';
@@ -36,6 +37,14 @@ export function createThreeCafeScene({venue,streetScene}){
       });
       const switchMaterial=new THREE.MeshStandardMaterial({color:0xd6d0bd,roughness:1});
       const interior=new THREE.Scene();
+      const heart=createDialogueHeart();
+      heart.visible=false;
+      heart.geometry.center();
+      const heartOverlay=new THREE.Scene();
+      heartOverlay.add(heart);
+      const heartCamera=new THREE.OrthographicCamera(-1,1,1,-1,.1,2);
+      heartCamera.position.z=1;
+      const viewport=new THREE.Vector4();
       const lobby=builder.build(drawCafeLobby);
       lobby.computeVertexNormals();
       interior.add(new THREE.Mesh(lobby,rearMaterial));
@@ -77,6 +86,16 @@ export function createThreeCafeScene({venue,streetScene}){
         renderer.autoClear=false;
         try{
           renderer.render(interior,camera);
+          if(heart.visible){
+            renderer.getCurrentViewport(viewport);
+            const aspect=viewport.z/viewport.w;
+            heartCamera.right=Math.max(1,aspect);
+            heartCamera.left=-heartCamera.right;
+            heartCamera.top=Math.max(1,1/aspect);
+            heartCamera.bottom=-heartCamera.top;
+            heartCamera.updateProjectionMatrix();
+            renderer.render(heartOverlay,heartCamera);
+          }
         }finally{renderer.autoClear=autoClear;}
       };
       const street=createStorefrontStreet(scene,storefront,{streetScene});
@@ -138,6 +157,8 @@ export function createThreeCafeScene({venue,streetScene}){
           if(fixture.light.visible!==on)setLight(fixture,on);
         }
         const service=frame.cafeService,b=service?.bartender??cafeHome;
+        heart.visible=service?.encounter==='heart';
+        if(heart.visible)animateDialogueHeart(heart,service.heartAge);
         staff.position.set(b.x,0,-b.z);staff.rotation.y=b.rotation??0;
         if(service?.carrying)placeOrder(service.carrying,staff,0,1.16,.28);
         for(const meal of service?.meals??[]){
@@ -154,6 +175,7 @@ export function createThreeCafeScene({venue,streetScene}){
             geometry.dispose();shade.material.dispose();light.dispose();
           }
           for(const door of doors)door.geometry.dispose();
+          heart.geometry.dispose();heart.material.dispose();
           signModel.dispose();
           water.dispose();lobby.dispose();rearMaterial.dispose();switchMaterial.dispose();
           plateGeometry.dispose();rockerGeometry.dispose();shadeGeometry.dispose();
