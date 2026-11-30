@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+const graffiti=await Promise.all(['cat','koi','boombox'].map(async name=>{
+  const image=new Image();
+  image.src=new URL(`./assets/cafe-graffiti-${name}.png`,import.meta.url).href;
+  await image.decode();
+  return image;
+}));
+
 export function drawCafeExterior(g,height,b,side){
   const front=b.j===0?0:1,flank=b.i===0?2:3;
   if(side!==front&&side!==flank)return;
@@ -65,6 +72,8 @@ export function drawCafeExterior(g,height,b,side){
     rect('#32423e',56,-28,17,27);
     rect('#a37e61',58,-26,13,16);
     rect('#efd495',69,-9,2,4);
+  }else{
+    g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
   }
   g.restore();
 }
