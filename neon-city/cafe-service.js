@@ -43,10 +43,11 @@ export class CafeService {
   }
   sit(seat){
     this.seat=seat;
+    this.seatedTable=CAFE.tables[Math.floor(CAFE.chairs.indexOf(seat)/2)];
     this.pending=!this.orderInProgress&&!this.meals.length;
   }
   stand(){
-    this.seat=null;this.pending=false;
+    this.seat=null;this.seatedTable=null;this.pending=false;
     if(this.approaching){
       const next=this.route[0];
       this.route=[];
@@ -63,7 +64,10 @@ export class CafeService {
     this.route.push(outsideGap,insideGap,{...cafeHome,rotation:0,arrive});
   }
   update(dt,openTalk,wallet){
-    for(const meal of this.meals)meal.age+=dt;
+    for(const meal of this.meals){
+      // Once the meal is finished, the empty cup's pickup delay runs independently.
+      if(meal.table===this.seatedTable||meal.age>=consumptionTime)meal.age+=dt;
+    }
     this.meals=this.meals.filter(meal=>meal.coffee||meal.age<consumptionTime);
     if(!this.route.length){
       const empty=this.meals.find(meal=>meal.coffee&&meal.age>=consumptionTime+pickupDelay);
@@ -75,7 +79,7 @@ export class CafeService {
     }
     if(!this.route.length&&this.pending){
       const seat=this.seat;
-      const table=CAFE.tables[Math.floor(CAFE.chairs.indexOf(seat)/2)];
+      const table=this.seatedTable;
       this.pending=false;this.approaching=true;
       this.route.push(insideGap,outsideGap,{...this.atTable(table),arrive:()=>{
         this.approaching=false;
