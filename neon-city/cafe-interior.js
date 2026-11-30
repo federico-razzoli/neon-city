@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
 
-import {drawToiletFixture} from './lavatory.js';
+import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,facingBlueNoteSink,facingToilet,tapVolume} from './lavatory.js';
 import {TAKEN} from './inventory.js';
 import {drawTill} from './three-till.js';
 
@@ -23,17 +23,80 @@ export const cafePanes=frontFrames.map(frame=>frame.pane);
 const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.46};
 const officeLeft=2.5-(6.4-2.62)*.5;
 const staffWalls=[
-  [0,8,6.45,.12],[8.09,8,3.41,.12],
-  [officeLeft,8,.12,3.5],[11.38,8,.12,3.5],[officeLeft,11.5,11.5-officeLeft,.12],
+  [0,8,6.45,.12],[8.09,8,.91,.12],
+  [officeLeft,8,.12,3.5],[officeLeft,11.5,8.26-officeLeft,.12],
   ...[6.4,8.14].flatMap(x=>[[x,8.12,.12,.7],[x,10.14,.12,1.36]])
 ];
-const toiletDoor=[8.26,8.82,1.18,.08];
+// Rotate the Blue Note plan so its entrance faces the staff lobby.
+const bath=BLUE_NOTE_CUBICLE,bathX=8.26,bathZ=9.48+bath.width/2;
+const footprint=({x,z,w,d})=>[bathX+z,bathZ-x-w,d,w];
+const doorEdge=bath.door.x-bath.door.halfWidth;
+const bathWalls=[
+  [0,0,doorEdge,.08],[bath.width-doorEdge,0,doorEdge,.08],
+  [-.1,0,.1,bath.depth],[bath.width,0,.1,bath.depth],[0,bath.depth,bath.width,.1]
+];
+export const cafeBathOrigin={x:bathX,z:bathZ};
+const doorWidth=2*bath.door.halfWidth;
+const openLeaf={x:doorEdge,z:0,w:.06,d:doorWidth};
+const closedLeaf={x:doorEdge,z:0,w:doorWidth,d:.06};
+const openLeafBounds=footprint(openLeaf),closedLeafBounds=footprint(closedLeaf);
+function clearOfLeaf(x,z,closed){
+  const [left,near,w,d]=closed?closedLeafBounds:openLeafBounds;
+  return x<=left-.25||x>=left+w+.25||z<=near-.25||z>=near+d+.25;
+}
+export function toggleCafeBathDoor(player,venue,companion){
+  const closed=!!venue.cafeBathClosed;
+  const target={x:bathX+(closed?.03:.82),z:bathZ-doorEdge-(closed?.82:.03),radius:.18};
+  if(player.z<bathZ-bath.width||player.z>bathZ||!facingNearest(player,[target]))return false;
+  if(clearOfLeaf(player.x,player.z,!closed)&&
+    !(companion?.room==='cafe'&&!clearOfLeaf(companion.x,companion.z,!closed)))
+    venue.cafeBathClosed=!closed;
+  return true;
+}
+function bathPlayer(player){
+  return {x:bathZ-player.z,z:player.x-bathX,angle:player.angle-Math.PI/2};
+}
+export function facingCafeSink(player){
+  return player.x>bathX&&facingBlueNoteSink(bathPlayer(player));
+}
+export function facingCafeToilet(player){
+  if(player.x<=bathX||!facingToilet(bathPlayer(player),true))return null;
+  return {...bath.seat,x:bathX+bath.seat.z,z:bathZ-bath.seat.x,angle:bath.seat.angle+Math.PI/2};
+}
+export function cafeTapVolume(player,venue){
+  return tapVolume(bathPlayer(player),[venue.toiletTapOn],[blueNoteSink]);
+}
+export const cafeLights=[
+  {id:'office',x:6.37,z:10.36,lampX:3.55,lampZ:9.8,height:3.65},
+  {id:'toilet',x:bathX+.5,z:bathZ-bath.width+.025,lampX:bathX+bath.depth-1.7,lampZ:9.48,height:bath.height}
+];
+export function toggleCafeLight(player,venue){
+  const light=cafeLights.find(l=>(l.id==='office'?player.x<6.4:player.x>=bathX)&&
+    facingNearest(player,[{...l,radius:.09,reach:.95}]));
+  if(!light)return false;
+  venue.cafeLights??={};
+  venue.cafeLights[light.id]=venue.cafeLights[light.id]===false;
+  return true;
+}
 const officeWall=officeLeft+.128;
 const desk=[officeWall,9.65,2.025,.65],officeChair=[officeWall+.7875,10.58,.45,.45];
 CAFE.officeSeat={x:officeChair[0]+.225,z:officeChair[1]+.225,angle:Math.PI,radius:.32};
-const cartons=[[officeWall,8.18,.8,.65],[officeWall,8.9,.55,.47]];
-const basin=[10.88,9.1,.5,.68],wc=[9.85,10.65,.48,.85];
-const staffObstacles=[...staffWalls,toiletDoor,desk,officeChair,...cartons,basin,wc];
+const cartons=[[officeWall,8.18,.8,.65],[officeWall,8.9,.55,.47],[officeWall+.85,8.18,.69,.58],[officeWall+1.59,8.2,.59,.55]];
+const officeBook={x:desk[0]+.76,z:9.97,radius:.18};
+const officeObjects=[officeBook,...cartons.map(([x,z,w,d])=>({
+  x:x+w/2,z:z+d/2,radius:Math.min(w,d)/2
+}))];
+export function cafeOfficeReply(player,venue){
+  if(player.z<=CAFE.depth||player.x>=6.4)return null;
+  const target=facingNearest(player,officeObjects);
+  if(!target)return null;
+  if(target===officeBook)return 'BOOKKEEPING IS IMPORTANT FOR ANY BUSINESS.';
+  const reply=venue.cafeBoxesExamined?"REALLY, I SHOULDN'T.":"I SHOULDN'T OPEN THESE BOXES.";
+  venue.cafeBoxesExamined=!venue.cafeBoxesExamined;
+  return reply;
+}
+const staffObstacles=[...staffWalls,desk,officeChair,...cartons,
+  ...bathWalls.map(([x,z,w,d])=>footprint({x,z,w,d})),footprint(blueNoteSink),footprint(bath.toilet)];
 export const pastryCase={centerX:2.20,width:1.52};
 const farPassage=.98;
 const counter={x:farPassage,z:CAFE.barZ-.06,w:CAFE.width-farPassage,d:1};
@@ -93,19 +156,19 @@ export function useCafeStaffDoor(player){
   player.z=door.z+(player.z<door.z?.8:-.8);
   return true;
 }
-export function cafeFloorClear(x,z){
+export function cafeFloorClear(x,z,venue){
   const outside=(x,z,b)=>x<=b.x-.25||x>=b.x+b.w+.25||z<=b.z-.25||z>=b.z+b.d+.25;
   const inCafe=x>=.25&&x<=CAFE.width-.25&&z>=.25&&z<=CAFE.depth;
-  const inStaff=x>=officeLeft+.25&&x<=11.25&&z>=8&&z<=11.25;
-  return (inCafe||inStaff)&&staffObstacles.every(([left,near,w,d])=>outside(x,z,{x:left,z:near,w,d}))&&
+  const inStaff=x>=officeLeft+.25&&x<=8.26&&z>=8&&z<=11.25||x>=bathX&&x<=bathX+bath.depth&&z>=bathZ-bath.width&&z<=bathZ;
+  return (inCafe||inStaff)&&clearOfLeaf(x,z,venue?.cafeBathClosed)&&staffObstacles.every(([left,near,w,d])=>outside(x,z,{x:left,z:near,w,d}))&&
     outside(x,z,entryDoor)&&outside(x,z,staffDoor)&&
     outside(x,z,counter)&&outside(x,z,backbar)&&
     CAFE.tables.every(t=>Math.hypot(x-t.x,z-t.z)>.87)&&
     CAFE.chairs.every(c=>Math.abs(x-c.x)>.5||Math.abs(z-c.z)>.51);
 }
 
-export function moveInCafe(p,dx,dz,bartender=defaultBartender){
-  const clear=(x,z)=>cafeFloorClear(x,z)&&Math.hypot(x-bartender.x,z-bartender.z)>.64;
+export function moveInCafe(p,dx,dz,bartender=defaultBartender,venue){
+  const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>.64;
   if(clear(p.x+dx,p.z))p.x+=dx;
   if(clear(p.x,p.z+dz))p.z+=dz;
 }
@@ -156,61 +219,10 @@ export function drawCafeRoom({box,face,quad}){
   quad(0,h,0,w,d,'#d4b99a');
   box(-.12,0,0,.12,h,d,'#aa8a71');
   box(w,0,0,.12,h,d,'#c8aa86');
-  quad(officeLeft,0,d,11.5-officeLeft,3.5,'#867665');
-  quad(8.26,.004,d,3.12,3.5,'#c6ccc5');
-  for(let x=8.26;x<11.38;x+=.5)quad(x,.006,d,.015,3.5,'#969e98');
-  for(let z=d;z<11.5;z+=.5)quad(8.26,.006,z,3.12,.015,'#969e98');
-  quad(officeLeft,h,d,11.5-officeLeft,3.5,'#d4b99a');
-  for(const [x,z,w,depth] of staffWalls)box(x,0,z,w,h,depth,'#d8bb91');
-  box(6.45,2.86,d,1.64,h-2.86,.12,'#d8bb91');
-  for(const x of [6.4,8.14])box(x,2.55,8.82,.12,h-2.55,1.32,'#d8bb91');
-  const [doorX,doorZ,doorWidth,doorDepth]=toiletDoor;
-  box(doorX,0,doorZ,doorWidth,2.55,doorDepth,'#3f5950');
-  // Paint the inward faces so shared partitions take each room's finish.
-  const rooms=[
-    [officeLeft+.12,6.4,'#8a503c','#d6a381','#ab7054','#e8bea1'],
-    [6.52,8.14,'#516b50','#b2be98','#79906e','#c9d4ab'],
-    [8.26,11.38,'#517c88','#b9d7da','#7ba5ae','#d4e7e6']
-  ];
-  for(const [left,right,back,front,west,east] of rooms){
-    box(left,0,11.492,right-left,h,.008,back);
-    if(left!==6.52)box(left,0,8.12,right-left,h,.008,front);
-    else box(left,2.86,8.12,right-left,h-2.86,.008,front);
-    for(const [edge,paint] of [[left,west],[right-.008,east]]){
-      if(edge===left&&left===officeLeft+.12||edge===right-.008&&right===11.38){
-        box(edge,0,8.12,.008,h,3.38,paint);
-      }else{
-        box(edge,0,8.12,.008,h,.7,paint);
-        box(edge,0,10.14,.008,h,1.36,paint);
-        box(edge,2.55,8.82,.008,h-2.55,1.32,paint);
-      }
-    }
-  }
-  box(9.3,1.06,8.9,.09,.06,.07,'#deb574');
-  drawToiletFixture({face,box},10.09,10.95,11.5);
-  box(basin[0],.78,basin[1],basin[2],.16,basin[3],'#eceae2');
-  quad(10.96,.941,9.19,.34,.49,'#aab4b4');
-  box(11.29,.94,9.42,.04,.16,.04,'#c6ccd0');
-  box(11.14,1.07,9.42,.19,.035,.04,'#c6ccd0');
-  function furniture([x,z,w,depth],height,color){
-    for(const dx of [.04,w-.1])for(const dz of [.04,depth-.1])
-      box(x+dx,0,z+dz,.06,height,.06,'#584232');
-    box(x,height,z,w,.08,depth,color);
-  }
-  furniture(desk,.75,'#966d49');
-  furniture(officeChair,.44,'#76604c');
-  box(officeChair[0],.52,officeChair[1]+.4,.45,.43,.05,'#76604c');
-  box(desk[0]+.58,.83,9.83,.36,.055,.28,'#354d42');
-  box(desk[0]+.60,.848,9.825,.33,.025,.01,'#d9cdb0');
-  quad(desk[0]+.67,.886,9.91,.18,.085,'#cdb98a');
-  for(const [i,color] of ['#263749','#572e2c','#31312e'].entries())
-    box(desk[0]+1.08+i*.045,.83,9.85+i*.025,.014,.014,.15,color);
-  for(const [i,[x,z,w,depth]] of cartons.entries()){
-    for(let layer=0;layer<2-i;layer++){
-      box(x,layer*.43,z,w,.425,depth,'#a57e53');
-      box(x+w*.45,layer*.43+.38,z-.002,.075,.047,depth+.004,'#cfac7a');
-    }
-  }
+  // Keep the customer-facing sides of the rear wall in the front room.
+  for(const [x,,width] of staffWalls.slice(0,2))
+    box(x,0,d-.002,width,h,.002,'#d8bb91');
+  box(6.45,2.86,d-.002,1.64,h-2.86,.002,'#d8bb91');
   let wallX=0;
   for(const {x,y,w:width,h:height,depth,color,pane} of frontFrames){
     box(wallX,0,-.12,x-wallX,h,.12,'#a98569');
@@ -292,10 +304,8 @@ export function drawCafeRoom({box,face,quad}){
     drawCylinder(face,x,worktopY+.39,z,.045,.14,color);
     drawCylinder(face,x,worktopY+.11,z,.112,.10,'#ddcfaa');
   }
-  box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.24,'#71573f');
+  box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.12,'#71573f');
   box(6.54,.02,d-.15,1.46,2.73,.04,'#3f5950');
-  box(6.54,.02,d+.12,1.46,2.73,.04,'#3f5950');
-  box(7.76,1.1,d+.16,.14,.07,.08,'#deb574');
   box(7.76,1.1,staffDoor.z,.14,.07,.08,'#deb574');
   const sign=document.createElement('canvas');sign.width=192;sign.height=48;
   const g=sign.getContext('2d');g.fillStyle='#f2e4c7';g.fillRect(0,0,192,48);
@@ -346,4 +356,91 @@ export function drawCafeItem({face,box},item,stage){
     if(item===pastries[1])for(const dx of [-.08,-.025,.045,.09])
       if(!stage||stage===1&&dx>-.065)box(dx,.113,.084,.031,.009,.05,'#e8c99a');
   }
+}
+
+function drawCafeRearWalls({box},left,right,[back,front,west,east]){
+  const h=3.65;
+  box(left,0,11.492,right-left,h,.008,back);
+  if(left!==6.52)box(left,0,8.12,right-left,h,.008,front);
+  else box(left,2.86,8.12,right-left,h-2.86,.008,front);
+  for(const [edge,paint] of [[left,west],[right-.008,east]]){
+    if(edge===left&&left===officeLeft+.12){
+      box(edge,0,8.12,.008,h,3.38,paint);
+    }else{
+      box(edge,0,8.12,.008,h,.7,paint);
+      box(edge,0,10.14,.008,h,1.36,paint);
+      box(edge,2.55,8.82,.008,h-2.55,1.32,paint);
+    }
+  }
+}
+
+export function drawCafeLobby({box,quad}){
+  const d=CAFE.depth,h=3.65;
+  quad(6.4,0,d,1.86,3.5,'#867665');
+  quad(6.4,h,d,1.86,3.5,'#d4b99a');
+  for(const [x,z,w,depth] of staffWalls)box(x,0,z,w,h,depth,'#d8bb91');
+  box(6.45,2.86,d,1.64,h-2.86,.12,'#d8bb91');
+  for(const x of [6.4,8.14])box(x,2.55,8.82,.12,h-2.55,1.32,'#d8bb91');
+  drawCafeRearWalls({box},6.52,8.14,['#dedbb5','#f2efce','#e5e2ba','#ebe8c5']);
+  box(staffDoor.x,0,d,staffDoor.w,2.86,.12,'#71573f');
+  box(6.54,.02,d+.12,1.46,2.73,.04,'#3f5950');
+  box(7.76,1.1,d+.16,.14,.07,.08,'#deb574');
+}
+
+export function drawCafeOffice({box,quad}){
+  quad(officeLeft+.12,0,8.12,6.4-officeLeft-.12,3.38,'#867665');
+  quad(officeLeft+.12,3.65,8.12,6.4-officeLeft-.12,3.38,'#d4b99a');
+  drawCafeRearWalls({box},officeLeft+.12,6.4,['#8a503c','#d6a381','#ab7054','#e8bea1']);
+  function furniture([x,z,w,depth],height,color){
+    for(const dx of [.04,w-.1])for(const dz of [.04,depth-.1])
+      box(x+dx,0,z+dz,.06,height,.06,'#584232');
+    box(x,height,z,w,.08,depth,color);
+  }
+  furniture(desk,.75,'#966d49');
+  furniture(officeChair,.44,'#76604c');
+  box(officeChair[0],.52,officeChair[1]+.4,.45,.43,.05,'#76604c');
+  box(desk[0]+.58,.83,9.83,.36,.055,.28,'#354d42');
+  box(desk[0]+.60,.848,9.825,.33,.025,.01,'#d9cdb0');
+  quad(desk[0]+.67,.886,9.91,.18,.085,'#cdb98a');
+  box(desk[0]+1.08,.83,9.85,.014,.014,.15,'#263749');
+  for(const [i,[x,z,w,depth]] of cartons.entries()){
+    for(let layer=0;layer<[5,3,4,2][i];layer++){
+      box(x,layer*.43,z,w,.425,depth,'#a57e53');
+      box(x+w*.45,layer*.43+.38,z-.002,.075,.047,depth+.004,'#cfac7a');
+    }
+  }
+}
+
+function bathDrawing(world){
+  const box=(x,y,z,w,h,d,...colors)=>world.box(bathX+z,y,bathZ-x-w,d,h,w,...colors);
+  const quad=(x,y,z,w,d,color)=>world.quad(bathX+z,y,bathZ-x-w,d,w,color);
+  const face=(points,color)=>world.face(points.map(({x,y,z})=>({x:bathX+z,y,z:bathZ-x})),color);
+  return {box,quad,face};
+}
+export function drawCafeBathDoor(world,closed){
+  const {box}=bathDrawing(world);
+  const leaf=closed?closedLeaf:openLeaf;
+  box(leaf.x,0,leaf.z,leaf.w,2.55,leaf.d,'#3f5950');
+  if(closed){
+    box(doorEdge+.85,1.06,-.055,.09,.06,.17,'#deb574');
+    box(doorEdge+.47,1.85,.06,.06,.06,.08,'#c6ccd0');
+  }else{
+    box(doorEdge-.055,1.06,.85,.17,.06,.09,'#deb574');
+    box(doorEdge+.06,1.85,.47,.08,.06,.06,'#c6ccd0');
+  }
+}
+export function drawCafeToilet(world){
+  const {box,quad,face}=bathDrawing(world);
+  quad(0,0,0,bath.width,bath.depth,'#c6ccc5');
+  for(let x=0;x<bath.width;x+=.5)quad(x,.002,0,.015,bath.depth,'#969e98');
+  for(let z=0;z<bath.depth;z+=.5)quad(0,.002,z,bath.width,.015,'#969e98');
+  quad(0,bath.height,0,bath.width,bath.depth,'#d4b99a');
+  const paints=['#b9d7da','#b9d7da','#7ba5ae','#d4e7e6','#517c88'];
+  bathWalls.forEach(([x,z,w,d],i)=>box(x,0,z,w,bath.height,d,paints[i]));
+  box(doorEdge,2.55,0,2*bath.door.halfWidth,bath.height-2.55,.08,paints[0]);
+  // Fixed exhaust grille above the cistern.
+  box(bath.seat.x-.24,2.06,bath.depth-.035,.48,.34,.035,'#535f60');
+  for(let i=0;i<6;i++)
+    box(bath.seat.x-.21,2.09+i*.046,bath.depth-.052,.42,.022,.02,'#94a3a1');
+  drawCubicleFixtures({box,quad,face},{withSink:true});
 }

@@ -95,3 +95,5 @@ If not, see <https://www.gnu.org/licenses/>.
 #game.first-load .controls,#game.first-load .fine{animation:intro-fade .6s ease-out 2.45s both}
 #game.first-load header,#game.first-load footer{animation:intro-fade .8s ease-out 2.55s both}
 @media(prefers-reduced-motion:reduce){#game.first-load *{animation:none!important}}
+
+#game.cafe-rear-dark :is(header,footer,.scanlines,#message,#touch){opacity:0}

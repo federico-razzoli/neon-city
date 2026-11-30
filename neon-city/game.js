@@ -62,7 +62,7 @@ import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entranc
 import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {CafeService} from './cafe-service.js';
-import {CAFE,cafeEntrance,cafeReply,facingCafeDoor,moveInCafe,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
+import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingCafeDoor,moveInCafe,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
@@ -346,6 +346,7 @@ function interactWhileSeated(x=0,y=0){
 }
 function useSeat(cabSeat=null){
   if(hotelStairs)return false;
+  const cafeToiletSeat=insideCafe&&!playerSeat?facingCafeToilet(player):null;
   let greet=false,seatReply=null;
   if(playerSeat?.cabVan){
     // Space never leaves the van: it works whatever in the cab the player looks at.
@@ -364,7 +365,7 @@ function useSeat(cabSeat=null){
   }else if(playerSeat){
     // Return to the clear position from which the player sat down.
     player.x=playerSeat.standing.x;player.z=playerSeat.standing.z;
-    if(insideCafe)cafeService.stand();
+    if(insideCafe&&!playerSeat.toilet)cafeService.stand();
     if(playerSeat.toilet)playFlush(audioContext);
     if(playerSeat.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
     playerSeat=null;eye=1.65;pubTalk=null;
@@ -374,10 +375,10 @@ function useSeat(cabSeat=null){
     cabSeat.cabVan.cabDoorOpen[cabSeat.side]=false;
     eye=cabSeat.eye;
     seatReply='USE A AND D TO MOVE AND SPACE TO INTERACT.';
-  }else if(insideCubicle){
-    if(lavatoryLife?.cubicleBlackout)return false;
-    const target=washroomSpatial()?washroomTarget():null;
-    const seat=washroomSpatial()?(target?.type==='toilet'?target.data:null):facingToilet(player,insideCubicle===blueNoteToiletDoor);
+  }else if(insideCubicle||cafeToiletSeat){
+    if(insideCubicle&&lavatoryLife?.cubicleBlackout)return false;
+    const target=insideCubicle&&washroomSpatial()?washroomTarget():null;
+    const seat=cafeToiletSeat??(washroomSpatial()?(target?.type==='toilet'?target.data:null):facingToilet(player,insideCubicle===blueNoteToiletDoor));
     if(!seat)return false;
     playerSeat={toilet:true,standing:{x:player.x,z:player.z},angle:seat.angle,pitch:0};
     player.x=seat.x;player.z=seat.z;player.angle=seat.angle;eye=seat.eye;
@@ -732,7 +733,7 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'storage': moveInHotelStorage(actor,dx,dz);break;
     case 'lavatory': moveInLavatory(actor,dx,dz,lavatoryLife?.walker);break;
     case 'cubicle': moveInCubicle(actor,dx,dz,currentVenue?.sign==='BLUE NOTE');break;
-    case 'cafe': moveInCafe(actor,dx,dz,cafeService?.bartender);break;
+    case 'cafe': moveInCafe(actor,dx,dz,cafeService?.bartender,currentVenue);break;
     case 'blue-note': moveInBlueNote(actor,dx,dz);break;
     case 'bookshop': moveInBookshop(actor,dx,dz,bookshopLife.seller,bookshopLife.people);break;
     case 'arcade': moveInArcade(actor,dx,dz,arcadeLife.people);break;
@@ -752,11 +753,14 @@ function render(){
   if(ping){if(cabinetRenderer){selectRenderSurface(false);cabinetRenderer.draw(ping,running,!overlay.hidden);}return;}
   if(!indoors())eye=playerSeat?.cabVan?playerSeat.eye+(playerSeat.slide?.lift??0):(playerSeat?SEATED_EYE:1.65)+(player.riverFall?.height??streetFloorHeight(city,player));
   else if(!playerSeat)eye=1.65+(insideBlueNote?blueNoteFloor(player):insideHotel&&!hotelStorage&&!hotelCorridor?(hotelStairs?stairwellHeight(player,hotelStairs):hotelFloorHeight(player.x,player.z)):0);
+  const cafeRearDark=insideCafe&&player.z>CAFE.depth&&
+    currentVenue.cafeLights?.office===false&&currentVenue.cafeLights?.toilet===false;
+  document.querySelector('#game').classList.toggle('cafe-rear-dark',cafeRearDark);
   document.querySelector('.scanlines').classList.toggle('pub-shade',insidePub||insideLavatory||insideCubicle!=null);
   document.querySelector('.scanlines').classList.toggle('hotel-shade',insideHotel);
   const frame={
     player,eye,windowView,playerSeat,running,time,audioContext,
-    cafeService,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
+    cafeRearDark,cafeService,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
     insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
     pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,wallet,
@@ -1021,7 +1025,12 @@ function handleWorldInput(k,e){
   if(k===' '&&!e.repeat&&insideCubicle&&lavatoryLife?.cubicleBlackout){useDoor();return;}
   if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
     if(insideCafe&&!playerSeat){
-      const reply=takeCafeTissue(player,inventory);
+      if(toggleCafeLight(player,currentVenue))return;
+      if(facingCafeSink(player)){
+        enableSound();currentVenue.toiletTapOn=!currentVenue.toiletTapOn;return;
+      }
+      if(toggleCafeBathDoor(player,currentVenue,activeCompanion))return;
+      const reply=cafeOfficeReply(player,currentVenue)??takeCafeTissue(player,inventory);
       if(reply){notice=2.5;noticeText=reply;return;}
     }
     if(useSeat()){bookshopLife?.resetBookInteraction();return;}if(useDoor()){bookshopLife?.resetBookInteraction();return;}if(insideCafe){
@@ -1237,7 +1246,7 @@ function tick(now){
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideCafe){
       cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet);
-      if(!playerSeat)moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender);
+      if(!playerSeat)moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){
@@ -1356,7 +1365,7 @@ function tick(now){
   }
   if(running&&!ping&&!staffTalk&&!inventoryBox.open&&!pubMenu.open&&!banshee)startFollowup();
   // Running taps are heard only in the lavatory, louder nearer the sinks.
-  if(running&&!pubMenu.open&&!inventoryBox.open)tapWater.update(audioContext,insideLavatory?tapVolume(player,lavatoryTaps):insideCubicle===blueNoteToiletDoor?tapVolume(player,[currentVenue.toiletTapOn],[blueNoteSink]):0);
+  if(running&&!pubMenu.open&&!inventoryBox.open)tapWater.update(audioContext,insideCafe?cafeTapVolume(player,currentVenue):insideLavatory?tapVolume(player,lavatoryTaps):insideCubicle===blueNoteToiletDoor?tapVolume(player,[currentVenue.toiletTapOn],[blueNoteSink]):0);
   // Ambient music plays throughout the hotel lobby, and boogie-woogie in the
   // pub, heard faintly from the lavatory but not from inside a cubicle.
   if(running&&browserFocused&&!document.hidden){

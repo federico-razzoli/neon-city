@@ -75,6 +75,11 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     get pubSpatial(){return pubSpatial??=createThreePubSpatial();},
     hitsBenchFace(x,y){return destination==='street'&&room.hitsBenchFace(x,y);},
     render(frame){
+      if(frame.cafeRearDark){
+        renderer.setClearColor(0x000000,1);
+        renderer.clear();
+        return;
+      }
       const nextDestination=!frame.indoors?'street':frame.insideCubicle?'cubicle':frame.insideLavatory?'lavatory':frame.insideCafe?'cafe':frame.insidePub?'pub':frame.insideBookshop?'bookshop':frame.insideBlueNote?'blue-note':frame.insideArcade?'arcade':frame.hotelCorridor?'corridor':frame.hotelStorage?'storage':frame.hotelStairs?'stairs':'hotel';
       const nextHotel=nextDestination==='street'?null:['cafe','arcade','blue-note','bookshop','pub','lavatory','cubicle'].includes(nextDestination)?frame.currentVenue:frame.currentHotel;
       const nextFloor=nextDestination==='corridor'?frame.hotelStairs.floor:null;

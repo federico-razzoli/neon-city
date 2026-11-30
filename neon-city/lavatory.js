@@ -377,11 +377,19 @@ export const facingToilet=(player,withSink=false)=>facingNearest(player,[(withSi
 export const outsideCubicle=cubicle=>({x:cubicle.x,z:LAVATORY.depth-.9,angle:Math.PI});
 
 export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
-  const {width:W,depth:D,height:H,seat,paper}=withSink?BLUE_NOTE_CUBICLE:CUBICLE,x=seat.x;
-  const cylinder=(...args)=>drawCylinder(face,...args);
-  const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
+  const {width:W,depth:D,height:H}=withSink?BLUE_NOTE_CUBICLE:CUBICLE;
   drawTiledRoom({face,quad},W,D,H,[CUBICLE.door]);
   drawDoor({face,box},CUBICLE.door.x,0,CUBICLE.door.halfWidth,true);
+  box(CUBICLE.door.x-.03,1.85,.06,.06,.06,.08,'#c6ccd0');
+  drawCubicleFixtures({face,quad,box},{withSink,tapOn,time});
+  // A small ceiling light.
+  box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
+}
+
+export function drawCubicleFixtures({face,quad,box},{withSink=false,tapOn=false,time=0}){
+  const {depth:D,seat,paper}=withSink?BLUE_NOTE_CUBICLE:CUBICLE,x=seat.x;
+  const cylinder=(...args)=>drawCylinder(face,...args);
+  const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
   if(withSink){
     const s=blueNoteSink,flow=tapStream(s);
     box(s.x,.78,s.z,s.w,.16,s.d,china,white);
@@ -391,14 +399,10 @@ export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
     cylinder(.06,1.1,flow.z,.035,.035,chrome);
     if(tapOn)drawLavatoryWater({face,quad},s,time);
   }
-  // A coat hook on the back of the door.
-  box(CUBICLE.door.x-.03,1.85,.06,.06,.06,.08,chrome);
   drawToiletFixture({face,box},x,seat.z,D);
   // A paper roll on its holder.
   box(.02,paper.y+.04,paper.z-.1,.04,.03,.2,chrome);
   drawRod(face,{x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
-  // A small ceiling light.
-  box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
 }
 
 export function drawToiletFixture({face,box},x,z,D){

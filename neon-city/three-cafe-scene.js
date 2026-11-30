@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {CAFE,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom} from './cafe-interior.js';
+import {CAFE,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
+import {createThreeSinkWater} from './three-sink-water.js';
+import {blueNoteSink} from './lavatory.js';
 import {drawCafeBartender} from './cafe-bartenders.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 
@@ -18,6 +20,57 @@ export function createThreeCafeScene({venue,streetScene}){
   return createThreeInteriorScene({
     name:'cafe',drawRoom:drawCafeRoom,actorsFor:()=>[],
     createExtras({room,scene,builder,material:roomMaterial}){
+      const plateGeometry=new THREE.BoxGeometry(.14,.21,.025);
+      const rockerGeometry=new THREE.BoxGeometry(.065,.12,.035);
+      const shadeGeometry=new THREE.CylinderGeometry(.20,.24,.08,16);
+      const rearMaterial=new THREE.MeshStandardMaterial({
+        vertexColors:true,side:THREE.DoubleSide,roughness:1
+      });
+      const switchMaterial=new THREE.MeshStandardMaterial({color:0xd6d0bd,roughness:1});
+      const interior=new THREE.Scene();
+      const lobby=builder.build(drawCafeLobby);
+      lobby.computeVertexNormals();
+      interior.add(new THREE.Mesh(lobby,rearMaterial));
+      const doors=[false,true].map(closed=>{
+        const geometry=builder.build(world=>drawCafeBathDoor(world,closed));
+        geometry.computeVertexNormals();
+        const mesh=new THREE.Mesh(geometry,rearMaterial);
+        interior.add(mesh);
+        return mesh;
+      });
+      const water=createThreeSinkWater([blueNoteSink]);
+      water.group.position.set(cafeBathOrigin.x,0,-cafeBathOrigin.z);
+      water.group.rotation.y=-Math.PI/2;
+      interior.add(water.group);
+      const fixtures=cafeLights.map(({id,x,z,lampX,lampZ,height})=>{
+        const light=new THREE.PointLight(0xffe8c4,8.4,id==='office'?4.7:3.9);
+        light.position.set(lampX,height-.135,-lampZ);
+        interior.add(light);
+        const geometry=builder.build(id==='office'?drawCafeOffice:drawCafeToilet);
+        geometry.computeVertexNormals();
+        interior.add(new THREE.Mesh(geometry,rearMaterial));
+        const plate=new THREE.Mesh(plateGeometry,switchMaterial);
+        plate.position.set(x,1.26,-z);
+        plate.rotation.y=id==='office'?-Math.PI/2:Math.PI;
+        const rocker=new THREE.Mesh(rockerGeometry,switchMaterial);
+        rocker.position.z=.022;
+        plate.add(rocker);
+        interior.add(plate);
+        const shade=new THREE.Mesh(shadeGeometry,new THREE.MeshStandardMaterial({color:0xd7d2c4,emissive:0xffebc2}));
+        shade.position.set(lampX,height-.045,-lampZ);
+        interior.add(shade);
+        const fixture={id,geometry,shade,light,rocker};
+        setLight(fixture,venue.cafeLights?.[id]!==false);
+        return fixture;
+      });
+      // The rear shares the café depth buffer and receives only the two ceiling lights.
+      scene.onAfterRender=(renderer,mainScene,camera)=>{
+        const autoClear=renderer.autoClear;
+        renderer.autoClear=false;
+        try{
+          renderer.render(interior,camera);
+        }finally{renderer.autoClear=autoClear;}
+      };
       const street=createStorefrontStreet(scene,storefront,{streetScene});
       const paneGeometry=new THREE.PlaneGeometry(1,1);
       const paneMaterial=new THREE.MeshBasicMaterial({color:'#9cb6b1',transparent:true,opacity:.27,
@@ -55,8 +108,21 @@ export function createThreeCafeScene({venue,streetScene}){
           group.add(mesh);
         }
       }
+      function setLight({shade,light,rocker},on){
+        light.visible=on;
+        shade.material.emissiveIntensity=on?1:0;
+        rocker.rotation.x=on?-.22:.22;
+      }
       function update(frame){
         street.update(frame);
+        doors[0].visible=!venue.cafeBathClosed;
+        doors[1].visible=!!venue.cafeBathClosed;
+        water.group.visible=venue.cafeLights?.toilet!==false;
+        water.update([venue.toiletTapOn],frame.time,frame.running);
+        for(const fixture of fixtures){
+          const on=venue.cafeLights?.[fixture.id]!==false;
+          if(fixture.light.visible!==on)setLight(fixture,on);
+        }
         const service=frame.cafeService,b=service?.bartender??cafeHome;
         staff.position.set(b.x,0,-b.z);staff.rotation.y=b.rotation??0;
         if(service?.carrying)placeOrder(service.carrying,staff,0,1.16,.28);
@@ -70,6 +136,12 @@ export function createThreeCafeScene({venue,streetScene}){
       }
       return {prepare:(renderer,frame)=>street.prepare(renderer,frame),update,
         dispose(){
+          for(const {geometry,shade,light} of fixtures){
+            geometry.dispose();shade.material.dispose();light.dispose();
+          }
+          for(const door of doors)door.geometry.dispose();
+          water.dispose();lobby.dispose();rearMaterial.dispose();switchMaterial.dispose();
+          plateGeometry.dispose();rockerGeometry.dispose();shadeGeometry.dispose();
           staff.geometry.dispose();for(const model of models.values())model.dispose();
           street.dispose();paneGeometry.dispose();paneMaterial.dispose();geometry.dispose();material.dispose();
         }};
