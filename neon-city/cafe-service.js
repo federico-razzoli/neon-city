@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear} from './cafe-interior.js';
+import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear,cafeBartenderClearance} from './cafe-interior.js';
+
+import {cafeSignClosed,reopenCafeSign,signOffset} from './cafe-door-sign.js';
 
 export const consumptionTime=30;
 const pickupDelay=3;
@@ -27,7 +29,8 @@ export class CafeService {
   bartender={...cafeHome,radius:.45,rotation:0};
   route=[];
   meals=[];
-  constructor(chunk,room){
+  constructor(chunk,room,venue){
+    this.venue=venue;
     this.chunk=chunk;
     this.room=room;
   }
@@ -63,12 +66,20 @@ export class CafeService {
   returnToBar(arrive){
     this.route.push(outsideGap,insideGap,{...cafeHome,rotation:0,arrive});
   }
-  update(dt,openTalk,wallet){
+  update(dt,openTalk,wallet,player){
     for(const meal of this.meals){
       // Once the meal is finished, the empty cup's pickup delay runs independently.
       if(meal.table===this.seatedTable||meal.age>=consumptionTime)meal.age+=dt;
     }
     this.meals=this.meals.filter(meal=>meal.coffee||meal.age<consumptionTime);
+    if(!this.route.length&&!this.talking&&this.venue&&cafeSignClosed(this.venue)){
+      // Approach from beside the sign, leaving the entrance and spawn clear.
+      const signX=CAFE.door.x-signOffset;
+      const aisle={x:signX-.48,z:outsideGap.z};
+      this.route.push(insideGap,outsideGap,aisle,{x:aisle.x,z:.72,rotation:Math.atan2(signX-aisle.x,.72-.15),wait:.35,
+        arrive:()=>reopenCafeSign(this.venue)},aisle);
+      this.returnToBar();
+    }
     if(!this.route.length){
       const empty=this.meals.find(meal=>meal.coffee&&meal.age>=consumptionTime+pickupDelay);
       if(empty)this.route.push(insideGap,outsideGap,{...this.atTable(empty.table),arrive:()=>{
@@ -97,6 +108,14 @@ export class CafeService {
     if(!target)return;
     const b=this.bartender,dx=target.x-b.x,dz=target.z-b.z,distance=Math.hypot(dx,dz);
     if(distance>.001)b.rotation=Math.atan2(dx,-dz);
+    if(player&&distance>0){
+      // Check the closest point on this step, including steps that reach a waypoint.
+      const towardPlayer=((player.x-b.x)*dx+(player.z-b.z)*dz)/distance;
+      if(towardPlayer>0){
+        const fraction=Math.min(towardPlayer,dt*1.8,distance)/distance;
+        if(Math.hypot(b.x+dx*fraction-player.x,b.z+dz*fraction-player.z)<=cafeBartenderClearance)return;
+      }
+    }
     if(distance>dt*1.8){b.x+=dx/distance*dt*1.8;b.z+=dz/distance*dt*1.8;return;}
     b.x=target.x;b.z=target.z;
     if(target.rotation!=null)b.rotation=target.rotation;

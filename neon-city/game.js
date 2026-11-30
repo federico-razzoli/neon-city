@@ -62,6 +62,7 @@ import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entranc
 import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {CafeService} from './cafe-service.js';
+import {turnCafeSign,cafeSignClosed} from './cafe-door-sign.js';
 import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingCafeDoor,moveInCafe,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
@@ -93,6 +94,7 @@ moneyDisplay.textContent=wallet.balance;
 const pubMenu=document.querySelector('#pub-menu'),talkBox=document.querySelector('#staff-talk');
 const bookshopBackpack={seen:false,taken:false,returned:false};
 let cafeService;
+const unattendedCafes=new Map();
 let insideCafe=false,insideBlueNote=false,insideBookshop=false,bookshopLife=null;
 let insideArcade=false,currentArcadeName='',insidePub=false,insideHotel=false,insideLavatory=false,insideCubicle=null,lavatoryOccupied=[],lavatoryLife=null,lavatoryTaps=[],currentHotel=null,hotelLife=null,streetPosition=null,pubPatrons=[],bartenderType=1,currentPubName='',playerSeat=null,pubLife=null,pubTalk=null;
 let windowView=null;
@@ -220,6 +222,7 @@ function useDoor(forceCubicleExit=false){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
       document.querySelector('#message').textContent=noticeText;return true;
     }
+    if(insideCafe&&cafeSignClosed(currentVenue))unattendedCafes.set(itemRoom(),cafeService);
     Object.assign(player,streetPosition);insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
     lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
   }else{
@@ -265,7 +268,9 @@ function enterVenue(venue){
   else if(venue.sign==='CAFE'){
     Object.assign(player,CAFE.spawn);insideCafe=true;
     const chunk=city.chunks.get(`${Math.floor(venue.x/64)},${Math.floor(venue.z/64)}`);
-    cafeService=new CafeService(chunk,itemRoom());
+    const room=itemRoom();
+    cafeService=unattendedCafes.get(room)??new CafeService(chunk,room,venue);
+    unattendedCafes.delete(room);
   }
   else if(venue.sign==='BLUE NOTE'){Object.assign(player,blueNoteSpawn);insideBlueNote=true;}
   else if(bookshop){bookshopLife=bookshop.bookshopLife??=new BookshopLife(Math.random,bookshopBackpack);bookshopLife.enter();bookshopMusic.enter();Object.assign(player,BOOKSHOP.spawn);insideBookshop=true;}
@@ -1025,6 +1030,7 @@ function handleWorldInput(k,e){
   if(k===' '&&!e.repeat&&insideCubicle&&lavatoryLife?.cubicleBlackout){useDoor();return;}
   if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
     if(insideCafe&&!playerSeat){
+      if(turnCafeSign(player,currentVenue,CAFE.door))return;
       if(toggleCafeLight(player,currentVenue))return;
       if(facingCafeSink(player)){
         enableSound();currentVenue.toiletTapOn=!currentVenue.toiletTapOn;return;
@@ -1153,6 +1159,10 @@ function tick(now){
   if(running&&ping)ping.update(ping.kind==='amigos'?elapsed:cameraDt,(ping.kind==='pinball'?(keys.has('ArrowDown')?1:0):(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0)),ping.kind==='frog'?Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')):(ping.kind==='punch'||ping.kind==='kong'||ping.kind==='meteors'||ping.kind==='byker'||ping.kind==='bricks')?(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0):0,ping.kind==='punch'?false:keys.has(' '),keys.has('ArrowLeft')||keys.has('a'),keys.has('ArrowRight')||keys.has('d'));
   if(ping?.crossed||ping?.won)keys.clear();
   if(running&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk){
+    for(const [room,service] of unattendedCafes){
+      service.update(cameraDt,null,wallet);
+      if(!cafeSignClosed(service.venue)&&!service.route.length)unattendedCafes.delete(room);
+    }
     shootingStars.update(cameraDt,Boolean(hotelCorridor&&windowView)||!indoors()&&(onRiverWalk(player)||Boolean(playerSeat?.cabVan)),skyView());
     ageCarriedIceCream(player,dt);ageCarriedIceCream(activeCompanion,dt);
     time+=dt;hitCooldown=Math.max(0,hitCooldown-dt);shake=Math.max(0,shake-dt*12);notice=Math.max(0,notice-dt);
@@ -1245,7 +1255,7 @@ function tick(now){
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideCafe){
-      cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet);
+      cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet,player);
       if(!playerSeat)moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';

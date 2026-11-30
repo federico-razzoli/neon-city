@@ -10,6 +10,8 @@ import {createStorefrontStreet} from './three-storefront-street.js';
 
 import {consumptionTime} from './cafe-service.js';
 
+import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
+
 const storefront={
   panes:cafePanes,doorX:CAFE.door.x,wallFor:cafeEntrance,
   // Warm each street sightline on entry, including the first turn at the door.
@@ -20,6 +22,12 @@ export function createThreeCafeScene({venue,streetScene}){
   return createThreeInteriorScene({
     name:'cafe',drawRoom:drawCafeRoom,actorsFor:()=>[],
     createExtras({room,scene,builder,material:roomMaterial}){
+      const signModel=createCafeSignModel();
+      const sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);
+      sign.position.set(CAFE.door.x-signOffset,1.84,-.15);
+      sign.rotation.y=Math.PI;
+      room.add(sign);
+      let turn=Number(cafeSignClosed(venue)),lastSignTime=null;
       const plateGeometry=new THREE.BoxGeometry(.14,.21,.025);
       const rockerGeometry=new THREE.BoxGeometry(.065,.12,.035);
       const shadeGeometry=new THREE.CylinderGeometry(.20,.24,.08,16);
@@ -115,6 +123,12 @@ export function createThreeCafeScene({venue,streetScene}){
       }
       function update(frame){
         street.update(frame);
+        const target=Number(cafeSignClosed(venue));
+        const step=lastSignTime===null?1:Math.max(0,frame.time-lastSignTime)*3;
+        lastSignTime=frame.time;
+        turn+=Math.sign(target-turn)*Math.min(step,Math.abs(target-turn));
+        sign.rotation.y=Math.PI+(turn-Math.round(turn))*Math.PI;
+        sign.material=signModel.materials[1-Math.round(turn)];
         doors[0].visible=!venue.cafeBathClosed;
         doors[1].visible=!!venue.cafeBathClosed;
         water.group.visible=venue.cafeLights?.toilet!==false;
@@ -140,6 +154,7 @@ export function createThreeCafeScene({venue,streetScene}){
             geometry.dispose();shade.material.dispose();light.dispose();
           }
           for(const door of doors)door.geometry.dispose();
+          signModel.dispose();
           water.dispose();lobby.dispose();rearMaterial.dispose();switchMaterial.dispose();
           plateGeometry.dispose();rockerGeometry.dispose();shadeGeometry.dispose();
           staff.geometry.dispose();for(const model of models.values())model.dispose();

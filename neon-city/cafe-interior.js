@@ -64,6 +64,7 @@ export function facingCafeToilet(player){
   return {...bath.seat,x:bathX+bath.seat.z,z:bathZ-bath.seat.x,angle:bath.seat.angle+Math.PI/2};
 }
 export function cafeTapVolume(player,venue){
+  if(player.z<=CAFE.depth)return 0;
   return tapVolume(bathPlayer(player),[venue.toiletTapOn],[blueNoteSink]);
 }
 export const cafeLights=[
@@ -167,8 +168,10 @@ export function cafeFloorClear(x,z,venue){
     CAFE.chairs.every(c=>Math.abs(x-c.x)>.5||Math.abs(z-c.z)>.51);
 }
 
+export const cafeBartenderClearance=.64;
+
 export function moveInCafe(p,dx,dz,bartender=defaultBartender,venue){
-  const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>.64;
+  const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>cafeBartenderClearance;
   if(clear(p.x+dx,p.z))p.x+=dx;
   if(clear(p.x,p.z+dz))p.z+=dz;
 }

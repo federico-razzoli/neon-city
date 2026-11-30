@@ -4,6 +4,9 @@ import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
 
+import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
+import {cafeEntrance} from './cafe-interior.js';
+
 function createCafeAwning(){
   const canvas=document.createElement('canvas');
   canvas.width=10;canvas.height=1;
@@ -79,7 +82,7 @@ function wallMaterial(texture,atlas,building){
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
-  const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,disposed=false;
+  const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
   function geometry(side){
@@ -115,7 +118,15 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       let entry=buildings.get(building);
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
+        let sign=null;
         if(building.sign==='CAFE'){
+          signModel??=createCafeSignModel();
+          const door=cafeEntrance(building);
+          sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);
+          sign.position.set((door.x-x+door.nz*signOffset)/w,1.84/h,(z-door.z-door.nz*.025)/d);
+          sign.scale.set(1/w,1/h,1/d);
+          if(door.nz>0)sign.rotation.y=Math.PI;
+          group.add(sign);
           awningModel??=createCafeAwning();
           const awning=awningModel.clone();
           // The building group scales unit walls to the lot dimensions.
@@ -124,7 +135,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           if(building.j===1)awning.rotation.y=Math.PI;
           group.add(awning);
         }
-        entry={group,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
+        entry={group,sign,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
       }
       // Previous version, which allocated an array and a callback every frame:
       // const transform=[x,z,w,d,h];
@@ -135,6 +146,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       if(!placed||placed.x!==x||placed.z!==z||placed.w!==w||placed.d!==d||placed.h!==h){
         entry.group.position.set(x,0,-z);entry.group.scale.set(w,h,d);entry.group.updateMatrix();entry.transform={x,z,w,d,h};
       }
+      if(entry.sign)entry.sign.material=signModel.materials[Number(cafeSignClosed(building))];
       entry.group.visible=true;
       // Keep side-level visibility checks to avoid empty draw calls and lazy
       // artwork requests. Individual panels stay on the GPU for face culling.
@@ -157,6 +169,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     },
     dispose(){
       if(disposed)return;disposed=true;
+      signModel?.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
         for(const mesh of awningModel.children){mesh.geometry.dispose();mesh.material.dispose();}
