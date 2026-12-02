@@ -19,7 +19,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {register} from './register.js';
 import {facingDoorway,facingNearest,drawRod,pubPersonBlocks} from './pub-interior.js?v=taps-turned-1';
-import {hotelInteriorLook,drawHotelPalm,HOTEL_PLANT_REPLY,drawHotelDoubleDoor,hotelDoubleDoorBlocks,STAIR_CARPET} from './hotel-interior.js?v=street-lights-1';
+import {hotelInteriorLook,drawHotelPalm,HOTEL_PLANT_REPLY,drawHotelDoubleDoor,hotelWallClearance,STAIR_CARPET} from './hotel-interior.js?v=street-lights-1';
 
 // Door frames are 2.65m tall: the former 1.35m gap above them is now 2.025m.
 import {HOTEL_STAIRWELL} from './hotel-layout.js';
@@ -68,13 +68,11 @@ export function interactStairwellLight(player,state,record=register){
 // west rises southwards to floor 3. Railings prevent entering either from the side.
 export function moveInHotelStairwell(player,dx,dz,state,guest){
   const step=(x,z)=>{
+    z=Math.min(z,D-hotelWallClearance(x,4,1.3,.23));
+    if(state.floor===1&&state.flight===null)z=Math.max(z,hotelWallClearance(x,4,1.3,.26));
     if([guest].flat().some(g=>g&&Math.abs(stairwellHeight(player,state)-g.y)<1.5&&pubPersonBlocks(player,{x,z},g)))return;
     if(onStorageLanding(state)&&Math.hypot(x-landingPalm.x,z-landingPalm.z)<landingPalm.radius+.3)return;
     if(x<.3||x>7.7||z<.3||z>D-.3)return;
-    // The double doors project into the landing. Keep the player radius
-    // clear of the front panels and handles, including at the frame edges.
-    if(hotelDoubleDoorBlocks(x,z,4,D-.23,-1))return;
-    if(state.floor===1&&state.flight===null&&hotelDoubleDoorBlocks(x,z,4,.26,1))return;
     if(state.flight!==null){
       if(state.flight===1&&x<5.3||state.flight===2&&x>2.7)return;
       if(z<=S){state.floor=state.flight===1?1:3;state.flight=null;}

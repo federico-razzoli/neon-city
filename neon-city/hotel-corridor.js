@@ -20,7 +20,7 @@ If not, see <https://www.gnu.org/licenses/>.
 import {corridorPainting} from './hotel-pictures.js';
 import {HOTEL_STAIRWELL} from './hotel-layout.js';
 import {facingDoorway,pubPersonBlocks} from './pub-interior.js?v=taps-turned-1';
-import {hotelInteriorLook,drawHotelDoubleDoor} from './hotel-interior.js?v=street-lights-1';
+import {hotelInteriorLook,drawHotelDoubleDoor,hotelWallClearance} from './hotel-interior.js?v=street-lights-1';
 
 export const HOTEL_CORRIDOR={width:4.8,depth:24,height:HOTEL_STAIRWELL.rise,spawn:{x:2.4,z:1.2,angle:0},window:{x:.5,y:.65,w:3.8,h:2.4}};
 // Number along the corridor in pairs: odd rooms left, even rooms right.
@@ -57,21 +57,20 @@ const wallFittings=[
   ...corridorRooms(1).map(room=>({right:room.side==='right',z:room.z,halfWidth:.68,depth:.23})),
   ...pictures.map(([side,z])=>({right:!!side,z,halfWidth:.62,depth:.11}))
 ];
-function fittingBlocks(x,z){
-  return wallFittings.some(f=>{
-    const fromWall=f.right?HOTEL_CORRIDOR.width-x:x;
-    const across=Math.max(0,Math.abs(z-f.z)-f.halfWidth);
-    return Math.hypot(Math.max(0,fromWall-f.depth),across)<.3;
-  });
-}
 export function moveInHotelCorridor(player,dx,dz,guest){
-  if(guest&&pubPersonBlocks(player,{x:player.x+dx,z:player.z+dz},guest))return;
+  const {width,depth}=HOTEL_CORRIDOR;
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
   for(let i=0;i<steps;i++){
-    const x=Math.max(.3,Math.min(HOTEL_CORRIDOR.width-.3,player.x+dx/steps));
-    const z=Math.max(.3,Math.min(HOTEL_CORRIDOR.depth-.3,player.z+dz/steps));
-    if(!fittingBlocks(x,player.z))player.x=x;
-    if(!fittingBlocks(player.x,z))player.z=z;
+    let x=player.x+dx/steps;
+    const nearDoor=hotelWallClearance(x,width/2,1.3,.26);
+    const z=Math.max(nearDoor,Math.min(depth-.3,player.z+dz/steps));
+    x=Math.max(.3,Math.min(width-.3,x));
+    for(const f of wallFittings){
+      const clearance=hotelWallClearance(z,f.z,f.halfWidth,f.depth);
+      x=f.right?Math.min(x,width-clearance):Math.max(x,clearance);
+    }
+    if(pubPersonBlocks(player,{x,z},guest))return;
+    player.x=x;player.z=z;
   }
 }
 // Each hotel and floor retains its own window position. Progress is continuous,

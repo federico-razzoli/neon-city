@@ -68,26 +68,30 @@ export function hotelDropSpot(player){
   const i=Math.min(s.steps-1,Math.floor((z-s.z)/s.run));
   return {x,z:s.z+(i+.5)*s.run,ground:(i+1)*s.rise+lift};
 }
+// Ease the wall clearance outward as the player slides onto projecting trim.
+export function hotelWallClearance(along,center,halfWidth,projection){
+  const radius=.3;
+  const beyond=Math.max(0,Math.abs(along-center)-halfWidth-radius);
+  return radius+Math.max(0,projection-beyond);
+}
 // The stairs are entered from their bottom step only: the banister runs the
 // length of their open side and round the landing, so nobody climbs over it.
 // A robot walking out is in the way, as people are in the pub.
-// Distance to the projecting front of a wall-mounted double door.
-export function hotelDoubleDoorBlocks(x,z,centerX,frontZ,facing,radius=.3){
-  const edge=Math.max(0,Math.abs(x-centerX)-1.3);
-  return Math.hypot(edge,Math.max(0,(z-frontZ)*facing))<radius;
-}
 export function moveInHotel(player,dx,dz,walker,hotel={}){
   const radius=.3,boxes=obstacles(),{stairs:s}=HOTEL;
   const clear=(x,z)=>!pubPersonBlocks(player,{x,z},walker)&&x>=radius&&x<=HOTEL.width-radius&&z>=radius&&z<=HOTEL.depth-radius&&
-    !hotelDoubleDoorBlocks(x,z,HOTEL_STAIR_DOOR.x,HOTEL_STAIR_DOOR.z-.23,-1,radius)&&
     !boxes.some(b=>x>b.x-radius&&x<b.x+b.w+radius&&z>b.z-radius&&z<b.z+b.d+radius)&&
     ![...HOTEL.palms,hotelReceptionistPosition(hotel)].some(p=>Math.hypot(x-p.x,z-p.z)<p.radius+radius)&&
     !(z>s.z-.02&&Math.abs(x-s.x)<radius);
   // Substeps keep running and diagonal motion from crossing furniture or walls.
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
   for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
+    const x=player.x+dx/count;
+    const limit=x=>HOTEL.depth-hotelWallClearance(x,HOTEL_STAIR_DOOR.x,1.3,.23);
+    const slideZ=Math.min(player.z,limit(x));
+    if(dx&&clear(x,slideZ)){player.x=x;player.z=slideZ;}
+    const z=Math.min(player.z+dz/count,limit(player.x));
+    if(dz&&clear(player.x,z))player.z=z;
   }
 }
 // The street doors are the glazed pair in the middle of the hotel's
