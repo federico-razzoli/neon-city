@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <interactive id="receptionist" label="Talk to the receptionist">
+    <gifts>
+      <gift item="hotel-note">
+        <line>I'LL PRETEND I HAVEN'T SEEN THIS. PUT IT AWAY.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="HEY!">
+        <line>GOOD EVENING! HOW CAN I HELP YOU?</line>
+      </choice>
+      <choice ask="WHAT TIME DO YOU CLOSE THE DOOR?">
+        <line>WE'RE OPEN 24/7!</line>
+      </choice>
+      <choice ask="I'M NEW TO NEON CITY..." next="city">
+        <line>WELCOME TO OUR CITY! HOW CAN I HELP YOU?</line>
+      </choice>
+      <choice ask="DO ROBOTS... THREAT YOU?" needs="HOTELS_ARE_ROBOT_FRIENDLY">
+        <line>N-NO. OF COURSE THEY DON'T.</line>
+      </choice>
+      <choice ask="DO YOU HAVE ANY SPARE TICKET FOR THE RADIOCOWS SHOW?" needs="RADIOACTIVE_COWS_TICKET_MENTIONED">
+        <line>WHO?</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>HAVE AN UNFORGETTABLE NIGHT IN NEON CITY!</line>
+      </choice>
+    </block>
+    <block id="city">
+      <choice ask="CAN YOU RECOMMEND SOME PLACES TO VISIT?">
+        <line>WELL, LET'S SEE...</line>
+        <line>WE HAVE MANY GREAT PUBS HERE. YOU'LL MEET THE NEON CITY PEOPLE THERE.</line>
+        <line>WE HAVE SEVERAL CUTE PARKS, TOO. THEY'RE NOT ALWAYS EASY TO FIND, THOUGH.</line>
+        <line>AND THE LOCAL PEOPLE ALSO LOVE THE NIGHT RIVER'S AREA. FOLLOW THE SIGNS AND YOU'LL FIND IT.</line>
+      </choice>
+      <choice ask="THE STREETS HAVE NO LIGHTS... HOW IS IT POSSIBLE?" needs="STREETS_HAVE_NO_LIGHTS">
+        <line>I'M GLAD YOU'VE NOTICED THIS UNIQUE FEATURE OF OUR CITY!</line>
+        <line>THERE IS NO UNIVERSALLY ACCEPTED EXPLANATION FOR IT.</line>
+        <line>SOME SAY THAT WE HAVE SO MANY NEON SIGNS THAT WE DON'T NEED OTHER LIGHTS.</line>
+        <line>OTHERS JUST THINK THAT OUR CITY IS MAGICAL.</line>
+        <line>WHICH WOULD ALSO EXPLAIN WHY OUR NIGHT NEVER ENDS.</line>
+      </choice>
+      <choice ask="NEVER MIND." next="greeting"/>
+    </block>
+  </interactive>
+
+  <interactive id="robot" label="Talk to the robot">
+    <block id="greeting">
+      <choice ask="HEY!">
+        <line>HELLO THERE, HUMAN!</line>
+      </choice>
+      <choice ask="WOULD YOU RECOMMEND THIS HOTEL?">
+        <line>NOT REALLY.</line>
+        <line>BUT MY CREATORS HAVE PAID THIS HOTEL FOR ME.</line>
+      </choice>
+      <choice ask="IS THIS HOTEL ROBOT-FRIENDLY?" next="robot-friendly">
+        <line>ALL HOTELS ARE ROBOT-FRIENDLY.</line>
+        <line sets="HOTELS_ARE_ROBOT_FRIENDLY">THEY BETTER BE.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>SEE YOU LATER, HUMAN!</line>
+      </choice>
+    </block>
+    <block id="robot-friendly">
+      <choice ask="WHAT DO YOU MEAN?" next="greeting">
+        <line>OH, NOTHING SPECIAL.</line>
+        <line>YOU DON'T WANT TO KNOW, ANYWAY.</line>
+      </choice>
+      <choice ask="YEAH, I GUESS THAT ROBOTS PAY WELL." next="greeting">
+        <line>ERR... SURE. THAT'S EXACTLY WHAT I MEANT.</line>
+      </choice>
+    </block>
+  </interactive>
+
+  <interactive id="businessman" label="Talk to the businessman">
+    <block id="greeting">
+      <choice ask="HI!">
+        <line>NICE TO MEET YOU.</line>
+      </choice>
+      <choice ask="WOULD YOU RECOMMEND THIS HOTEL?">
+        <line>THE SERVICE IS EXCELLENT.</line>
+        <line>BUT... I DON'T LIKE TO SEE SO MANY ROBOTS AROUND.</line>
+      </choice>
+      <choice ask="WHAT DO YOU THINK ABOUT ROBOTS?">
+        <line>I CAN'T SAY I FEEL SAFE NEAR THEM.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>HAVE A GOOD NIGHT.</line>
+      </choice>
+    </block>
+  </interactive>
+
+  <interactive id="businesswoman" label="Talk to the businesswoman">
+    <block id="greeting">
+      <choice ask="HI!">
+        <line>NICE TO MEET YOU.</line>
+      </choice>
+      <choice ask="WOULD YOU RECOMMEND THIS HOTEL?">
+        <line>THE SERVICE IS EXCELLENT.</line>
+        <line>BUT... I DON'T LIKE TO SEE SO MANY ROBOTS AROUND.</line>
+      </choice>
+      <choice ask="WHAT DO YOU THINK ABOUT ROBOTS?">
+        <line>I THINK THEY HAVE AN INSANE PASSION FOR LADIES.</line>
+        <line>BOTH LADYWOMEN AND LADYBUGS.</line>
+      </choice>
+      <choice ask="ABOUT THE WINDOW..." needs="BUSINESSWOMAN_WINDOW_CLOSING_SEEN">
+        <line>I KNOW. SOME IDIOT KEEPS OPENING IT.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>HAVE A GOOD NIGHT.</line>
+      </choice>
+    </block>
+  </interactive>
+
+  <interactive id="companion" label="Talk to the sexy woman">
+    <block id="greeting">
+      <choice ask="HI!">
+        <line>SORRY, I'M NOT HERE FOR YOU...</line>
+        <line>(whispering) ...UNFORTUNATELY.</line>
+      </choice>
+      <choice ask="WOULD YOU RECOMMEND THIS HOTEL?">
+        <line>SORRY, I'M NOT HERE FOR YOU...</line>
+        <line>(whispering) ...UNFORTUNATELY.</line>
+      </choice>
+      <choice ask="WHAT DO YOU THINK ABOUT ROBOTS?">
+        <line>SORRY, I'M NOT HERE FOR YOU...</line>
+        <line>(whispering) ...UNFORTUNATELY.</line>
+      </choice>
+      <choice ask="YOUR EYES ARE BEAUTIFUL.">
+        <line>SORRY, I'M NOT HERE FOR YOU...</line>
+        <line>(whispering) ...UNFORTUNATELY.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>HAVE A GOOD NIGHT.</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

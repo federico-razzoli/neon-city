@@ -7,7 +7,7 @@ const venues={
   'NEON PUB':{id:'pub',hasConversationXml:true},
   'BLUE NOTE':{id:'blue-note',hasConversationXml:false},
   'MIDNITE BOOKS':{id:'bookshop',hasConversationXml:false},
-  HOTEL:{id:'hotel',hasConversationXml:false},
+  HOTEL:{id:'hotel',hasConversationXml:true},
   ARCADE:{id:'arcade',hasConversationXml:false},
   CAFE:{id:'cafe',hasConversationXml:false},
 };

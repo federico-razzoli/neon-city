@@ -112,26 +112,6 @@ export const behindDesk=player=>player.z>HOTEL.desk.z+HOTEL.desk.d;
 export const facingReceptionist=(player,hotel={})=>behindDesk(player)&&facingNearest(player,[hotelReceptionistPosition(hotel)])!=null;
 // From the lobby, across the desk, the receptionist has a chat (see StaffTalk).
 export const facingReceptionistAcrossDesk=(player,hotel={})=>facingAcrossCounter(player,HOTEL.desk,hotelReceptionistPosition(hotel));
-export const RECEPTIONIST_TALK=[
-  [{ask:'HEY!',answer:['GOOD EVENING! HOW CAN I HELP YOU?']},
-    {ask:'WHAT TIME DO YOU CLOSE THE DOOR?',answer:["WE'RE OPEN 24/7!"]},
-    {ask:"I'M NEW TO NEON CITY...",answer:['WELCOME TO OUR CITY! HOW CAN I HELP YOU?'],next:1},
-    {ask:'DO ROBOTS... THREAT YOU?',answer:["N-NO. OF COURSE THEY DON'T."],needs:'HOTELS_ARE_ROBOT_FRIENDLY'},
-    {ask:'DO YOU HAVE ANY SPARE TICKET FOR THE RADIOCOWS SHOW?',answer:['WHO?'],needs:'RADIOACTIVE_COWS_TICKET_MENTIONED'},
-    {ask:'BYE!',answer:['HAVE AN UNFORGETTABLE NIGHT IN NEON CITY!'],ends:true}],
-  [{ask:'CAN YOU RECOMMEND SOME PLACES TO VISIT?',answer:["WELL, LET'S SEE...",
-      "WE HAVE MANY GREAT PUBS HERE. YOU'LL MEET THE NEON CITY PEOPLE THERE.",
-      "WE HAVE SEVERAL CUTE PARKS, TOO. THEY'RE NOT ALWAYS EASY TO FIND, THOUGH.",
-      "AND THE LOCAL PEOPLE ALSO LOVE THE NIGHT RIVER'S AREA. FOLLOW THE SIGNS AND YOU'LL FIND IT."]},
-    {ask:'THE STREETS HAVE NO LIGHTS... HOW IS IT POSSIBLE?',needs:'STREETS_HAVE_NO_LIGHTS',answer:[
-      "I'M GLAD YOU'VE NOTICED THIS UNIQUE FEATURE OF OUR CITY!",
-      'THERE IS NO UNIVERSALLY ACCEPTED EXPLANATION FOR IT.',
-      "SOME SAY THAT WE HAVE SO MANY NEON SIGNS THAT WE DON'T NEED OTHER LIGHTS.",
-      'OTHERS JUST THINK THAT OUR CITY IS MAGICAL.',
-      'WHICH WOULD ALSO EXPLAIN WHY OUR NIGHT NEVER ENDS.']},
-    {ask:'NEVER MIND.',answer:[],next:0}]];
-// Offered items the receptionist answers differently from a plain refusal; the item is kept.
-export const RECEPTIONIST_GIFTS={'hotel-note':["I'LL PRETEND I HAVEN'T SEEN THIS. PUT IT AWAY."]};
 // After a 5–12 second idle interval, a guest starts their route.
 // A robot guest leaves a random first-floor room, crosses the stairwell,
 // walks down the lobby stairs and
@@ -266,31 +246,6 @@ export class HotelLife{
 }
 // A robot kept waiting by the player has a chat with them (see StaffTalk).
 export const facingHotelRobot=(player,walker)=>!!walker&&!(walker.receptionWait>0)&&facingNearest(player,[{x:walker.x,z:walker.z,radius:.4}])!=null;
-export const BUSINESSMAN_TALK=[[
-  {ask:'HI!',answer:['NICE TO MEET YOU.']},
-  {ask:'WOULD YOU RECOMMEND THIS HOTEL?',answer:['THE SERVICE IS EXCELLENT.',"BUT... I DON'T LIKE TO SEE SO MANY ROBOTS AROUND."]},
-  {ask:'WHAT DO YOU THINK ABOUT ROBOTS?',answer:["I CAN'T SAY I FEEL SAFE NEAR THEM."]},
-  {ask:'BYE!',answer:['HAVE A GOOD NIGHT.'],ends:true}
-]];
-export const COMPANION_TALK=[[
-  ...BUSINESSMAN_TALK[0].filter(option=>!option.ends).map(option=>({...option,
-    answer:["SORRY, I'M NOT HERE FOR YOU...",'(whispering) ...UNFORTUNATELY.']})),
-  {ask:'YOUR EYES ARE BEAUTIFUL.',answer:["SORRY, I'M NOT HERE FOR YOU...",'(whispering) ...UNFORTUNATELY.']},
-  BUSINESSMAN_TALK[0].at(-1)
-]];
-export const BUSINESSWOMAN_TALK=[[
-  ...BUSINESSMAN_TALK[0].slice(0,2),
-  {ask:'WHAT DO YOU THINK ABOUT ROBOTS?',answer:['I THINK THEY HAVE AN INSANE PASSION FOR LADIES.','BOTH LADYWOMEN AND LADYBUGS.']},
-  {ask:'ABOUT THE WINDOW...',answer:['I KNOW. SOME IDIOT KEEPS OPENING IT.'],needs:'BUSINESSWOMAN_WINDOW_CLOSING_SEEN'},
-  BUSINESSMAN_TALK[0].at(-1)
-]];
-export const ROBOT_TALK=[
-  [{ask:'HEY!',answer:['HELLO THERE, HUMAN!']},
-    {ask:'WOULD YOU RECOMMEND THIS HOTEL?',answer:['NOT REALLY.','BUT MY CREATORS HAVE PAID THIS HOTEL FOR ME.']},
-    {ask:'IS THIS HOTEL ROBOT-FRIENDLY?',answer:['ALL HOTELS ARE ROBOT-FRIENDLY.',{say:'THEY BETTER BE.',sets:'HOTELS_ARE_ROBOT_FRIENDLY'}],next:1},
-    {ask:'BYE!',answer:['SEE YOU LATER, HUMAN!'],ends:true}],
-  [{ask:'WHAT DO YOU MEAN?',answer:['OH, NOTHING SPECIAL.',"YOU DON'T WANT TO KNOW, ANYWAY."],next:0},
-    {ask:'YEAH, I GUESS THAT ROBOTS PAY WELL.',answer:["ERR... SURE. THAT'S EXACTLY WHAT I MEANT."],next:0}]];
 export const KEYS_REPLY="I CAN'T TAKE A KEY FOR FREE...";
 export const facingKeys=player=>{
   const {keys}=HOTEL;
