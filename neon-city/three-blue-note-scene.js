@@ -4,10 +4,11 @@ import {createCat} from './vendor/three-cats/cat.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
 import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
-import {blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
+import {blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawStaff} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
+import {drawComputerShop} from './blue-note-computers.js';
 
 
 const storefront={
@@ -356,6 +357,7 @@ function drawRoom({box,quad,face}){
   }
   const wood='#684737',oak='#ab805c',wall='#41575a';
   const [upper,lower]=blueNoteStairs;
+  drawComputerShop({box,quad,face,hanging,panel});
   drawInstrumentShop({box,quad,face});
   drawPedalCase(box,face);
   // A separate soffit hides the undersides of the upstairs fixtures.
@@ -374,14 +376,13 @@ function drawRoom({box,quad,face}){
   box(upper.x,basementFloor,upper.z-stairWallThickness,upper.w,-basementFloor,stairWallThickness,basementEndWall);
   // A continuous mid-tone separates the divider at the turn from the outer walls.
   const stairDivider='#596e73';
-  box(upper.x,basementFloor,upper.z+upper.d,stairRun,6.2-basementFloor,lower.z-upper.z-upper.d,stairDivider);
+  box(upper.x,basementFloor,upper.z+upper.d,stairRun,computerFloor-basementFloor,lower.z-upper.z-upper.d,stairDivider);
   box(lower.x,basementFloor,lower.z,.08,ceiling-basementFloor,lower.d,basementSideWall);
   const concrete='#73797b';
   quad(0,0,0,16,lower.z,concrete);quad(0,0,lower.z,lower.x,lower.d,concrete);
-  box(-.1,0,0,.1,4.5,14,wall);box(16,0,0,.1,6.6,14,wall);
-  box(0,0,14,16,6.6,.1,wall);
+  box(-.1,0,0,.1,4.5,14,wall);box(16,0,0,.1,computerFloor,14,wall);
+  box(0,0,14,16,computerFloor,.1,wall);
   quad(0,4.5,0,16,upper.z,'#383d3c');quad(0,4.5,upper.z,upper.x,14-upper.z,'#383d3c');
-  quad(upper.x,6.2,upper.z,16-upper.x,14-upper.z,'#343d40');
   for(const z of [3,7,11])box(1,4.43,z,8,.04,.08,'#ffe3aa');
   let edge=0;
   for(const {x,y,w,h} of storefront.panes){
@@ -466,8 +467,8 @@ function drawRoom({box,quad,face}){
   });
   drawStaff({box,face},clerk,'rocker');
   const metal='#384851',steel='#adb9ba',plaster='#718489';
-  box(upper.x,0,upper.z-stairWallThickness,upper.w,6.2,stairWallThickness,plaster);
-  box(upper.x,2.65,upper.z,.12,3.55,14-upper.z,wall);
+  box(upper.x,0,upper.z-stairWallThickness,upper.w,computerFloor,stairWallThickness,plaster);
+  box(upper.x,2.65,upper.z,.12,computerFloor-2.65,14-upper.z,wall);
   for(const {x,z,w,d,direction} of blueNoteStairs){
     const run=.29,rise=.18,steps=17;
     const height=steps*rise*direction,end=x+steps*run;
@@ -483,15 +484,16 @@ function drawRoom({box,quad,face}){
       const y=.93+direction*i*rise,depth=x+i*run;
       drawRod(face,{x:depth,y,z:railZ},{x:depth,y:y-.07,z:z+d},.022,metal);
     }
-    if(direction<0)continue;
-    for(const post of [z,z+d-.05])box(x,0,post,.07,2.65,.05,metal);
-    box(x,2.60,z,.07,.05,d,metal);box(x,.01,z,.07,.04,d,metal);
-    const handle=z+d-.17;
-    box(x-.055,.9,handle,.04,.39,.028,steel);
-    for(const y of [.90,1.26])box(x-.03,y,handle,.07,.03,.028,steel);
-    box(x+w-.04,height,z+.12,.04,2.1,d-.24,'#485d65');
   }
   const end=upper.x+stairRun;
+  // Complete the upward switchback over the basement entrance.
+  box(end,flightDrop-.18,upper.z+upper.d,16-end,.18,14-upper.z-upper.d,metal,'#899497');
+  for(let i=0;i<17;i++){
+    const x=end-(i+1)*.29,top=flightDrop+(i+1)*.18;
+    box(x,top-.21,lower.z,.29,.21,lower.d,'#49575e','#899497');
+    box(x+.265,top+.002,lower.z,.025,.008,lower.d,'#c3ccc8');
+  }
+  drawRod(face,{x:end,y:flightDrop+.93,z:13.88},{x:lower.x,y:2*flightDrop+.93,z:13.88},.036,steel);
   box(end,-flightDrop-.18,upper.z,16-end,.18,lower.z-upper.z,metal);
   for(let i=0;i<17;i++){
     const x=end-(i+1)*.29,top=-flightDrop-(i+1)*.18;
@@ -501,23 +503,12 @@ function drawRoom({box,quad,face}){
   drawRod(face,{x:end,y:-flightDrop+.93,z:upper.z+.12},
     {x:upper.x,y:basementFloor+.93,z:upper.z+.12},.036,steel);
 }
-function stairGlazing({scene}){
-  const geometry=new THREE.PlaneGeometry(1,1);
-  const material=new THREE.MeshBasicMaterial({color:0xa1d6de,transparent:true,opacity:.10,
-    depthWrite:false,side:THREE.DoubleSide});
-  for(const {x,z,d} of blueNoteStairs.slice(0,1)){
-    const glass=new THREE.Mesh(geometry,material);
-    glass.rotation.y=Math.PI/2;glass.scale.set(d,2.6,1);
-    glass.position.set(x+.025,1.3,-z-d/2);scene.add(glass);
-  }
-  return {dispose(){geometry.dispose();material.dispose();}};
-}
 export function createBlueNoteScene({streetScene}={}){
   return createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
     const cat=createCat(THREE,{scene,camera,state:catState,rotationY:.83,
       position:new THREE.Vector3(shopCat.x,basementFloor+fixtureTop,-shopCat.z),refDistance:shopCat.radius+2.2});
-    const stairs=stairGlazing({scene}),street=createStorefrontStreet(scene,storefront,{streetScene});
+    const street=createStorefrontStreet(scene,storefront,{streetScene});
     const geometry=new THREE.PlaneGeometry(1,1);
     const loader=new THREE.TextureLoader();
     const posters=[];
@@ -566,7 +557,7 @@ export function createBlueNoteScene({streetScene}={}){
       update(frame){doraHead.update();cat.update(frame);street.update(frame);},
       dispose(){
         for(const poster of posters){poster.material.map.dispose();poster.material.dispose();}
-        doraHead.dispose();cat.dispose();street.dispose();stairs.dispose();geometry.dispose();material.dispose();
+        doraHead.dispose();cat.dispose();street.dispose();geometry.dispose();material.dispose();
       }
     };
   },actorsFor:()=>[]});

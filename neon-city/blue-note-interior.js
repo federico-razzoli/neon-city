@@ -34,6 +34,14 @@ export const wallRecordRacks=[
 ];
 const [upper,lower]=blueNoteStairs;
 export const stairRun=.29*17,flightDrop=.18*17,basementFloor=-2*flightDrop;
+export const computerFloor=2*flightDrop;
+export const computerDesk={x:0,z:10.6,w:5.5,d:1},computerClerk={x:3.3,z:12.1};
+export const computerDisplays=[
+  {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
+  {x:16-computerDesk.d,z:0,w:computerDesk.d,d:upper.z-stairWallThickness}
+];
+export const gameBins=[{x:3.2,z:3.5,w:3.4,d:1.25},{x:8.7,z:3.5,w:3.4,d:1.25},
+  {x:5.9,z:7,w:3.4,d:1.25}];
 export const blueNoteToiletDoor={x:lower.x,z:lower.z+lower.d/2,halfWidth:.6,icon:'unisex'};
 export function facingBlueNoteToilet(player){
   const door=blueNoteToiletDoor;
@@ -58,14 +66,18 @@ export const amplifiers=[
   {z:8.44,w:.72,d:1.22,h:1.48,style:'bass'}
 ].map(amp=>({...amp,x:16-amp.w}));
 const staffFootprint=at=>({x:at.x-.35,z:at.z-.25,w:.7,d:.5});
-const groundFixtures=[...blueNoteBins,...wallRecordRacks,counter,upper,
+const groundFixtures=[...blueNoteBins,...wallRecordRacks,counter,
   {x:upper.x,z:upper.z+upper.d,w:upper.w,d:lower.z-upper.z-upper.d},staffFootprint(clerk)];
 const basementFixtures=[pedalCase,instrumentDesk,staffFootprint(instrumentClerk),...keyboardTables,...amplifiers,
   {x:0,z:0,w:16,d:.45}];
+const computerFixtures=[...computerDisplays,...gameBins,computerDesk,staffFootprint(computerClerk)];
+// Levels 1 and 3 are the switchbacks below and above the ground floor.
 export function blueNoteFloor(actor){
   if(actor.blueLevel===2)return basementFloor;
-  if(actor.blueLevel!==1)return 0;
+  if(actor.blueLevel===4)return computerFloor;
+  if(actor.blueLevel!==1&&actor.blueLevel!==3)return 0;
   const progress=Math.max(0,Math.min(1,(actor.x-upper.x)/stairRun));
+  if(actor.blueLevel===3)return actor.z>=lower.z?computerFloor-progress*flightDrop:progress*flightDrop;
   return actor.z>=lower.z?-progress*flightDrop:basementFloor+progress*flightDrop;
 }
 export function moveInBlueNote(actor,dx,dz){
@@ -74,17 +86,17 @@ export function moveInBlueNote(actor,dx,dz){
     let level=actor.blueLevel||0;
     const inUpper=z>=upper.z+.28&&z<=upper.z+upper.d-.28;
     const inLower=z>=lower.z+.28;
-    if(level===1){
-      if(x<upper.x)level=inLower?0:2;
+    if(level===1||level===3){
+      if(x<upper.x)level=level===3?(inLower?4:0):(inLower?0:2);
       else if(z<upper.z+.28||(!inUpper&&!inLower&&x<upper.x+stairRun+.28))return;
     }else{
-      const fixtures=level===2?basementFixtures:groundFixtures;
+      const fixtures=level===4?computerFixtures:level===2?basementFixtures:groundFixtures;
       if(fixtures.some(r=>x>r.x-.28&&x<r.x+r.w+.28&&z>r.z-.28&&z<r.z+r.d+.28))return;
       if(x>=upper.x-.28&&z>=upper.z-.28){
-        if(level===2&&!inUpper||level===0&&!inLower)return;
+        if(level===2&&!inUpper||level===4&&!inLower||level===0&&!inUpper&&!inLower)return;
         if(x>=upper.x){
           if(actor.x>=upper.x)return;
-          level=1;
+          level=level===4||level===0&&inUpper?3:1;
         }
       }
     }
@@ -92,11 +104,5 @@ export function moveInBlueNote(actor,dx,dz){
   }
   move(actor.x+dx,actor.z);
   move(actor.x,actor.z+dz);
-}
-export function blueNoteStairFacing(player){
-  if(player.blueLevel)return null;
-  // Express the sightline in the west-facing doorway's coordinate system.
-  const view={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
-  return blueNoteStairs.find(s=>player.x<s.x&&facingDoorway(view,{x:s.z+s.d/2,z:s.x},s.d/2,2));
 }
 export const facingBlueNoteExit=player=>!player.blueLevel&&facingDoorway(player,blueNoteDoor,.85);

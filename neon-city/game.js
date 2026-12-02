@@ -60,7 +60,7 @@ import {facingBench,pineCone,treeReply,bushReply,signReply} from './parks.js?v=r
 import {WalkerTalk,talksHere} from './walker-talk.js?v=punk-girl-1';
 import {ParkBirds,parkVolume} from './park-birds.js?v=parks-4';
 import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entrances-1';
-import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteStairFacing,blueNoteReply} from './blue-note-interior.js';
+import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {CafeService} from './cafe-service.js';
 import {turnCafeSign,cafeSignClosed} from './cafe-door-sign.js';
@@ -1315,8 +1315,7 @@ function tick(now){
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){
       moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
-      const stair=blueNoteStairFacing(player);
-      document.querySelector('#message').textContent=notice?noticeText:stair?.direction===1?'1ST FLOOR STAIRS CLOSED':'';
+      document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='BLUE NOTE';
     }else if(insideBookshop){
       bookshopLife.update(dt,player,playerSeat?.bookshopChair);
