@@ -95,7 +95,12 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
       }
       profilePhase('neon:three:update',()=>room.update(frame));
       profilePhase('neon:three:render',()=>{
-        renderer.render(room.scene,room.camera);
+        if(room.renderBackground?.(renderer,frame)){
+          renderer.clearDepth();
+          const background=room.scene.background;
+          room.scene.background=null;
+          try{composite(room.scene,room.camera);}finally{room.scene.background=background;}
+        }else renderer.render(room.scene,room.camera);
         const stage=carriedIceCreamStage(frame.player.iceCream);
         if(stage){
           heldCones.beginFrame();

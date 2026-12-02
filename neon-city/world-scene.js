@@ -23,7 +23,6 @@ import {buildingGeometry} from './building-geometry.js';
 import {manholeGeometry} from './manhole-geometry.js';
 import {NEWSPAPER_LOOKS,newspaperTexture} from './newspaper-artwork.js';
 import {newspaperGeometry,drawNewspaperGeometry} from './newspaper-geometry.js';
-import {hotelStreetLife} from './hotel-street.js?v=1';
 import {corridorWindowState,drawHotelCorridor} from './hotel-corridor.js?v=businessman-door-1';
 import {drawMoneyNote} from './money.js?v=hotel-cash-1';
 import {drawDroppedObject} from './dropped-object.js';
@@ -261,9 +260,6 @@ export function createWorldScene(renderer,{reduced=false}={}){
       renderer.beginPass();
       if(hotelCorridor){
         drawHotelCorridor({face,quad,box,look:hotelLook(currentHotel),floor:hotelStairs.floor,windowState:corridorWindowState(currentHotel,hotelStairs.floor)});
-        const street=hotelStreetLife(currentHotel.seed,time,hotelStairs.floor);
-        for(const c of street.cars)car(c,c.y);
-        for(const p of street.people)seatedPatron(p,true,characterHeight(p.type));
       }
       else if(hotelStorage)profilePhase('neon:canvas:geometry',()=>drawHotelStorage({face,quad,box,noteTaken:currentHotel.storageNoteTaken}));
       else if(hotelStairs){

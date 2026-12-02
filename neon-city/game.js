@@ -784,6 +784,17 @@ function selectRenderSurface(useThree){
   canvas.classList.toggle('webgl-active',useThree);
   if(!useThree)threeRenderer?.leave();
 }
+function corridorStreetWall(){
+  const front=entranceWall(currentHotel),nx=-front.nx,nz=-front.nz;
+  const chunk=city.chunks.get(`${Math.floor(currentHotel.x/BLOCK)},${Math.floor(currentHotel.z/BLOCK)}`);
+  // Continue the entrance axis across adjoining lots to the rear sidewalk.
+  let distance=0;
+  for(const b of chunk.buildings){
+    const x=nx>0?b.x+b.w:b.x,z=nz>0?b.z+b.d:b.z;
+    distance=Math.max(distance,(x-front.x)*nx+(z-front.z)*nz);
+  }
+  return {x:front.x+nx*distance,z:front.z+nz*distance,nx,nz};
+}
 function render(){
   const trackStreetView=DEBUG_MODE&&running&&!ping&&!indoors();
   if(!trackStreetView)chunkViewStats.previousMisses.clear();
@@ -799,6 +810,7 @@ function render(){
   document.querySelector('.scanlines').classList.toggle('hotel-shade',insideHotel);
   const frame={
     player,eye,windowView,playerSeat,running,time,audioContext,
+    corridorStreetWall:hotelCorridor?corridorStreetWall():null,
     cafeRearDark,cafeService,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
     insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
@@ -1257,8 +1269,8 @@ function tick(now){
       if(warning){notice=2.5;noticeText=warning;}
       if(activeCompanion.gone)activeCompanion=null;
     }
-    if(insideCafe||insideBookshop||insideBlueNote){
-      const wall=insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
+    if(insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
+      const wall=hotelCorridor?corridorStreetWall():insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
       const area=populationCentre(city,wall,BLOCK,wall);
       city.updatePopulation(area,time,null,dt,roadTraffic);
       roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[],area);
