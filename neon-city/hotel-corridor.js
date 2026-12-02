@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {corridorPainting} from './hotel-pictures.js';
 import {HOTEL_STAIRWELL} from './hotel-layout.js';
 import {facingDoorway,pubPersonBlocks} from './pub-interior.js?v=taps-turned-1';
 import {hotelInteriorLook,drawHotelDoubleDoor} from './hotel-interior.js?v=street-lights-1';
@@ -28,9 +29,20 @@ export const corridorRooms=floor=>Array.from({length:10},(_,i)=>({
   x:i%2?HOTEL_CORRIDOR.width:0,z:4+Math.floor(i/2)*4
 }));
 export const facingCorridorExit=player=>facingDoorway(player,{x:HOTEL_CORRIDOR.width/2,z:0},1.2);
+const pictures=[[0,10],[1,14]];
+const pictureTitles=[
+  ['NIGHT SEA, BY FREDERIC','MONTAINS WHITE, BY FREDERIC'],
+  ['NIGHT RIVER, BY MR ART','NEON CITY STREETS, BY MR ART'],
+  ['THE MOON, BY PAVEL CHEKOV','EXPLORING THE UNKNOWN, BY PAVEL CHEKOV']
+];
 export function corridorReply(player,floor,hotel={}){
+  const wallView={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
+  for(const [side,z] of pictures){
+    const faceX=side?HOTEL_CORRIDOR.width-.11:.11;
+    if(facingDoorway(wallView,{x:z,z:faceX},.62))return pictureTitles[floor-1][side];
+  }
   for(const room of corridorRooms(floor)){
-    if(facingDoorway({x:player.z,z:player.x,angle:Math.PI/2-player.angle},{x:room.z,z:room.x},.55)){
+    if(facingDoorway(wallView,{x:room.z,z:room.x},.55)){
       if(room.number==='310'&&hotel.businessmanInside)return hotel.businessmanCompanionInside
         ?"I HEAR THAT SOMEONE'S HAVING FUN INSIDE!"
         :"I HEAR THAT SOMEONE'S PLAYING VIDEOGAMES INSIDE.";
@@ -39,12 +51,11 @@ export function corridorReply(player,floor,hotel={}){
   }
   return null;
 }
-const pictures=[[0,10],[1,14]];
 // The same wall fittings appear on every floor. Include the furthest
-// projection of the door handles and the relief on the framed pictures.
+// projection of the door handles and the metal picture frames.
 const wallFittings=[
   ...corridorRooms(1).map(room=>({right:room.side==='right',z:room.z,halfWidth:.68,depth:.23})),
-  ...pictures.map(([side,z])=>({right:!!side,z,halfWidth:.62,depth:.165}))
+  ...pictures.map(([side,z])=>({right:!!side,z,halfWidth:.62,depth:.11}))
 ];
 function fittingBlocks(x,z){
   return wallFittings.some(f=>{
@@ -124,13 +135,16 @@ export function drawHotelCorridor({face,quad,box,look:facade,floor,windowState={
     box(W/2-.48,H-.1,z-.68,.96,.1,1.36,look.metal);
     box(W/2-.4,H-.14,z-.6,.8,.04,1.2,'#f4ddae');
   }
-  // Two small framed geometric landscapes, safely flush against the walls.
+  // Each floor has its own pair of paintings in the same metal frames.
   for(const [side,z] of pictures){
     const at=(off,w)=>side?W-off-w:off;
-    box(at(.03,.08),1.35,z-.62,.08,.74,1.24,look.metal);
-    box(at(.11,.015),1.42,z-.55,.015,.6,1.1,'#253c50');
-    box(at(.13,.015),1.42,z-.55,.015,.19,1.1,'#64746b');
-    box(at(.15,.015),1.76,z+.22,.015,.13,.13,'#d8bd8d');
+    const frameX=at(.03,.08);
+    for(const y of [1.35,2.02])box(frameX,y,z-.62,.08,.07,1.24,look.metal);
+    for(const edge of [-.62,.55])box(frameX,1.42,z+edge,.08,.6,.07,look.metal);
+    const image=corridorPainting(floor,side),x=at(.11,0),direction=side?-1:1;
+    face([[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>({
+      x,y:2.02-v*.6,z:z+direction*(u-.5)*1.1,u:u*image.width,v:v*image.height
+    })), '#ffffff',image);
   }
   drawCorridorWindow(face,box,look,floor,windowState.progress,casements);
 }
