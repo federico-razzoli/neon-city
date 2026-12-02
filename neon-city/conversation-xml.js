@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Compile dialogue data once. StaffTalk and PassiveConversation own playback.
-export async function loadConversations(url,items=[],signal){
+export async function loadConversations(url,items=[],signal,purchases={}){
   const response=await fetch(url,{signal});
   if(!response.ok)throw new Error(`Cannot load ${url}: HTTP ${response.status}`);
   const doc=new DOMParser().parseFromString(await response.text(),'application/xml');
@@ -35,10 +35,22 @@ export async function loadConversations(url,items=[],signal){
       indices.set(name,index);
     }
     if(!blocks.length)fail('Missing conversation block');
+    const insufficientFunds=node.querySelector(':scope > insufficientFunds');
+    const declined=insufficientFunds?lines(insufficientFunds):[];
     const script=blocks.map(block=>Array.from(block.children,element=>{
       const ask=element.getAttribute('ask');
       if(element.tagName!=='choice'||!ask)fail('Expected a choice with an ask attribute');
-      const choice={ask,answer:lines(element)};
+      const answer=lines(element);
+      const choice={ask,answer};
+      if(element.hasAttribute('buy')){
+        const item=element.getAttribute('buy');
+        if(!Object.hasOwn(purchases,item))fail(`Unknown purchase item "${item}"`);
+        const count=Number(element.getAttribute('count')),price=Number(element.getAttribute('pricePence'));
+        if(!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(price)||price<1)
+          fail(`Invalid quantity or price for "${ask}"`);
+        if(!declined.length)fail(`Missing insufficientFunds reply for "${ask}"`);
+        choice.answer=()=>purchases[item](count,price)?answer:declined;
+      }
       for(const key of ['needs','unless','marks','starts']){
         if(element.hasAttribute(key))choice[key]=element.getAttribute(key);
       }

@@ -8,7 +8,7 @@ const venues={
   'BLUE NOTE':{id:'blue-note',hasConversationXml:false},
   'MIDNITE BOOKS':{id:'bookshop',hasConversationXml:false},
   HOTEL:{id:'hotel',hasConversationXml:true},
-  ARCADE:{id:'arcade',hasConversationXml:false},
+  ARCADE:{id:'arcade',hasConversationXml:true},
   CAFE:{id:'cafe',hasConversationXml:false},
 };
 
@@ -21,7 +21,7 @@ export function leaveVenueDialogue(){
   visit=null;
 }
 
-export function enterVenueDialogue(sign){
+export function enterVenueDialogue(sign,purchases){
   leaveVenueDialogue();
   const venue=venues[sign];
   if(venue?.hasConversationXml!==true)return;
@@ -29,7 +29,7 @@ export function enterVenueDialogue(sign){
   const current={controller,data:null,pending:null};
   visit=current;
   const url=new URL(`./${venue.id}-conversations.xml`,import.meta.url);
-  current.pending=loadConversations(url,[MAGIC_BOOT],controller.signal).then(data=>{
+  current.pending=loadConversations(url,[MAGIC_BOOT],controller.signal,purchases).then(data=>{
     if(visit===current)current.data=data;
   }).catch(error=>{
     if(!controller.signal.aborted)console.error(error);

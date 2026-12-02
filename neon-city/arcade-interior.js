@@ -68,24 +68,11 @@ export function tryArcadeGame(machine,inventory,consume=true){
   }
   return machine===PINBALL_MACHINE?'PINBALL':machine===BYKER_CABINET?'BYKER':machine===GHOST_CABINET?'GHOST':machine===PUNCH_CABINET?'PUNCH':machine===METEORS_CABINET?'METEORS':machine===PING_CABINET?'PING':machine===FROG_CABINET?'GROG':machine===KONG_CABINET?'KONGY KONG':machine===BRICKS_CABINET?'BRICKS':'AMIGOS';
 }
-// Token purchases share the staff dialogue's block and answer sequencing.
-export function arcadeTalk(wallet,inventory){
-  const buy=(count,price)=>()=>{
-    if(wallet.pence<price)return ['SURE. BUT FIRST COME BACK WITH THE MONEY, SIR.'];
-    wallet.pence-=price;
-    inventory.take(arcadeTokens(count));
-    return count===6?["SERIOUSLY?!","OH, WELL. YOUR CALL."]:['THANK YOU, SIR!'];
-  };
-  return [[
-    {ask:'HOW MUCH FOR A TOKEN?',answer:['1 TOKEN: £0.5\n3 TOKENS: £1\n6 TOKENS: £666'],next:1},
-    {ask:'I LOVE RETRO GAMING!',answer:["I KNOW. THAT'S WHY YOU'RE HERE, RIGHT?",'SOME RECENT GAMES FEEL LIKE OLD GAMES...']},
-    {ask:'BYE!',answer:['SEE YOU LATER!'],ends:true}
-  ],[
-    {ask:'1 TOKEN',answer:buy(1,50),next:0},
-    {ask:'3 TOKENS',answer:buy(3,100),next:0},
-    {ask:'6 TOKENS',answer:buy(6,66600),next:0},
-    {ask:'MAYBE LATER.',answer:['...'],next:0}
-  ]];
+export function buyArcadeTokens(wallet,inventory,count,price){
+  if(wallet.pence<price)return false;
+  inventory.take(arcadeTokens(count));
+  wallet.pence-=price;
+  return true;
 }
 export const facingArcadeAttendant=player=>facingAcrossCounter(player,ARCADE.desk,ARCADE.attendant);
 export const facingArcadeExit=player=>player.z>0&&facingDoorway(player,ARCADE.door,.85);

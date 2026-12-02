@@ -43,7 +43,7 @@ import {drawMagicBoot} from "./magic-boot.js";
 import {ARBRE_MAGIQUE,drawArbreMagique} from './arbre-magique.js';
 import {HOTEL_STAIRWELL,stairwellNote,createHotelStairwell,stairwellHeight,stairwellDropSpot,facingStairwellExit,facingHotelCorridor,facingStorageDoor,STORAGE_EXIT,stairwellPlantReply,interactStairwellLight,moveInHotelStairwell} from './hotel-stairwell.js?v=hotel-guests-3';
 import {HOTEL_STORAGE,facingStorageExit,interactStorage,moveInHotelStorage,drawDroppedNote} from './hotel-storage.js?v=hotel-note-3';
-import {ARCADE,facingArcadeGame,tryArcadeGame,arcadeTalk,facingArcadeAttendant,arcadeReply,facingArcadeDoor,facingArcadeExit,facingArcadeSeat,moveInArcade} from './arcade-interior.js?v=bricks-2';
+import {ARCADE,facingArcadeGame,tryArcadeGame,buyArcadeTokens,facingArcadeAttendant,arcadeReply,facingArcadeDoor,facingArcadeExit,facingArcadeSeat,moveInArcade} from './arcade-interior.js?v=bricks-2';
 import {ArcadeLife} from './arcade-life.js?v=side-queue-1';
 import {LadiesDoorEvent,LADIES_DOOR_TEXT} from './ladies-door.js';
 import {CubicleKnockEvent,rollCubicleKnock,loadCubicleKnock,KNOCK_EXIT_TEXT} from './cubicle-knock.js';
@@ -254,7 +254,7 @@ function exitVenueDialogue(){
   if(staffTalk){staffTalk=null;showStaffTalk();}
 }
 function enterVenue(venue){
-  enterVenueDialogue(venue.sign);
+  enterVenueDialogue(venue.sign,{'arcade-token':(count,price)=>buyArcadeTokens(wallet,inventory,count,price)});
   const pub=venue.sign==='NEON PUB'&&venue,hotel=venue.sign==='HOTEL'&&venue,arcade=venue.sign==='ARCADE'&&venue,bookshop=venue.sign==='MIDNITE BOOKS'&&venue;
   currentVenue=venue;
   streetPosition={...player,angle:player.angle+Math.PI};
@@ -353,6 +353,9 @@ function talkToVenueCharacter(id,available,carried=inventory){
     const talk=venueDialogue()?.interactive[id];
     if(talk&&!staffTalk&&available())talkToStaff(talk.script,talk.label,talk.gifts,carried);
   });
+}
+function canTalkToArcadeAttendant(){
+  return insideArcade&&!arcadeLife?.deskBusy&&facingArcadeAttendant(player);
 }
 function talkToBartender(){
   talkToVenueCharacter('bartender',()=>insidePub&&pubFacing('bartender',facingBartenderAcrossBar));
@@ -1086,7 +1089,7 @@ function handleWorldInput(k,e){
     if(reply==='PURR PURR'&&audioContext?.state!=='running')enableSound();
     if(reply){notice=2.5;noticeText=reply;}
     return;
-  }if(insideBookshop){const target=bookshopSpatial()?bookshopTarget():undefined;const reply=bookshopLife.interact(player,inventory,target)??(target===undefined?bookshopReply(player,bookshopLife):target?.type==='reply'?target.data:null);if(reply){notice=4;noticeText=reply;}else if(bookshopLife.atDesk&&(target===undefined?facingBookseller(player):target?.type==='seller'))talkToStaff(booksellerTalk(bookshopLife.backpack),'Talk to the bookseller',bookshopLife.booksellerGifts(inventory));return;}if(insideArcade){const reply=arcadeReply(player);if(reply){notice=2.5;noticeText=reply;}else if(!arcadeLife?.deskBusy&&facingArcadeAttendant(player))talkToStaff(arcadeTalk(wallet,inventory),'Talk to the arcade desk lady',{},null);return;}if(insideHotel){if(facingHotelLamp(player,currentHotel)){const complaint=switchHotelLamp(currentHotel,inventory);if(complaint){notice=2.5;noticeText=complaint;}return;}if(facingHotelBell(player)){playDeskBell(audioContext);notice=2.5;noticeText=BELL_ANSWER;return;}const reply=hotelReply(player,hotelLife.guest()?.receptionWait>0,currentHotel);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToHotelReceptionist())talkToVenueCharacter('receptionist',canTalkToHotelReceptionist);return;}if(insideLavatory){if(washroomSpatial()){
+  }if(insideBookshop){const target=bookshopSpatial()?bookshopTarget():undefined;const reply=bookshopLife.interact(player,inventory,target)??(target===undefined?bookshopReply(player,bookshopLife):target?.type==='reply'?target.data:null);if(reply){notice=4;noticeText=reply;}else if(bookshopLife.atDesk&&(target===undefined?facingBookseller(player):target?.type==='seller'))talkToStaff(booksellerTalk(bookshopLife.backpack),'Talk to the bookseller',bookshopLife.booksellerGifts(inventory));return;}if(insideArcade){const reply=arcadeReply(player);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToArcadeAttendant())talkToVenueCharacter('attendant',canTalkToArcadeAttendant,null);return;}if(insideHotel){if(facingHotelLamp(player,currentHotel)){const complaint=switchHotelLamp(currentHotel,inventory);if(complaint){notice=2.5;noticeText=complaint;}return;}if(facingHotelBell(player)){playDeskBell(audioContext);notice=2.5;noticeText=BELL_ANSWER;return;}const reply=hotelReply(player,hotelLife.guest()?.receptionWait>0,currentHotel);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToHotelReceptionist())talkToVenueCharacter('receptionist',canTalkToHotelReceptionist);return;}if(insideLavatory){if(washroomSpatial()){
       const target=washroomTarget();
       if(target?.type==='cubicle'&&lavatoryOccupied[LAVATORY.cubicles.indexOf(target.data)]!==false){notice=2.5;noticeText=randomReply(CUBICLE_REPLIES);}
       else if(target?.type==='sink'){enableSound();lavatoryTaps[target.data]=!lavatoryTaps[target.data];lavatoryLife.triggerMirrorChild(register);}

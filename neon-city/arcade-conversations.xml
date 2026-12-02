@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <interactive id="attendant" label="Talk to the arcade desk lady">
+    <insufficientFunds>
+      <line>SURE. BUT FIRST COME BACK WITH THE MONEY, SIR.</line>
+    </insufficientFunds>
+    <block id="greeting">
+      <choice ask="HOW MUCH FOR A TOKEN?" next="tokens">
+        <line>1 TOKEN: £0.5
+3 TOKENS: £1
+6 TOKENS: £666</line>
+      </choice>
+      <choice ask="I LOVE RETRO GAMING!">
+        <line>I KNOW. THAT'S WHY YOU'RE HERE, RIGHT?</line>
+        <line>SOME RECENT GAMES FEEL LIKE OLD GAMES...</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>SEE YOU LATER!</line>
+      </choice>
+    </block>
+    <block id="tokens">
+      <choice ask="1 TOKEN" buy="arcade-token" count="1" pricePence="50" next="greeting">
+        <line>THANK YOU, SIR!</line>
+      </choice>
+      <choice ask="3 TOKENS" buy="arcade-token" count="3" pricePence="100" next="greeting">
+        <line>THANK YOU, SIR!</line>
+      </choice>
+      <choice ask="6 TOKENS" buy="arcade-token" count="6" pricePence="66600" next="greeting">
+        <line>SERIOUSLY?!</line>
+        <line>OH, WELL. YOUR CALL.</line>
+      </choice>
+      <choice ask="MAYBE LATER." next="greeting">
+        <line>...</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>
