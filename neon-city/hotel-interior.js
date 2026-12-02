@@ -71,9 +71,15 @@ export function hotelDropSpot(player){
 // The stairs are entered from their bottom step only: the banister runs the
 // length of their open side and round the landing, so nobody climbs over it.
 // A robot walking out is in the way, as people are in the pub.
+// Distance to the projecting front of a wall-mounted double door.
+export function hotelDoubleDoorBlocks(x,z,centerX,frontZ,facing,radius=.3){
+  const edge=Math.max(0,Math.abs(x-centerX)-1.3);
+  return Math.hypot(edge,Math.max(0,(z-frontZ)*facing))<radius;
+}
 export function moveInHotel(player,dx,dz,walker,hotel={}){
   const radius=.3,boxes=obstacles(),{stairs:s}=HOTEL;
   const clear=(x,z)=>!pubPersonBlocks(player,{x,z},walker)&&x>=radius&&x<=HOTEL.width-radius&&z>=radius&&z<=HOTEL.depth-radius&&
+    !hotelDoubleDoorBlocks(x,z,HOTEL_STAIR_DOOR.x,HOTEL_STAIR_DOOR.z-.23,-1,radius)&&
     !boxes.some(b=>x>b.x-radius&&x<b.x+b.w+radius&&z>b.z-radius&&z<b.z+b.d+radius)&&
     ![...HOTEL.palms,hotelReceptionistPosition(hotel)].some(p=>Math.hypot(x-p.x,z-p.z)<p.radius+radius)&&
     !(z>s.z-.02&&Math.abs(x-s.x)<radius);

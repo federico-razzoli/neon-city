@@ -39,10 +39,29 @@ export function corridorReply(player,floor,hotel={}){
   }
   return null;
 }
+const pictures=[[0,10],[1,14]];
+// The same wall fittings appear on every floor. Include the furthest
+// projection of the door handles and the relief on the framed pictures.
+const wallFittings=[
+  ...corridorRooms(1).map(room=>({right:room.side==='right',z:room.z,halfWidth:.68,depth:.23})),
+  ...pictures.map(([side,z])=>({right:!!side,z,halfWidth:.62,depth:.165}))
+];
+function fittingBlocks(x,z){
+  return wallFittings.some(f=>{
+    const fromWall=f.right?HOTEL_CORRIDOR.width-x:x;
+    const across=Math.max(0,Math.abs(z-f.z)-f.halfWidth);
+    return Math.hypot(Math.max(0,fromWall-f.depth),across)<.3;
+  });
+}
 export function moveInHotelCorridor(player,dx,dz,guest){
   if(guest&&pubPersonBlocks(player,{x:player.x+dx,z:player.z+dz},guest))return;
-  player.x=Math.max(.3,Math.min(HOTEL_CORRIDOR.width-.3,player.x+dx));
-  player.z=Math.max(.3,Math.min(HOTEL_CORRIDOR.depth-.3,player.z+dz));
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
+  for(let i=0;i<steps;i++){
+    const x=Math.max(.3,Math.min(HOTEL_CORRIDOR.width-.3,player.x+dx/steps));
+    const z=Math.max(.3,Math.min(HOTEL_CORRIDOR.depth-.3,player.z+dz/steps));
+    if(!fittingBlocks(x,player.z))player.x=x;
+    if(!fittingBlocks(player.x,z))player.z=z;
+  }
 }
 // Each hotel and floor retains its own window position. Progress is continuous,
 // so another press during travel reverses it without snapping.
@@ -106,7 +125,7 @@ export function drawHotelCorridor({face,quad,box,look:facade,floor,windowState={
     box(W/2-.4,H-.14,z-.6,.8,.04,1.2,'#f4ddae');
   }
   // Two small framed geometric landscapes, safely flush against the walls.
-  for(const [side,z] of [[0,10],[1,14]]){
+  for(const [side,z] of pictures){
     const at=(off,w)=>side?W-off-w:off;
     box(at(.03,.08),1.35,z-.62,.08,.74,1.24,look.metal);
     box(at(.11,.015),1.42,z-.55,.015,.6,1.1,'#253c50');
