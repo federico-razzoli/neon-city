@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <passive id="lisa-pub">
+    <line>PEOPLE KEEP JUDGING ME.</line>
+    <line>MY SKIN, MY OPINION, MY... SEXUAL ORIENTATION.</line>
+    <line>I KNOW THEY'RE JUST WANKERS, BUT...</line>
+    <line>SOMETIMES IT HURTS.</line>
+    <line>WHEN I'M SAD, I GO TO NIGHT RIVER.</line>
+    <line sets="PUB_STAFF_ROOM_NOISES">I THINK I'VE HEARD STRANGE NOISES FROM THE STAFF ROOM...</line>
+  </passive>
+
+  <interactive id="lisa-pub" label="Talk to the tall girl">
+    <gifts>
+      <gift item="ticket">
+        <line>THANK YOU, BUT... I KNOW SOMEONE WHO WOULD APPRECIATE THIS GIFT MORE THAN I DO.</line>
+      </gift>
+      <gift item="flower" accept="true" marks="LISA_FLOWER">
+        <line>THIS IS BEAUTIFUL!</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="WHAT'S YOUR NAME?" unless="LISA_NAME_ASKED">
+        <line sets="LISA_NAME_ASKED">LISA.</line>
+      </choice>
+      <choice ask="I THOUGHT THAT NEON CITY WAS A WELCOMING PLACE...">
+        <line>IT'S BETTER THAN MANY OTHER PLACES.</line>
+        <line>BUT TROGLODYTES ARE EVERYWHERE.</line>
+      </choice>
+      <choice ask="I DON'T JUDGE PEOPLE BASED ON THOSE THINGS." marks="LISA_LOVE_TALK" next="love">
+        <line>THANK YOU.</line>
+        <line>AND I LOVE PEOPLE OF BOTH GENDERS...</line>
+        <line>AS LONG AS THEY DESERVE LOVE.</line>
+      </choice>
+      <choice ask="WHICH MUSIC DO YOU LIKE?">
+        <line>ROCK. DISCO. FUNKY. EVERYTHING.</line>
+        <line>MUSIC TALKS TO PEOPLE'S HEART.</line>
+      </choice>
+      <choice ask="WOULD YOU LIKE TO GO TO NIGHT RIVER WITH ME?" ends="true" starts="lisa-date" needsMarks="LISA_FLOWER LISA_LOVE_TALK">
+        <line>YOU MEAN.. YOU AND I?</line>
+        <line>WELL, I DON'T REALLY KNOW YOU...</line>
+        <line>BUT... YES, LET'S GO.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>SEE YOU LATER!</line>
+      </choice>
+    </block>
+    <block id="love">
+      <choice ask="DOESN'T EVERYONE DESERVE LOVE?" next="greeting">
+        <line>MAYBE.</line>
+      </choice>
+      <choice ask="DOESN'T EVERYONE NEED LOVE?" next="greeting">
+        <line>YES... EVERYBODY NEEDS SOMEBODY.</line>
+      </choice>
+      <choice ask="SAME HERE." next="greeting">
+        <line>I'M GLAD YOU SEE WHAT I MEAN.</line>
+      </choice>
+    </block>
+  </interactive>
+
+  <passive id="punk-pub">
+    <line>DO YOU KNOW THE RADIOACTIVE COWS?</line>
+    <line>THEY'RE A POLKA METAL BAND.</line>
+    <line>THEIR DRUMMER COMPOSED ALL SEPULTURA'S SONGS.</line>
+    <line>THEY'LL BE IN TOWN TOMORROW, BUT THE TICKETS ARE SOLD OUT.</line>
+    <line sets="RADIOACTIVE_COWS_TICKET_MENTIONED">FIND ME ONE AND I'LL MARRY YOU.</line>
+    <line>I PROMISE.</line>
+  </passive>
+
+  <interactive id="punk-pub" label="Talk to the punk girl">
+    <gifts>
+      <gift item="ticket" accept="true">
+        <line sets="PUNK_GIRL_HAS_TICKET">IS THIS... IS THIS... OH SH*T, I CAN'T BELIEVE IT!</line>
+        <line>I'LL GO TO THE RADIOACTIVE COWS SHOW TOMORROW!</line>
+        <line>THANK YOU, THANK YOU, THANK YOU!</line>
+      </gift>
+      <gift item="any" needs="RADIOACTIVE_COWS_TICKET_MENTIONED" unless="PUNK_GIRL_HAS_TICKET">
+        <line>THIS IS NOT A TICKET FOR THE RADIOACTIVE COWS SHOW!</line>
+        <line>FIND ME ONE, IF YOU WANT TO MARRY ME.</line>
+      </gift>
+      <gift item="any">
+        <line>THANKS BUT NO THANKS.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="WHAT'S YOUR FAVOURITE GENRE?">
+        <line>POLKA METAL!</line>
+        <line>BUT I ALSO LIKE TRIBAL TANGO.</line>
+        <line>AND PROGRESSIVE LOUNGE.</line>
+      </choice>
+      <choice ask="WHAT'S YOUR FAVOURITE ALBUM?">
+        <line>"CONTAMINATING THE FARM", BY THE RADIOACTIVE COWS.</line>
+      </choice>
+      <choice ask="WHAT'S YOUR FAVOURITE SONG?">
+        <line>THE PURPLE COW.</line>
+      </choice>
+      <choice id="promise" ask="DO YOU REMEMBER YOUR PROMISE?" needs="PUNK_GIRL_HAS_TICKET" unless="MAGIC_BOOT_RECEIVED">
+        <line sets="MAGIC_BOOT_RECEIVED" gives="magic-boot">WELL... YES... BUT...</line>
+        <line>LISTEN, I'M TOO YOUNG TO MARRY YOU.</line>
+        <line>COME BACK IN TEN YEARS, OK?</line>
+        <line>IN THE MEANWHILE, I CAN GIVE YOU THIS.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>MOO-BYE!</line>
+      </choice>
+    </block>
+  </interactive>
+
+  <passive id="bartender-behind-bar">
+    <line>CLIENTS ON THE OTHER SIDE, PLEASE.</line>
+  </passive>
+
+  <passive id="bartender-behind-bar-party">
+    <line>YOU CAN GIVE A PARTY WITH A LOT OF PEOPLE, IF YOU LIKE.</line>
+    <line>BUT ON THE OTHER SIDE!</line>
+  </passive>
+
+  <interactive id="bartender" label="Talk to the bartender">
+    <gifts>
+      <gift item="pastis-bottle">
+        <line>I TRADE DRINKS FOR MONEY, NOT FOR OTHER DRINKS.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="HEY!">
+        <line>HELLO THERE!</line>
+      </choice>
+      <choice ask="ABOUT THE TOILET..." needs="PUB_PARANORMAL_ACTIVITIES">
+        <line>THIS PUB IS NOT RESPONSIBLE FOR ANY PARANORMAL ACTIVITY IN THE TOILETS.</line>
+      </choice>
+      <choice ask="ABOUT THE STAFF ROOM..." needs="PUB_STAFF_ROOM_NOISES">
+        <line>THE STAFF ROOM IS A PRIVATE SPACE.</line>
+        <line>IT HIDES NO SECRET, ANYWAY.</line>
+      </choice>
+      <choice ask="DO YOU HAVE ANY SPARE TICKET FOR THE RADIOCOWS SHOW?" needs="RADIOACTIVE_COWS_TICKET_MENTIONED">
+        <line>THEY'RE CALLED THE RADIOACTIVE COWS.</line>
+        <line>AND NO, I DON'T LIKE WEIRD POLKA METAL.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>SEE YOU LATER!</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

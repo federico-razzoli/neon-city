@@ -35,7 +35,8 @@ import {loadCabinetGame} from './cabinet-loader.js?v=kong-ladders-7';
 import {loadCabinetDisplay} from './cabinet-display-loader.js';
 import {HOTEL_CORRIDOR,corridorWindowView,corridorWindowState,interactCorridorWindow,advanceCorridorWindow,facingCorridorExit,corridorReply,moveInHotelCorridor} from './hotel-corridor.js?v=businessman-door-1';
 import {Wallet,preloadMoneyNote} from './money.js?v=hotel-cash-1';
-import {followupFor} from './npc-dialogue.js?v=punk-girl-1';
+import {enterVenueDialogue,leaveVenueDialogue,venueDialogue,whenVenueDialogueReady} from './venue-dialogue.js';
+import {followupFor,pubLines} from './npc-dialogue.js?v=punk-girl-1';
 import {drawFlower} from './flowers.js';
 import {Inventory,TAKEN,inventoryImage,takeOutdoorItem,dropItem,takeDroppedItem,drawDroppedToken} from './inventory.js?v=backpack-reward-1';
 import {drawMagicBoot} from "./magic-boot.js";
@@ -52,7 +53,7 @@ import {PassiveConversation} from './passive-conversation.js';
 import {PubLife} from './pub-life.js?v=npc-followup-1';
 import {LisaDate,LISA_TYPE} from './lisa-date.js';
 import {CoverAttempt,loadCoverGrunt,playCoverGrunt} from './manholes.js?v=reach-4';
-import {BLOCK,isRiverRow,groundHeight,characterGirth,pubLines,START,riverIceCreamVan,streetFloorHeight} from './world.js?v=start-pub-1';
+import {BLOCK,isRiverRow,groundHeight,characterGirth,START,riverIceCreamVan,streetFloorHeight} from './world.js?v=start-pub-1';
 import {Traffic} from './traffic.js?v=junction-priority-2';
 import {RiverLook} from './river-look.js?v=parks-4';
 import {facingBench,pineCone,treeReply,bushReply,signReply} from './parks.js?v=rive-gauche-6';
@@ -69,7 +70,7 @@ import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
 import {drawPastisBottle,drawMarijuanaPlant} from './backpack-contents.js';
 import {pubName} from './pub.js?v=park-entrances-1';
-import {PUB,facingNearest,facingDoorway,BOTTLES_REPLY,BARTENDER_GIFTS,BARTENDER_TALK,BARTENDER_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,behindBar,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
+import {PUB,facingNearest,facingDoorway,BOTTLES_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,behindBar,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
 import {LAVATORY,CUBICLE,blueNoteSink,facingBlueNoteSink,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,facingLavatoryExit,facingSink,tapVolume,facingVacantCubicle,facingCubicle,facingCubicleExit,facingToilet,outsideCubicle,rollOccupancy,lavatoryReply,moveInLavatory,moveInCubicle} from './lavatory.js?v=staff-room-1';
 import {playFlush} from './flush.js?v=toilet-2';
 import {TapWater} from './water.js?v=taps-1';
@@ -223,6 +224,7 @@ function useDoor(forceCubicleExit=false){
       document.querySelector('#message').textContent=noticeText;return true;
     }
     if(insideCafe&&(cafeSignClosed(currentVenue)||cafeService.encounter))unattendedCafes.set(itemRoom(),cafeService);
+    exitVenueDialogue();
     Object.assign(player,streetPosition);insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
     lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
   }else{
@@ -245,7 +247,14 @@ function useDoor(forceCubicleExit=false){
   arcadeAmbience.mute();parkBirds.mute();
   return true;
 }
+function exitVenueDialogue(){
+  leaveVenueDialogue();
+  pubTalk=null;
+  foregroundTalk=null;
+  if(staffTalk){staffTalk=null;showStaffTalk();}
+}
 function enterVenue(venue){
+  enterVenueDialogue(venue.sign);
   const pub=venue.sign==='NEON PUB'&&venue,hotel=venue.sign==='HOTEL'&&venue,arcade=venue.sign==='ARCADE'&&venue,bookshop=venue.sign==='MIDNITE BOOKS'&&venue;
   currentVenue=venue;
   streetPosition={...player,angle:player.angle+Math.PI};
@@ -339,12 +348,22 @@ function talkToStandingCompanion(requireFacing){
     ()=>activeCompanion===companion&&companion.visible&&companion.room===debugScene()&&!playerSeat);
   return true;
 }
+function talkToBartender(){
+  whenVenueDialogueReady(()=>{
+    const talk=venueDialogue()?.interactive.bartender;
+    if(insidePub&&talk&&!staffTalk&&pubFacing('bartender',facingBartenderAcrossBar))talkToStaff(talk.script,talk.label,talk.gifts);
+  });
+}
 function bartenderBehindBarReply(){
-  const companion=activeCompanion;
-  if(companion?.visible&&companion.room==='pub'&&behindBar(companion)&&behindBar(player)){
-    startPassiveDialogue(['YOU CAN GIVE A PARTY WITH A LOT OF PEOPLE, IF YOU LIKE.','BUT ON THE OTHER SIDE!'],
-      ()=>insidePub&&activeCompanion===companion&&companion.visible&&behindBar(player));
-  }else{notice=2.5;noticeText=BARTENDER_REPLY;}
+  whenVenueDialogueReady(()=>{
+    const passive=venueDialogue()?.passive;
+    if(!insidePub||!passive||!behindBar(player))return;
+    const companion=activeCompanion;
+    if(companion?.visible&&companion.room==='pub'&&behindBar(companion)){
+      startPassiveDialogue(passive['bartender-behind-bar-party'],
+        ()=>insidePub&&activeCompanion===companion&&companion.visible&&behindBar(player));
+    }else{notice=2.5;noticeText=passive['bartender-behind-bar'][0];}
+  });
 }
 function interactWhileSeated(x=0,y=0){
   if(!startBenchDialogue(x,y))useSeat();
@@ -407,7 +426,10 @@ function useSeat(cabSeat=null){
     eye=SEATED_EYE;
     const partner=pubPatrons[chair.tableIndex]?.[1-chair.seat];
     greet=partner!=null;
-    pubTalk=greet?new PassiveConversation(pubLines(partner),{followup:followupFor(partner,'pub')}):null;
+    const seat=playerSeat;
+    if(greet)whenVenueDialogueReady(()=>{
+      if(playerSeat===seat)pubTalk=new PassiveConversation(pubLines(partner),{followup:followupFor(partner,'pub')});
+    });
   }
   keys.clear();shiftKeys.clear();startSpaceHeld=true;notice=greet?2.5:0;steps=0;
   if(greet)noticeText='HI THERE!';
@@ -793,7 +815,8 @@ async function debugTravel(id,park){
     if(!venue)throw new Error('No matching venue nearby. Explore more streets and try again.');
   }
   if(playerSeat?.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
-  playerSeat=null;windowView=null;pubTalk=null;eye=1.65;delete player.riverWalk;
+  exitVenueDialogue();
+  playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;
   insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
   lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
   if(venue){
@@ -1068,12 +1091,12 @@ function handleWorldInput(k,e){
       const target=pubTarget();
       if(target?.type==='bartender'){
         if(player.z>PUB.bar.z+PUB.bar.d)bartenderBehindBarReply();
-        else talkToStaff(BARTENDER_TALK,'Talk to the bartender',BARTENDER_GIFTS);
+        else talkToBartender();
       }else{
         const reply=target?.type==='staff'?"IT'S LOCKED...":target?.type==='beer'?BAR_BEER_REPLY:target?.type==='bottles'?BOTTLES_REPLY:target?.type==='tap'?(player.z<PUB.bar.z?"I CAN'T REACH IT.":"HEY! YOU CAN'T SERVE YOURSELF!"):null;
         if(reply){notice=2.5;noticeText=reply;}
       }return;
-    }const tapReply=pubTapReply(player);if(facingStaffDoor(player)){notice=2.5;noticeText="IT'S LOCKED...";}else if(facingCounterObject(player,currentVenue.barBeer??PUB.barBeer)){notice=2.5;noticeText=BAR_BEER_REPLY;}else if(tapReply){notice=2.5;noticeText=tapReply;}else if(facingBartender(player))bartenderBehindBarReply();else if(facingBartenderAcrossBar(player))talkToStaff(BARTENDER_TALK,'Talk to the bartender',BARTENDER_GIFTS);else if(facingBottles(player)){notice=2.5;noticeText=BOTTLES_REPLY;}return;}if(nearPubMenu()){togglePubMenu();return;}const cash=wallet.takeNote(player);if(cash){moneyDisplay.textContent=wallet.balance;notice=2.5;noticeText=cash;return;}const bush=bushReply(player,city.chunks.values(),inventory);if(bush){notice=6;noticeText=bush;return;}const reply=takeOutdoorItem(player,city.chunks.values(),inventory)??treeReply(player,city.chunks.values())??signReply(player,city.chunks.values());if(reply){notice=2.5;noticeText=reply;return;}coverPressed=true;enableSound();}
+    }const tapReply=pubTapReply(player);if(facingStaffDoor(player)){notice=2.5;noticeText="IT'S LOCKED...";}else if(facingCounterObject(player,currentVenue.barBeer??PUB.barBeer)){notice=2.5;noticeText=BAR_BEER_REPLY;}else if(tapReply){notice=2.5;noticeText=tapReply;}else if(facingBartender(player))bartenderBehindBarReply();else if(facingBartenderAcrossBar(player))talkToBartender();else if(facingBottles(player)){notice=2.5;noticeText=BOTTLES_REPLY;}return;}if(nearPubMenu()){togglePubMenu();return;}const cash=wallet.takeNote(player);if(cash){moneyDisplay.textContent=wallet.balance;notice=2.5;noticeText=cash;return;}const bush=bushReply(player,city.chunks.values(),inventory);if(bush){notice=6;noticeText=bush;return;}const reply=takeOutdoorItem(player,city.chunks.values(),inventory)??treeReply(player,city.chunks.values())??signReply(player,city.chunks.values());if(reply){notice=2.5;noticeText=reply;return;}coverPressed=true;enableSound();}
   if(!e.touch){keys.add(k);syncShift(e);}
 }
 function syncShift(e){

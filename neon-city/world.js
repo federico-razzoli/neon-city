@@ -26,14 +26,7 @@ import {seedRiverPeople,riverPerson,advanceRiverPeople,advanceDormantRiver,canOf
 export const PEDESTRIAN_TYPES=16;
 // Optional per-character traits; characters without an entry use the defaults.
 const CHARACTER_TRAITS={
-  3:{lines:[
-    'DO YOU KNOW THE RADIOACTIVE COWS?',
-    "THEY'RE A POLKA METAL BAND.",
-    "THEIR DRUMMER COMPOSED ALL SEPULTURA'S SONGS.",
-    "THEY'LL BE IN TOWN TOMORROW, BUT THE TICKETS ARE SOLD OUT.",
-    {say:"FIND ME ONE AND I'LL MARRY YOU.",sets:'RADIOACTIVE_COWS_TICKET_MENTIONED'},
-    'I PROMISE.'
-  ],riverLines:[
+  3:{riverLines:[
     "♪♫ I'M A RADIOACTIVE COW ♪",
     "♪♫ YOU'RE A RADIOACTIVE COW ♪",
     "♪♫ LET'S MOO TOGETHER ♪",
@@ -141,14 +134,7 @@ const CHARACTER_TRAITS={
     'DATABASE BENCHMARKING IS SUCH A FASCINATING SUBJECT!',
     'ESPECIALLY WHEN IT COMES TO REPLICATION AND SHARDING.'
   ]},
-  15:{height:1.95,lines:[
-    'PEOPLE KEEP JUDGING ME.',
-    'MY SKIN, MY OPINION, MY... SEXUAL ORIENTATION.',
-    "I KNOW THEY'RE JUST WANKERS, BUT...",
-    'SOMETIMES IT HURTS.',
-    "WHEN I'M SAD, I GO TO NIGHT RIVER.",
-    {say:"I THINK I'VE HEARD STRANGE NOISES FROM THE STAFF ROOM...",sets:'PUB_STAFF_ROOM_NOISES'}
-  ],riverLines:[
+  15:{height:1.95,riverLines:[
     "I COME HERE WHEN I'M SAD.",
     'NIGHT RIVER ALWAYS HELPS MY MOOD.',
     'THOSE ROBOTS SCARE ME.'
@@ -166,7 +152,7 @@ export const characterHeight=type=>CHARACTER_TRAITS[type]?.height??1.85;
 export const characterGirth=type=>CHARACTER_TRAITS[type]?.girth??1;
 // What a character says, in order, while the player shares their pub table.
 // A line given as {say,sets} adds its key to the register as it is said.
-export const pubLines=type=>CHARACTER_TRAITS[type]?.lines??[];
+export const characterPubLines=type=>CHARACTER_TRAITS[type]?.lines??[];
 // What a character says, in order, while the player blocks their way in one
 // of these places. Elsewhere, or without lines, they say the usual bump notice.
 const PLACE_LINES={river:'riverLines',footpath:'footpathLines',lavatory:'lavatoryLines'};

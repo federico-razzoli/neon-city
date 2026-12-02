@@ -21,6 +21,7 @@ import {facesEntrance} from './entrances.js';
 import {drawMagicBoot} from './magic-boot.js';
 import {SHOE_COLORS,TEEN_OUTFITS,outfit} from './sprites.js?v=bumps-1';
 import {OTHER_PUB_TYPES,PUNK_GIRL_TYPE,pubLimit} from './world.js?v=bumps-1';
+import {venueDialogue} from './venue-dialogue.js';
 import {register} from './register.js';
 
 // Interior coordinates are local: the street entrance is centred on the south wall.
@@ -179,21 +180,14 @@ export function pubTapReply(player){
 // A line that needs a register key is offered only once the player has it; an
 // answer given as {say,sets} adds its key to the register as it is said.
 // Offered items are answered by item id, or by an `any` gift for every item.
-export const BARTENDER_GIFTS={'pastis-bottle':['I TRADE DRINKS FOR MONEY, NOT FOR OTHER DRINKS.']};
-export const BARTENDER_TALK=[
-  {ask:'HEY!',answer:['HELLO THERE!']},
-  {ask:'ABOUT THE TOILET...',answer:['THIS PUB IS NOT RESPONSIBLE FOR ANY PARANORMAL ACTIVITY IN THE TOILETS.'],needs:'PUB_PARANORMAL_ACTIVITIES'},
-  {ask:'ABOUT THE STAFF ROOM...',answer:['THE STAFF ROOM IS A PRIVATE SPACE.','IT HIDES NO SECRET, ANYWAY.'],needs:'PUB_STAFF_ROOM_NOISES'},
-  {ask:'DO YOU HAVE ANY SPARE TICKET FOR THE RADIOCOWS SHOW?',answer:["THEY'RE CALLED THE RADIOACTIVE COWS.","AND NO, I DON'T LIKE WEIRD POLKA METAL."],needs:'RADIOACTIVE_COWS_TICKET_MENTIONED'},
-  {ask:'BYE!',answer:['SEE YOU LATER!'],ends:true}];
 export class StaffTalk{
   // Marks are what has happened in this conversation only: an option or gift
   // with marks adds one, and an option with needsMarks waits for all of its.
-  constructor(script=BARTENDER_TALK,record=register,inventory=null,gifts={}){this.marks=new Set();this.gifts=gifts;this.inventory=inventory;this.giving=false;this.blocks=Array.isArray(script[0])?script:[script];this.record=record;this.block=0;this.selected=0;this.answer=[];this.over=false;}
+  constructor(script=venueDialogue()?.interactive.bartender?.script??[],record=register,inventory=null,gifts={}){this.marks=new Set();this.gifts=gifts;this.inventory=inventory;this.giving=false;this.blocks=Array.isArray(script[0])?script:[script];this.record=record;this.block=0;this.selected=0;this.answer=[];this.over=false;}
   get script(){
     if(this.giving)return [...this.inventory.items.map(item=>{
-      const reply=this.gifts[item.id]??this.gifts.any??['NO, THANK YOU.'];
-      const response=typeof reply==='function'?reply(this.record):reply;
+      const resolve=reply=>typeof reply==='function'?reply(this.record):reply;
+      const response=resolve(this.gifts[item.id])??resolve(this.gifts.any)??['NO, THANK YOU.'];
       return {ask:item.name,...(Array.isArray(response)?{answer:response}:response)};
     }),{ask:'BACK',action:'back'}];
     const options=this.blocks[this.block].filter(option=>(option.needs==null||option.needs in this.record)&&(option.unless==null||!(option.unless in this.record))&&(option.needsMarks??[]).every(mark=>this.marks.has(mark)));
