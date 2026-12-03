@@ -60,7 +60,7 @@ import {facingBench,pineCone,treeReply,bushReply,signReply} from './parks.js?v=r
 import {WalkerTalk,talksHere} from './walker-talk.js?v=punk-girl-1';
 import {ParkBirds,parkVolume} from './park-birds.js?v=parks-4';
 import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entrances-1';
-import {blueNoteToiletDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteReply} from './blue-note-interior.js';
+import {blueNoteToiletDoor,facingFakeDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {CafeService} from './cafe-service.js';
 import {turnCafeSign,cafeSignClosed} from './cafe-door-sign.js';
@@ -167,6 +167,9 @@ function useDoor(forceCubicleExit=false){
     Object.assign(player,{x:HOTEL_STAIR_DOOR.x,z:HOTEL_STAIR_DOOR.z-.9,angle:Math.PI});hotelStairs=null;
   }else if(insideHotel&&facingHotelStairDoor(player)){
     hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
+  }else if(insideBlueNote&&facingFakeDoor(player,currentVenue)){
+    currentVenue.fakeDoorOpen=!currentVenue.fakeDoorOpen;
+    return true;
   }else if(insideBlueNote&&facingBlueNoteToilet(player)){
     insideBlueNote=false;insideCubicle=blueNoteToiletDoor;
     Object.assign(player,CUBICLE.spawn);
@@ -773,7 +776,7 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'lavatory': moveInLavatory(actor,dx,dz,lavatoryLife?.walker);break;
     case 'cubicle': moveInCubicle(actor,dx,dz,currentVenue?.sign==='BLUE NOTE');break;
     case 'cafe': moveInCafe(actor,dx,dz,cafeService?.bartender,currentVenue);break;
-    case 'blue-note': moveInBlueNote(actor,dx,dz);break;
+    case 'blue-note': moveInBlueNote(actor,dx,dz,currentVenue);break;
     case 'bookshop': moveInBookshop(actor,dx,dz,bookshopLife.seller,bookshopLife.people);break;
     case 'arcade': moveInArcade(actor,dx,dz,arcadeLife.people);break;
   }
@@ -1314,7 +1317,7 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){
-      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
+      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='BLUE NOTE';
     }else if(insideBookshop){

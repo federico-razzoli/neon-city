@@ -35,6 +35,40 @@ export const wallRecordRacks=[
 const [upper,lower]=blueNoteStairs;
 export const stairRun=.29*17,flightDrop=.18*17,basementFloor=-2*flightDrop;
 export const computerFloor=2*flightDrop;
+export const fakeDoor={x:upper.x,z:(upper.z+lower.z)/2,w:1.18,h:2.65,depth:.065,
+  get hingeX(){return this.x-.06;},get hingeZ(){return this.z+this.w/2;}};
+function fakeDoorAngle(venue){
+  return venue?.fakeDoorAngle??(venue?.fakeDoorOpen?-Math.PI:-Math.PI/2);
+}
+function doorClearance(x,z,angle){
+  const dx=x-fakeDoor.hingeX,dz=z-fakeDoor.hingeZ;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const along=Math.abs(dx*c+dz*s-fakeDoor.w/2)-fakeDoor.w/2;
+  const across=Math.abs(dz*c-dx*s)-fakeDoor.depth/2;
+  return Math.hypot(Math.max(0,along),Math.max(0,across))+Math.min(0,Math.max(along,across));
+}
+export function facingFakeDoor(player,venue){
+  if(player.blueLevel!==4||player.x>=fakeDoor.x)return false;
+  const angle=fakeDoorAngle(venue);
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const dx=player.x-fakeDoor.hingeX,dz=player.z-fakeDoor.hingeZ;
+  // Clip the interaction ray against the leaf in its rotating local coordinates.
+  const relative=player.angle+angle;
+  let near=0,far=2;
+  for(const [origin,direction,min,max] of [
+    [dx*c+dz*s,Math.sin(relative),0,fakeDoor.w],
+    [-dx*s+dz*c,Math.cos(relative),-fakeDoor.depth/2,fakeDoor.depth/2]
+  ]){
+    if(Math.abs(direction)<1e-8){
+      if(origin<min||origin>max)return false;
+    }else{
+      const a=(min-origin)/direction,b=(max-origin)/direction;
+      near=Math.max(near,Math.min(a,b));
+      far=Math.min(far,Math.max(a,b));
+    }
+  }
+  return near<=far;
+}
 export const computerDesk={x:0,z:10.6,w:5.5,d:1},computerClerk={x:3.3,z:12.1};
 export const computerDisplays=[
   {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
@@ -80,7 +114,7 @@ export function blueNoteFloor(actor){
   if(actor.blueLevel===3)return actor.z>=lower.z?computerFloor-progress*flightDrop:progress*flightDrop;
   return actor.z>=lower.z?-progress*flightDrop:basementFloor+progress*flightDrop;
 }
-export function moveInBlueNote(actor,dx,dz){
+export function moveInBlueNote(actor,dx,dz,venue){
   function move(x,z){
     if(x<.28||x>15.72||z<.28||z>13.72)return;
     let level=actor.blueLevel||0;
@@ -99,6 +133,11 @@ export function moveInBlueNote(actor,dx,dz){
           level=level===4||level===0&&inUpper?3:1;
         }
       }
+    }
+    if(level===4){
+      const angle=fakeDoorAngle(venue),clearance=doorClearance(x,z,angle);
+      // A swinging leaf can reach a stationary player. Allow movement out of it.
+      if(clearance<.28&&clearance<=doorClearance(actor.x,actor.z,angle))return;
     }
     actor.x=x;actor.z=z;actor.blueLevel=level;
   }

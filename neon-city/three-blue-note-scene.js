@@ -4,7 +4,7 @@ import {createCat} from './vendor/three-cats/cat.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
 import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
-import {blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
+import {fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawStaff} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
@@ -516,6 +516,37 @@ function drawRoom({box,quad,face}){
   drawRod(face,{x:end,y:-flightDrop+.93,z:upper.z+.12},
     {x:upper.x,y:basementFloor+.93,z:upper.z+.12},.036,steel);
 }
+function fakeDoorArtwork(reveal){
+  return panel(320,560,reveal?'#100d20':'#304650',g=>{
+    g.textAlign='center';
+    if(!reveal){
+      g.fillStyle='#20323c';g.fillRect(12,12,296,536);
+      g.strokeStyle='#799298';g.lineWidth=4;g.strokeRect(19,19,282,522);
+      g.fillStyle='#eed99e';g.fillRect(41,128,238,68);
+      lettering(g,'FAKE DOOR',160,174,36,'#20262b');
+      g.fillStyle='#bed0d2';g.fillRect(245,285,42,12);
+      return;
+    }
+    g.translate(0,-28);
+    g.lineCap='round';g.lineJoin='round';g.shadowBlur=12;
+    g.shadowColor='#ff289d';lettering(g,'WE TOLD YOU',160,100,39,'#ff88ce');
+    g.shadowColor='#00cffc';lettering(g,"IT'S FAKE!",160,159,48,'#99faff');
+    g.translate(161,340);g.rotate(-.15);
+    g.strokeStyle=g.shadowColor='#ffbb32';g.lineWidth=7;
+    g.beginPath();g.ellipse(0,0,106,112,0,0,2*Math.PI);g.stroke();
+    for(const side of [-1,1]){
+      g.strokeStyle=g.shadowColor='#ffdc62';g.beginPath();
+      g.moveTo(side*65,-44);g.lineTo(side*32,-31);g.lineTo(side*63,-22);g.stroke();
+      g.strokeStyle=g.shadowColor='#52e7ff';g.beginPath();
+      g.moveTo(side*88,-22);g.quadraticCurveTo(side*120,-20,side*127,-3);
+      g.quadraticCurveTo(side*119,12,side*88,-22);g.stroke();
+    }
+    g.strokeStyle=g.shadowColor='#ff458e';g.beginPath();g.moveTo(-80,-4);
+    g.quadraticCurveTo(0,18,78,-5);g.bezierCurveTo(59,112,-48,131,-80,-4);g.stroke();
+    g.fillStyle='#ffe8d4';g.fillRect(-29,10,22,25);g.fillRect(-3,11,20,18);
+    g.fillStyle='#ff539c';g.beginPath();g.ellipse(8,72,28,11,-.2,0,2*Math.PI);g.fill();
+  });
+}
 export function createBlueNoteScene({streetScene}={}){
   return createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
@@ -523,6 +554,26 @@ export function createBlueNoteScene({streetScene}={}){
       position:new THREE.Vector3(shopCat.x,basementFloor+fixtureTop,-shopCat.z),refDistance:shopCat.radius+2.2});
     const street=createStorefrontStreet(scene,storefront,{streetScene});
     const geometry=new THREE.PlaneGeometry(1,1);
+    function doorArtworkMaterial(reveal){
+      const texture=new THREE.CanvasTexture(fakeDoorArtwork(reveal));
+      texture.colorSpace=THREE.SRGBColorSpace;
+      return new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
+    }
+    const neonPanel=new THREE.Mesh(geometry,doorArtworkMaterial(true));
+    neonPanel.scale.set(fakeDoor.w,fakeDoor.h,1);
+    neonPanel.rotation.y=-Math.PI/2;
+    neonPanel.position.set(fakeDoor.x-.012,computerFloor+fakeDoor.h/2,-fakeDoor.z);
+    const hinge=new THREE.Group();
+    hinge.position.set(fakeDoor.hingeX,computerFloor,-fakeDoor.hingeZ);
+    hinge.rotation.y=-Math.PI/2;
+    const doorGeometry=new THREE.BoxGeometry(fakeDoor.w,fakeDoor.h,fakeDoor.depth);
+    const doorEdge=new THREE.MeshBasicMaterial({color:'#304650',toneMapped:false});
+    const doorFace=doorArtworkMaterial(false);
+    const doorLeaf=new THREE.Mesh(doorGeometry,[doorEdge,doorEdge,doorEdge,doorEdge,doorFace,doorFace]);
+    doorLeaf.position.set(fakeDoor.w/2,fakeDoor.h/2,0);
+    hinge.add(doorLeaf);
+    scene.add(neonPanel,hinge);
+    let lastDoorFrame;
     const loader=new THREE.TextureLoader();
     const posters=[];
     const [upper,lower]=blueNoteStairs;
@@ -567,9 +618,17 @@ export function createBlueNoteScene({streetScene}={}){
     }
     return {
       prepare:(renderer,frame)=>street.prepare(renderer,frame),
-      update(frame){doraHead.update();cat.update(frame);street.update(frame);},
+      update(frame){
+        const now=performance.now(),target=frame.currentVenue.fakeDoorOpen?-Math.PI:-Math.PI/2;
+        const step=lastDoorFrame===undefined?Infinity:(now-lastDoorFrame)*.004;
+        hinge.rotation.y+=Math.max(-step,Math.min(step,target-hinge.rotation.y));
+        frame.currentVenue.fakeDoorAngle=hinge.rotation.y;
+        lastDoorFrame=now;
+        doraHead.update();cat.update(frame);street.update(frame);
+      },
       dispose(){
-        for(const poster of posters){poster.material.map.dispose();poster.material.dispose();}
+        doorGeometry.dispose();doorEdge.dispose();doorFace.map.dispose();doorFace.dispose();
+        for(const poster of [...posters,neonPanel]){poster.material.map.dispose();poster.material.dispose();}
         doraHead.dispose();cat.dispose();street.dispose();geometry.dispose();material.dispose();
       }
     };
