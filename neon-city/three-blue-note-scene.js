@@ -357,8 +357,8 @@ function drawRoom({box,quad,face}){
   }
   const wood='#684737',oak='#ab805c',wall='#41575a';
   const [upper,lower]=blueNoteStairs;
-  const stairOuterWall='#718489';
-  drawComputerShop({box,quad,face,hanging,panel,stairOuterWall});
+  const stairOuterWall='#718489',stairDivider='#596e73';
+  drawComputerShop({box,quad,face,hanging,panel,stairOuterWall,stairDivider});
   drawInstrumentShop({box,quad,face});
   drawPedalCase(box,face);
   // A separate soffit hides the undersides of the upstairs fixtures.
@@ -376,7 +376,6 @@ function drawRoom({box,quad,face}){
   }
   box(upper.x,basementFloor,upper.z-stairWallThickness,upper.w,-basementFloor,stairWallThickness,basementEndWall);
   // A continuous mid-tone separates the divider at the turn from the outer walls.
-  const stairDivider='#596e73';
   box(upper.x,basementFloor,upper.z+upper.d,stairRun,computerFloor-basementFloor,lower.z-upper.z-upper.d,stairDivider,stairDivider,wall);
   box(lower.x,basementFloor,lower.z,.08,ceiling-basementFloor,lower.d,basementSideWall);
   const concrete='#73797b';

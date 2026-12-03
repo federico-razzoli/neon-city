@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs} from './blue-note-interior.js';
+import {computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
 import {drawRod,drawCylinder} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
 
@@ -122,7 +122,7 @@ function cassetteCovers(panel){
   }));
 }
 
-export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel,stairOuterWall}){
+export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel,stairOuterWall,stairDivider}){
   const box=(x,y,z,...args)=>worldBox(x,y+computerFloor,z,...args);
   const face=(vertices,...args)=>worldFace(vertices.map(p=>({...p,y:p.y+computerFloor})),...args);
   const [upper,lower]=blueNoteStairs;
@@ -133,8 +133,22 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
   box(0,0,-.1,16,4.5,.1,'#465c60');box(0,0,14,upper.x,4.5,.1,'#465c60');
   box(upper.x,0,14,upper.w,4.5,.1,stairOuterWall);
   box(upper.x,0,upper.z-.1,upper.w,4.5,.1,stairOuterWall);
-  box(upper.x,0,upper.z,.10,4.5,lower.z-upper.z,'#41575a');
-  quad(0,computerFloor+4.5,0,16,14,'#383d3c');
+  // The landing wall and divider form one L up to the ceiling.
+  // Draw its exposed faces so the two arms meet without an overlapping cap.
+  const roomEdge=upper.x,insideEdge=roomEdge+.10,outerEdge=roomEdge+upper.w;
+  const dividerFront=upper.z+upper.d,dividerBack=lower.z,ceilingHeight=4.5;
+  function wallFace(x1,z1,x2,z2,color){
+    face([{x:x1,y:0,z:z1},{x:x2,y:0,z:z2},
+      {x:x2,y:ceilingHeight,z:z2},{x:x1,y:ceilingHeight,z:z1}],color);
+  }
+  wallFace(roomEdge,upper.z,roomEdge,dividerBack,'#41575a');
+  wallFace(insideEdge,upper.z,insideEdge,dividerFront,'#41575a');
+  wallFace(insideEdge,dividerFront,outerEdge,dividerFront,stairDivider);
+  wallFace(roomEdge,dividerBack,outerEdge,dividerBack,stairDivider);
+  // Only the landing wall and the span above the turn are exposed underneath.
+  quad(roomEdge,computerFloor,upper.z,insideEdge-roomEdge,dividerFront-upper.z,'#41575a');
+  quad(roomEdge+stairRun,computerFloor,dividerFront,upper.w-stairRun,dividerBack-dividerFront,stairDivider);
+  quad(0,computerFloor+ceilingHeight,0,16,14,'#383d3c');
   for(const z of [2.3,6.1,10.1])box(2,4.43,z,7,.04,.10,'#ffe3aa');
 
   const counterHeight=1.02,cap=.11,shelf=counterHeight+cap;
