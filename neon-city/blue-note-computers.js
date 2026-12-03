@@ -122,7 +122,7 @@ function cassetteCovers(panel){
   }));
 }
 
-export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel}){
+export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel,stairOuterWall}){
   const box=(x,y,z,...args)=>worldBox(x,y+computerFloor,z,...args);
   const face=(vertices,...args)=>worldFace(vertices.map(p=>({...p,y:p.y+computerFloor})),...args);
   const [upper,lower]=blueNoteStairs;
@@ -130,8 +130,9 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
   quad(0,computerFloor,upper.z,upper.x,14-upper.z,'#777879');
   // The stairwell stays open above the turn and both flights.
   box(-.1,0,0,.1,4.5,14,'#41575a');box(16,0,0,.1,4.5,14,'#41575a');
-  box(0,0,-.1,16,4.5,.1,'#465c60');box(0,0,14,16,4.5,.1,'#465c60');
-  box(upper.x,0,upper.z-.1,upper.w,4.5,.1,'#718489');
+  box(0,0,-.1,16,4.5,.1,'#465c60');box(0,0,14,upper.x,4.5,.1,'#465c60');
+  box(upper.x,0,14,upper.w,4.5,.1,stairOuterWall);
+  box(upper.x,0,upper.z-.1,upper.w,4.5,.1,stairOuterWall);
   box(upper.x,0,upper.z,.10,4.5,lower.z-upper.z,'#41575a');
   quad(0,computerFloor+4.5,0,16,14,'#383d3c');
   for(const z of [2.3,6.1,10.1])box(2,4.43,z,7,.04,.10,'#ffe3aa');

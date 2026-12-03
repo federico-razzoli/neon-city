@@ -40,10 +40,11 @@ export function createInteriorGeometryBuilder(){
       for(let i=1;i<vertices.length-1;i++)for(const point of [vertices[0],vertices[i],vertices[i+1]])append(point,color);
     };
     const quad=(x,y,z,w,d,color)=>face([{x,y,z},{x:x+w,y,z},{x:x+w,y,z:z+d},{x,y,z:z+d}],color);
-    const box=(x,y,z,w,h,d,color,roof=color)=>{
+    const box=(x,y,z,w,h,d,color,roof=color,left=color)=>{
       const vertices=cube.attributes.position,indices=cube.index;
       for(const group of cube.groups){
-        const tint=group.materialIndex===2?roof:color;
+        // BoxGeometry groups 1 and 2 are the negative-X and top faces.
+        const tint=group.materialIndex===1?left:group.materialIndex===2?roof:color;
         for(let i=group.start;i<group.start+group.count;i++){
           const index=indices.getX(i);
           append({x:x+(vertices.getX(index)+.5)*w,y:y+(vertices.getY(index)+.5)*h,z:z+(vertices.getZ(index)+.5)*d},tint);
