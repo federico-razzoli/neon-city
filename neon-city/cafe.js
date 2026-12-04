@@ -21,18 +21,16 @@ export function drawCafeExterior(g,height,b,side){
   function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h);}
   rect('#514653',doorHalfX,-3,halfWidth,3);
   rect('#82726d',doorCenter-14,-50,28,50);
-  rect('#aa9484',doorCenter-16,-52,32,3);
   rect('#30272c',doorCenter-12,-48,24,48);
-  rect('#8a7564',doorCenter-10,-46,20,6);
   for(const x of [doorCenter-11,doorCenter+1]){
-    rect('#564048',x,-38,10,37);
-    rect('#262c38',x+2,-35,6,20);
+    rect('#564048',x,-46,10,45);
+    rect('#262c38',x+2,-43,6,28);
   }
   rect('#d3ad75',doorCenter-3,-13,1,4);
   rect('#d3ad75',doorCenter+2,-13,1,4);
   if(side===front){
     g.translate(farHalfX,0);
-    rect('#25483f',0,-49,80,49);
+    rect('#25483f',0,-50,80,50);
     rect('#ebcb92',3,-47,74,14);
     g.font='bold 13px serif';g.textAlign='center';g.fillStyle='#273e35';
     g.fillText('CAFE',40,-35);
