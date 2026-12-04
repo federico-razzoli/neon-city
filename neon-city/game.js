@@ -167,7 +167,7 @@ function useDoor(forceCubicleExit=false){
     Object.assign(player,{x:HOTEL_STAIR_DOOR.x,z:HOTEL_STAIR_DOOR.z-.9,angle:Math.PI});hotelStairs=null;
   }else if(insideHotel&&facingHotelStairDoor(player)){
     hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
-  }else if(insideBlueNote&&facingFakeDoor(player,currentVenue)){
+  }else if(insideBlueNote&&facingFakeDoor(player,currentVenue,threeRenderer?.blueNoteSpatial)){
     currentVenue.fakeDoorOpen=!currentVenue.fakeDoorOpen;
     return true;
   }else if(insideBlueNote&&facingBlueNoteToilet(player)){
@@ -1320,7 +1320,7 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){
-      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue);
+      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue,threeRenderer?.blueNoteSpatial);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='BLUE NOTE';
     }else if(insideBookshop){

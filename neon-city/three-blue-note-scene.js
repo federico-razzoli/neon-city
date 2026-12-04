@@ -4,6 +4,7 @@ import {createCat} from './vendor/three-cats/cat.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
 import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
+import {createThreeBlueNoteSpatial} from './three-blue-note-spatial.js';
 import {fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawStaff} from './pub-interior.js?v=bar-taps-1';
@@ -516,7 +517,8 @@ function drawRoom({box,quad,face}){
   drawRod(face,{x:end,y:-flightDrop+.93,z:upper.z+.12},
     {x:upper.x,y:basementFloor+.93,z:upper.z+.12},.036,steel);
 }
-function fakeDoorArtwork(reveal){
+function fakeDoorArtwork(side){
+  const reveal=side==='reveal';
   return panel(320,560,reveal?'#100d20':'#304650',g=>{
     g.textAlign='center';
     if(!reveal){
@@ -524,7 +526,9 @@ function fakeDoorArtwork(reveal){
       g.strokeStyle='#799298';g.lineWidth=4;g.strokeRect(19,19,282,522);
       g.fillStyle='#eed99e';g.fillRect(41,128,238,68);
       lettering(g,'FAKE DOOR',160,174,36,'#20262b');
-      g.fillStyle='#bed0d2';g.fillRect(245,285,42,12);
+      // Opposite faces read left to right from opposite ends of the leaf.
+      const handleX=side==='inside'?320-245-42:245;
+      g.fillStyle='#bed0d2';g.fillRect(handleX,285,42,12);
       return;
     }
     g.translate(0,-28);
@@ -548,18 +552,19 @@ function fakeDoorArtwork(reveal){
   });
 }
 export function createBlueNoteScene({streetScene}={}){
-  return createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
+  let spatial;
+  const room=createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
     const cat=createCat(THREE,{scene,camera,state:catState,rotationY:.83,
       position:new THREE.Vector3(shopCat.x,basementFloor+fixtureTop,-shopCat.z),refDistance:shopCat.radius+2.2});
     const street=createStorefrontStreet(scene,storefront,{streetScene});
     const geometry=new THREE.PlaneGeometry(1,1);
-    function doorArtworkMaterial(reveal){
-      const texture=new THREE.CanvasTexture(fakeDoorArtwork(reveal));
+    function doorArtworkMaterial(side){
+      const texture=new THREE.CanvasTexture(fakeDoorArtwork(side));
       texture.colorSpace=THREE.SRGBColorSpace;
       return new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
     }
-    const neonPanel=new THREE.Mesh(geometry,doorArtworkMaterial(true));
+    const neonPanel=new THREE.Mesh(geometry,doorArtworkMaterial('reveal'));
     neonPanel.scale.set(fakeDoor.w,fakeDoor.h,1);
     neonPanel.rotation.y=-Math.PI/2;
     neonPanel.position.set(fakeDoor.x-.012,computerFloor+fakeDoor.h/2,-fakeDoor.z);
@@ -568,11 +573,12 @@ export function createBlueNoteScene({streetScene}={}){
     hinge.rotation.y=-Math.PI/2;
     const doorGeometry=new THREE.BoxGeometry(fakeDoor.w,fakeDoor.h,fakeDoor.depth);
     const doorEdge=new THREE.MeshBasicMaterial({color:'#304650',toneMapped:false});
-    const doorFace=doorArtworkMaterial(false);
-    const doorLeaf=new THREE.Mesh(doorGeometry,[doorEdge,doorEdge,doorEdge,doorEdge,doorFace,doorFace]);
+    const outerFace=doorArtworkMaterial('outside'),innerFace=doorArtworkMaterial('inside');
+    const doorLeaf=new THREE.Mesh(doorGeometry,[doorEdge,doorEdge,doorEdge,doorEdge,outerFace,innerFace]);
     doorLeaf.position.set(fakeDoor.w/2,fakeDoor.h/2,0);
     hinge.add(doorLeaf);
     scene.add(neonPanel,hinge);
+    spatial=createThreeBlueNoteSpatial(doorLeaf);
     let lastDoorFrame;
     const loader=new THREE.TextureLoader();
     const posters=[];
@@ -627,10 +633,13 @@ export function createBlueNoteScene({streetScene}={}){
         doraHead.update();cat.update(frame);street.update(frame);
       },
       dispose(){
-        doorGeometry.dispose();doorEdge.dispose();doorFace.map.dispose();doorFace.dispose();
+        doorGeometry.dispose();doorEdge.dispose();
+        for(const face of [outerFace,innerFace]){face.map.dispose();face.dispose();}
         for(const poster of [...posters,neonPanel]){poster.material.map.dispose();poster.material.dispose();}
         doraHead.dispose();cat.dispose();street.dispose();geometry.dispose();material.dispose();
       }
     };
   },actorsFor:()=>[]});
+  room.spatial=spatial;
+  return room;
 }
