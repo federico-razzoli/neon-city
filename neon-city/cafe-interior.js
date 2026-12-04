@@ -41,9 +41,15 @@ const doorWidth=2*bath.door.halfWidth;
 const openLeaf={x:doorEdge,z:0,w:.06,d:doorWidth};
 const closedLeaf={x:doorEdge,z:0,w:doorWidth,d:.06};
 const openLeafBounds=footprint(openLeaf),closedLeafBounds=footprint(closedLeaf);
+function paddedBounds([x,z,w,d]){
+  return [x-.25,z-.25,x+w+.25,z+d+.25];
+}
+const bathLeafBounds=[paddedBounds(openLeafBounds),paddedBounds(closedLeafBounds)];
+function outsideBounds(x,z,[left,near,right,far]){
+  return x<=left||x>=right||z<=near||z>=far;
+}
 function clearOfLeaf(x,z,closed){
-  const [left,near,w,d]=closed?closedLeafBounds:openLeafBounds;
-  return x<=left-.25||x>=left+w+.25||z<=near-.25||z>=near+d+.25;
+  return outsideBounds(x,z,bathLeafBounds[closed?1:0]);
 }
 export function toggleCafeBathDoor(player,venue,companion){
   const closed=!!venue.cafeBathClosed;
@@ -165,18 +171,30 @@ export function useCafeStaffDoor(player){
   player.z=door.z+(player.z<door.z?.8:-.8);
   return true;
 }
-export function cafeFloorClear(x,z,venue){
-  const outside=(x,z,b)=>x<=b.x-.25||x>=b.x+b.w+.25||z<=b.z-.25||z>=b.z+b.d+.25;
-  const inCafe=x>=.25&&x<=CAFE.width-.25&&z>=.25&&z<=CAFE.depth;
-  const inStaff=x>=officeLeft+.25&&x<=8.26&&z>=8&&z<=11.25||x>=bathX&&x<=bathX+bath.depth&&z>=bathZ-bath.width&&z<=bathZ;
-  return (inCafe||inStaff)&&clearOfLeaf(x,z,venue?.cafeBathClosed)&&staffObstacles.every(([left,near,w,d])=>outside(x,z,{x:left,z:near,w,d}))&&
-    outside(x,z,entryDoor)&&outside(x,z,staffDoor)&&
-    outside(x,z,counter)&&outside(x,z,backbar)&&
-    CAFE.tables.every(t=>Math.hypot(x-t.x,z-t.z)>.87)&&
-    CAFE.chairs.every(c=>Math.abs(x-c.x)>.5||Math.abs(z-c.z)>.51);
-}
-
+// Floor-plane bounds for player centres, shared by the movement backends.
+export const cafeMovement={
+  floors:[
+    [.25,.25,CAFE.width-.25,CAFE.depth],
+    [officeLeft+.25,8,bathX,11.25],
+    [bathX,bathZ-bath.width,bathX+bath.depth,bathZ]
+  ],
+  obstacles:[...staffObstacles,...[entryDoor,staffDoor,counter,backbar].map(({x,z,w,d})=>[x,z,w,d])].map(paddedBounds),
+  bathLeafBounds,
+  chairHalfWidth:.5,chairHalfDepth:.51,tableClearance:.87
+};
 export const cafeBartenderClearance=.64;
+
+export function cafeFloorClear(x,z,venue){
+  for(const [left,near,right,far] of cafeMovement.floors){
+    if(x<left||x>right||z<near||z>far)continue;
+    if(!clearOfLeaf(x,z,venue?.cafeBathClosed))return false;
+    for(const bounds of cafeMovement.obstacles)if(!outsideBounds(x,z,bounds))return false;
+    for(const t of CAFE.tables)if(Math.hypot(x-t.x,z-t.z)<=cafeMovement.tableClearance)return false;
+    for(const c of CAFE.chairs)if(Math.abs(x-c.x)<=cafeMovement.chairHalfWidth&&Math.abs(z-c.z)<=cafeMovement.chairHalfDepth)return false;
+    return true;
+  }
+  return false;
+}
 
 export function moveInCafe(p,dx,dz,bartender=defaultBartender,venue){
   const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>cafeBartenderClearance;

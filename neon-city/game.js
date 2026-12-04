@@ -1313,7 +1313,10 @@ function tick(now){
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideCafe){
       cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet,player);
-      if(!playerSeat&&cafeService.encounter!=='heart')moveInCafe(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
+      if(!playerSeat&&cafeService.encounter!=='heart'){
+        const move=threeRenderer?.cafeSpatial?.move??moveInCafe;
+        move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
+      }
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){

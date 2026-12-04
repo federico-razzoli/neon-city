@@ -3,6 +3,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {carriedIceCreamStage} from './carried-ice-cream.js';
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {createThreeLavatorySpatial} from './three-lavatory-spatial.js';
+import {createThreeCafeSpatial} from './three-cafe-spatial.js';
 import {createThreeBookshopSpatial} from './three-bookshop-spatial.js';
 import {createThreePubSpatial} from './three-pub-spatial.js';
 import {profilePhase} from './render-profile.js';
@@ -65,12 +66,13 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     const autoClear=renderer.autoClear;renderer.autoClear=false;
     try{renderer.render(scene,camera);}finally{renderer.autoClear=autoClear;}
   }
-  let bookshopSpatial=null,pubSpatial=null,lavatorySpatial=null,cubicleSpatial=null;
+  let cafeSpatial=null,bookshopSpatial=null,pubSpatial=null,lavatorySpatial=null,cubicleSpatial=null;
   let room=null,hotel=null,destination=null,floor=null;
   function leave(){bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();lavatorySpatial?.dispose();cubicleSpatial?.dispose();pubSpatial=lavatorySpatial=cubicleSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
   return {
     get lavatorySpatial(){return lavatorySpatial??=createThreeLavatorySpatial();},
     get cubicleSpatial(){return cubicleSpatial??=createThreeLavatorySpatial('cubicle',hotel?.sign==='BLUE NOTE');},
+    get cafeSpatial(){return cafeSpatial??=createThreeCafeSpatial();},
     get bookshopSpatial(){return bookshopSpatial??=createThreeBookshopSpatial();},
     get pubSpatial(){return pubSpatial??=createThreePubSpatial();},
     hitsBenchFace(x,y){return destination==='street'&&room.hitsBenchFace(x,y);},
