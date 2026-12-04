@@ -14,21 +14,20 @@ export function drawCafeExterior(g,height,b,side){
   const halfWidth=80;
   const cornerHalfX=cornerAtLeft?0:halfWidth;
   const farHalfX=halfWidth-cornerHalfX;
-  const doorHalfX=side===front?cornerHalfX:farHalfX;
-  const doorCenter=doorHalfX+halfWidth/2;
   g.save();
   g.translate(0,height);
   function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h);}
-  rect('#514653',doorHalfX,-3,halfWidth,3);
-  rect('#82726d',doorCenter-14,-50,28,50);
-  rect('#30272c',doorCenter-12,-48,24,48);
-  for(const x of [doorCenter-11,doorCenter+1]){
-    rect('#564048',x,-46,10,45);
-    rect('#262c38',x+2,-43,6,28);
-  }
-  rect('#d3ad75',doorCenter-3,-13,1,4);
-  rect('#d3ad75',doorCenter+2,-13,1,4);
   if(side===front){
+    const doorCenter=cornerHalfX+halfWidth/2;
+    rect('#514653',cornerHalfX,-3,halfWidth,3);
+    rect('#82726d',doorCenter-14,-50,28,50);
+    rect('#30272c',doorCenter-12,-48,24,48);
+    for(const x of [doorCenter-11,doorCenter+1]){
+      rect('#564048',x,-46,10,45);
+      rect('#262c38',x+2,-43,6,28);
+    }
+    rect('#d3ad75',doorCenter-3,-13,1,4);
+    rect('#d3ad75',doorCenter+2,-13,1,4);
     g.translate(farHalfX,0);
     rect('#25483f',0,-50,80,50);
     rect('#ebcb92',3,-47,74,14);
@@ -72,6 +71,28 @@ export function drawCafeExterior(g,height,b,side){
     rect('#efd495',69,-9,2,4);
   }else{
     g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
+    g.translate(farHalfX,0);
+    rect('#24493e',4,-50,72,50);
+    rect('#ccc8ac',7,-48,66,15);
+    rect('#173c32',8,-47,64,13);
+    g.font='bold 12px serif';g.textAlign='center';g.fillStyle='#faf2d6';
+    g.fillText('WINES',40,-36);
+    rect('#ccc8ac',8,-31,42,25);
+    rect('#536d68',10,-29,38,21);
+    rect('#9bafa0',11,-28,36,18);
+    for(const shelfY of [-23,-17,-11]){
+      rect('#d3d0b6',11,shelfY,36,1);
+      for(let centerX=14;centerX<=44;centerX+=5){
+        rect('#396744',centerX,shelfY-5,1,2);
+        rect('#27563c',centerX-1,shelfY-3,3,3);
+        rect('#e6dfbf',centerX,shelfY-2,1,1);
+      }
+    }
+    rect('#ccc8ac',53,-31,19,31);
+    rect('#30584a',55,-29,15,29);
+    rect('#89a69d',57,-27,11,15);
+    rect('#1c4035',57,-9,11,7);
+    rect('#eee6c6',67,-13,2,3);
   }
   g.restore();
 }
