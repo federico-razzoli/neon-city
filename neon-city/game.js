@@ -62,7 +62,7 @@ import {ParkBirds,parkVolume} from './park-birds.js?v=parks-4';
 import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entrances-1';
 import {blueNoteToiletDoor,facingFakeDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
-import {CafeService} from './cafe-service.js';
+import {CafeService,consumptionTime} from './cafe-service.js';
 import {turnCafeSign,cafeSignClosed} from './cafe-door-sign.js';
 import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingCafeDoor,moveInCafe,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
@@ -79,7 +79,7 @@ import {BookshopMusic} from './bookshop-music.js';
 import {PubMusic,PUB_PIECES,pubMusicHeard} from './pub-music.js?v=visit-buffer-1';
 import {HOTEL,HOTEL_STAIR_DOOR,hotelDropSpot,facingHotelStairDoor,RECEPTIONISTS,BELL_ANSWER,HotelLife,facingHotelRobot,facingHotelDoor,facingHotelExit,facingHotelBell,facingHotelLamp,facingHotelSeat,facingReceptionistAcrossDesk,hotelFloorHeight,hotelReply,moveInHotel,switchHotelLamp,advanceHotelReceptionist,drawHotelLamp} from './hotel-interior.js?v=receptionist-lamp-2';
 import {playDeskBell} from './desk-bell.js?v=bell-2';
-import {facingPubMenu} from './pub-menu.js?v=park-entrances-1';
+import {facingPubMenu,showPubPrices,bartenderOrderScript} from './pub-menu.js?v=park-entrances-1';
 import {ShootingStars,onRiverWalk} from './shooting-stars.js?v=lower-walk-3';
 import {URSA_MAJOR,skyDirection} from './sky.js?v=stars-2';
 import {HornWarning} from './horn.js?v=junction-priority-1';
@@ -93,6 +93,7 @@ let examinedItem=null,itemAction=0,browserFocused=true;
 const wallet=new Wallet(),moneyDisplay=document.querySelector('#money');
 moneyDisplay.textContent=wallet.balance;
 const pubMenu=document.querySelector('#pub-menu'),talkBox=document.querySelector('#staff-talk');
+showPubPrices(pubMenu.querySelector('dl'));
 const bookshopBackpack={seen:false,taken:false,returned:false};
 let cafeService;
 const unattendedCafes=new Map();
@@ -149,6 +150,10 @@ function pubFacing(type,legacy){return pubSpatial()?pubTarget()?.type===type:leg
 function washroomSpatial(){const id=insideCubicle?'cubicle':'lavatory';return threeRenderer?.[`${id}Spatial`];}
 function washroomTarget(){return washroomSpatial()?.target(player,insideLavatory?lavatoryLife?.walker:null);}
 let blackoutStartedAt=0;
+function remindPlayerToFinishDrink(){
+  notice=4.5;noticeText='I SHOULD FINISH MY DRINK FIRST.';
+  document.querySelector('#message').textContent=noticeText;
+}
 function useDoor(forceCubicleExit=false){
   const previousRoom=debugScene(),previousPlayer={x:player.x,z:player.z};
   let exitReaction='';
@@ -173,7 +178,9 @@ function useDoor(forceCubicleExit=false){
   }else if(insideBlueNote&&facingBlueNoteToilet(player)){
     insideBlueNote=false;insideCubicle=blueNoteToiletDoor;
     Object.assign(player,CUBICLE.spawn);
-  }else if(insidePub&&pubFacing('toilet',facingToiletDoor)){Object.assign(player,LAVATORY.spawn);insidePub=false;insideLavatory=true;lavatoryOccupied=rollOccupancy();lavatoryLife=new LavatoryLife();lavatoryTaps=LAVATORY.sinks.map(()=>false);}
+  }else if(insidePub&&pubFacing('toilet',facingToiletDoor)){
+    if(player.pubDrink){remindPlayerToFinishDrink();return true;}
+    Object.assign(player,LAVATORY.spawn);insidePub=false;insideLavatory=true;lavatoryOccupied=rollOccupancy();lavatoryLife=new LavatoryLife();lavatoryTaps=LAVATORY.sinks.map(()=>false);}
   else if(insideLavatory){
     const target=washroomSpatial()?washroomTarget():null;
     const door=washroomSpatial()?(target?.type==='cubicle'?target.data:null):facingCubicle(player);
@@ -222,6 +229,7 @@ function useDoor(forceCubicleExit=false){
     return true;
   }else if(indoors()){
     if(!(insideCafe?facingDoorway(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
+    if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
       document.querySelector('#message').textContent=noticeText;return true;
@@ -354,7 +362,10 @@ function talkToStandingCompanion(requireFacing){
 function talkToVenueCharacter(id,available,carried=inventory){
   whenVenueDialogueReady(()=>{
     const talk=venueDialogue()?.interactive[id];
-    if(talk&&!staffTalk&&available())talkToStaff(talk.script,talk.label,talk.gifts,carried);
+    if(talk&&!staffTalk&&available()){
+      const script=id==='bartender'?bartenderOrderScript(talk,wallet,player):talk.script;
+      talkToStaff(script,talk.label,talk.gifts,carried);
+    }
   });
 }
 function canTalkToArcadeAttendant(){
@@ -844,7 +855,7 @@ async function debugTravel(id,park){
   }
   if(playerSeat?.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
   exitVenueDialogue();
-  playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;
+  playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;
   insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
   lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
   if(venue){
@@ -1288,6 +1299,10 @@ function tick(now){
       city.advancePedestrians(dt,{x:currentVenue.x+currentVenue.w/2,z:currentVenue.z+currentVenue.d/2},time,null,roadTraffic);
     }
     if(insidePub){
+      if(player.pubDrink&&playerSeat?.tableIndex!=null){
+        player.pubDrink.remaining-=cameraDt/consumptionTime;
+        if(player.pubDrink.remaining<=0)delete player.pubDrink;
+      }
       const companionBody=companionIn('pub');
       pubLife?.update(dt,pubPatrons,playerSeat,companionBody?[player,companionBody]:player,activeCompanion?[activeCompanion.type]:[]);
       const line=pubTalk?.update(dt);

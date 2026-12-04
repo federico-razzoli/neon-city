@@ -18,6 +18,35 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {entranceSide} from './entrances.js';
+export const pubDrinks=[
+  {name:'House Lager',pence:100,color:'#dba53d'},
+  {name:'Amber Ale',pence:100,color:'#ac632c'},
+  {name:'Dark Stout',pence:150,color:'#492c22'},
+  {name:'Wheat Beer',pence:150,color:'#dfb957'},
+  {name:'Orchard Cider',pence:200,color:'#e5b94d'},
+  {name:'Grog',pence:300,color:'#814323',mug:true,note:'rum, lime &amp; spice · mug'}
+];
+const price=drink=>`£${(drink.pence/100).toFixed(2)}`;
+export function showPubPrices(list){
+  list.innerHTML=pubDrinks.map(drink=>`<div><dt>${drink.name}${drink.note?` <small>${drink.note}</small>`:''}</dt><dd>${price(drink)}</dd></div>`).join('');
+}
+export function bartenderOrderScript(talk,wallet,player){
+  const order=talk.choices.order;
+  const blocks=talk.script.slice();
+  blocks[0]=blocks[0].map(option=>option===order?{...order,disabled:!!player.pubDrink}:option);
+  blocks[order.next]=[...pubDrinks.map(drink=>({
+    ask:`${drink.name.toUpperCase()}  ${price(drink)}`,
+    disabled:wallet.pence<drink.pence,
+    ends:true,
+    answer(){
+      wallet.pence-=drink.pence;
+      player.pubDrink={drink,remaining:1};
+      return [];
+    }
+  })),...blocks[order.next]];
+  blocks[order.next].allowGifts=false;
+  return blocks;
+}
 // Menus occupy the centre of every pub wall except the entrance wall.
 export function facingPubMenu(player,buildings){
   for(const b of buildings){

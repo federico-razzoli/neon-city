@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Mesh} from './vendor/three/three.module.js';
+import {Mesh,Scene} from './vendor/three/three.module.js';
 import {createThreeSeatedCharacters} from './three-seated-characters.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createThreePubObjects} from './three-pub-objects.js';
 import {PUB,pubChairs,drawStaff} from './pub-interior.js?v=bar-taps-1';
 
 export function createThreePubScene({imageFor}={}){
-  return createThreeInteriorScene({name:'pub',imageFor,
+  const heldScene=new Scene();
+  const pub=createThreeInteriorScene({name:'pub',imageFor,
     actorsFor:frame=>[frame.pubLife?.walker,frame.activeCompanion?.visible&&frame.activeCompanion.room==='pub'?frame.activeCompanion:null].filter(Boolean),
     actorView:(person,frame)=>person.seated?{seated:true,back:(frame.player.z-person.z)*person.side>0}:{height:2.4},
     createExtras({scene,room,builder,material}){
@@ -14,6 +15,7 @@ export function createThreePubScene({imageFor}={}){
       const objects=createThreePubObjects();room.add(objects.group);
       const chairs=pubChairs(),seats=new Map(),drinks=new Map();let actors=[],bartenderType;
       const bartender=new Mesh(undefined,material),beer=objects.createPint('pub-bar-beer');
+      const playerGlass=objects.createPint('player-pub-drink');
       bartender.name='pub-bartender';scene.add(bartender,beer.group);
       for(const chair of chairs){const key=`${chair.tableIndex}:${chair.seat}`,drink=objects.createPint(`pub-drink-${key}`);drink.group.visible=false;drinks.set(key,drink);scene.add(drink.group);}
       return {
@@ -24,6 +26,22 @@ export function createThreePubScene({imageFor}={}){
             bartender.geometry=builder.build(helpers=>drawStaff(helpers,PUB.bartender,bartenderType));
           }
           const pint=frame.currentVenue.barBeer??PUB.barBeer;beer.set(pint.x,1.3,pint.z,pint.dark);
+          const order=frame.player.pubDrink,glass=playerGlass.group;
+          glass.visible=!!order;
+          if(order){
+            const seat=frame.playerSeat;
+            playerGlass.fill(order);
+            if(seat?.tableIndex!=null){
+              const table=PUB.tables[seat.tableIndex],side=seat.seat===0?-1:1;
+              if(glass.parent!==scene)scene.add(glass);
+              glass.position.set(table.x-side*.22,1.102,-(table.z+side*(table.radius-.45)));
+              glass.rotation.set(0,0,0);
+            }else{
+              if(glass.parent!==heldScene)heldScene.add(glass);
+              glass.position.set(frame.player.iceCream?-.46:.46,-.47,0);
+              glass.rotation.set(.18,0,-.08);
+            }
+          }
           actors=[];
           for(const chair of chairs){
             const {tableIndex,seat}=chair,key=`${tableIndex}:${seat}`,patrons=frame.pubPatrons[tableIndex],type=patrons?.[seat],drink=drinks.get(key);
@@ -48,8 +66,9 @@ export function createThreePubScene({imageFor}={}){
             actors.push(entry.actor);
           }
         },
-        dispose(){bartender.geometry.dispose();seated.dispose();seats.clear();actors=[];objects.dispose();drinks.clear();}
+        dispose(){heldScene.clear();bartender.geometry.dispose();seated.dispose();seats.clear();actors=[];objects.dispose();drinks.clear();}
       };
     }
   });
+  return {...pub,heldScene};
 }

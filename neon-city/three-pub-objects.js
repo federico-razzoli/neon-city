@@ -124,20 +124,50 @@ export function createThreePubObjects(){
     matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();category(kind).add(mesh);
   }
   const liquid=[paint('#bd873d'),paint('#492c22')],foam=paint('#eee0b0');
-  const pintShape=geometry('pint',()=>new THREE.LatheGeometry([[.1,0],[.103,.04],[.13,.315]].map(([x,y])=>new THREE.Vector2(x,y)),12));
-  const beerShape=geometry('beer',()=>new THREE.CylinderGeometry(.12,.094,.25,12));
-  const foamShape=geometry('foam',()=>new THREE.CylinderGeometry(.115,.119,.025,12));
-  const rimShape=geometry('glass-rim',()=>new THREE.TorusGeometry(.13,.004,4,12));
-  const baseShape=geometry('glass-base',()=>new THREE.CylinderGeometry(.1,.1,.008,12));
-  const bubbleShape=geometry('foam-bubble',()=>new THREE.TorusGeometry(.008,.0015,3,6));
+  // Follow the underside, rounded heel, outer wall and lip, then return down
+  // the inside to form the solid glass foot and the bowl in one surface.
+  const tankardProfile=[
+    [0,.004],[.077,.004],[.083,.007],[.088,.018],[.099,.041],[.106,.064],
+    [.108,.086],[.108,.14],[.105,.309],[.105,.314],[.104,.317],
+    [.1015,.318],[.099,.316],[.099,.31],[.102,.14],[.1015,.081],
+    [.099,.061],[.095,.050],[.087,.043],[.078,.041],[0,.041]
+  ];
+  const tankardShape=geometry('tankard',()=>new THREE.LatheGeometry(
+    tankardProfile.map(([radius,height])=>new THREE.Vector2(radius,height)),40));
+  const handleShape=geometry('tankard-handle',()=>{
+    const path=new THREE.CatmullRomCurve3([
+      [.102,.249],[.137,.249],[.163,.241],[.185,.217],[.193,.185],
+      [.190,.151],[.179,.119],[.157,.088],[.131,.065],[.099,.051]
+    ].map(([x,y])=>new THREE.Vector3(x,y,0)));
+    return new THREE.TubeGeometry(path,32,.0125,10,false);
+  });
+  const bowlFloor=.044,liquidHeight=.248,foamHeight=.015;
   function createPint(name){
     const node=new THREE.Group();node.name=name;
-    const shell=new THREE.Mesh(pintShape,pintGlass);shell.name='pint-glass';node.add(shell);
-    const beer=new THREE.Mesh(beerShape,liquid[0]);beer.name='pint-liquid';beer.position.y=.14;node.add(beer);
-    const head=new THREE.Mesh(foamShape,foam);head.name='pint-foam';head.position.y=.2775;node.add(head);
-    for(const [shape,y] of [[rimShape,.315],[baseShape,.004]]){const mesh=new THREE.Mesh(shape,pintGlass);mesh.position.y=y;if(shape===rimShape)mesh.rotation.x=Math.PI/2;node.add(mesh);}
-    for(let i=0;i<3;i++){const mesh=new THREE.Mesh(bubbleShape,paint('#f8ebc9'));mesh.rotation.x=-Math.PI/2;mesh.position.set((i-1)*.03,.2905,(i%2)*.025-.01);node.add(mesh);}
-    return {group:node,set(x,y,z,dark){node.position.set(x,y,-z);beer.material=liquid[dark?1:0];}};
+    const shell=new THREE.Mesh(tankardShape,pintGlass);shell.name='tankard-glass';node.add(shell);
+    const handle=new THREE.Mesh(handleShape,pintGlass);handle.name='tankard-handle';node.add(handle);
+    const beer=new THREE.Mesh(tankardShape,liquid[0]);beer.name='pint-liquid';node.add(beer);
+    const head=new THREE.Mesh(geometry('tankard-foam',()=>new THREE.CylinderGeometry(.097,.097,foamHeight,40)),foam);
+    head.name='pint-foam';node.add(head);
+    let currentLevel;
+    function setLevel(level){
+      if(level===currentLevel)return;
+      currentLevel=level;
+      const surface=bowlFloor+liquidHeight*level;
+      // Only the heel curves inward. Even the last quarter reaches the straight wall.
+      beer.geometry=geometry(`tankard-liquid-${level}`,()=>new THREE.LatheGeometry([
+        [0,bowlFloor],[.084,bowlFloor],[.092,.051],[.097,.065],[.097,surface],[0,surface]
+      ].map(([r,y])=>new THREE.Vector2(r,y)),40));
+      head.position.y=surface+foamHeight/2;
+    }
+    setLevel(1);
+    return {group:node,set(x,y,z,dark){node.position.set(x,y,-z);beer.material=liquid[dark?1:0];},
+      fill({drink,remaining}){
+        beer.material=paint(drink.color);
+        setLevel(Math.ceil(remaining*4)/4);
+        head.visible=!drink.mug;
+      }
+    };
   }
   let disposed=false;
   return {group,createPint,dispose(){if(disposed)return;disposed=true;for(const resource of resources)resource.dispose();resources.clear();group.clear();}};

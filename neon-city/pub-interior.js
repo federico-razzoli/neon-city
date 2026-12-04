@@ -192,7 +192,7 @@ export class StaffTalk{
     }),{ask:'BACK',action:'back'}];
     const options=this.blocks[this.block].filter(option=>(option.needs==null||option.needs in this.record)&&(option.unless==null||!(option.unless in this.record))&&(option.needsMarks??[]).every(mark=>this.marks.has(mark)));
     const giveRule=this.blocks[this.block].giveAfter;
-    return this.inventory&&(!giveRule||this.record[giveRule])?[...options,{ask:'GIVE',action:'give',separator:true}]:options;
+    return this.inventory&&this.blocks[this.block].allowGifts!==false&&(!giveRule||this.record[giveRule])?[...options,{ask:'GIVE',action:'give',separator:true}]:options;
   }
   get line(){const said=this.answer[0];return said?.say??said??null;}
   move(step){if(!this.line)this.selected=(this.selected+step+this.script.length)%this.script.length;}

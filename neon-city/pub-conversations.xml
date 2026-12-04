@@ -124,6 +124,7 @@
       <choice ask="HEY!">
         <line>HELLO THERE!</line>
       </choice>
+      <choice id="order" ask="MAY I HAVE SOMETHING TO DRINK?" next="drinks"/>
       <choice ask="ABOUT THE TOILET..." needs="PUB_PARANORMAL_ACTIVITIES">
         <line>THIS PUB IS NOT RESPONSIBLE FOR ANY PARANORMAL ACTIVITY IN THE TOILETS.</line>
       </choice>
@@ -138,6 +139,9 @@
       <choice ask="BYE!" ends="true">
         <line>SEE YOU LATER!</line>
       </choice>
+    </block>
+    <block id="drinks">
+      <choice ask="I'VE CHANGE MY MIND." next="greeting"/>
     </block>
   </interactive>
 </conversations>
