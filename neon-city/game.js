@@ -910,7 +910,13 @@ if(running&&insideHotel&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!windowV
   return;
 }
 hotelEventPresses=0;hotelEventKey=null;
-if(pubMenu.open){e.preventDefault();if(k===' '&&!e.repeat)togglePubMenu();return;}
+if(pubMenu.open){
+  if(k===' '&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+    e.preventDefault();
+    if(!e.repeat)togglePubMenu();
+  }
+  return;
+}
 if(ping){
   if(ping.kind==='byker'&&ping.intro&&running){
     ping.skipIntro();keys.clear();
