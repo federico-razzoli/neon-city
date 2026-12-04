@@ -20,6 +20,7 @@ import {createThreePubScene} from './three-pub-scene.js';
 import {createThreeLavatoryScene,createThreeCubicleScene} from './three-lavatory-scene.js';
 import {createThreeHallScene} from './three-hall-scene.js';
 
+import {createThreeCarHorns} from './three-car-horns.js';
 import {createThreeStreetScene} from './three-street-scene.js';
 
 // Venues opt into one-way street ownership by registering their scene factory.
@@ -68,8 +69,9 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     try{renderer.render(scene,camera);}finally{renderer.autoClear=autoClear;}
   }
   let arcadeSpatial=null,cafeSpatial=null,bookshopSpatial=null,pubSpatial=null,lavatorySpatial=null,cubicleSpatial=null;
+  let horns=null;
   let room=null,hotel=null,destination=null,floor=null;
-  function leave(){bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();lavatorySpatial?.dispose();cubicleSpatial?.dispose();pubSpatial=lavatorySpatial=cubicleSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
+  function leave(){horns?.dispose();horns=null;bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();lavatorySpatial?.dispose();cubicleSpatial?.dispose();pubSpatial=lavatorySpatial=cubicleSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
   return {
     get lavatorySpatial(){return lavatorySpatial??=createThreeLavatorySpatial();},
     get cubicleSpatial(){return cubicleSpatial??=createThreeLavatorySpatial('cubicle',hotel?.sign==='BLUE NOTE');},
@@ -99,6 +101,13 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
         room.prepare?.(renderer,frame);
       }
       profilePhase('neon:three:update',()=>room.update(frame));
+      if(destination==='street'){
+        if(frame.honkingCars?.length&&frame.audioContext?.state==='running'){
+          horns??=createThreeCarHorns(frame.audioContext,room.camera);
+          for(const car of frame.honkingCars)horns.play(car);
+        }
+        horns?.update();
+      }
       profilePhase('neon:three:render',()=>{
         if(room.renderBackground?.(renderer,frame)){
           renderer.clearDepth();

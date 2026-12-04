@@ -82,7 +82,7 @@ import {playDeskBell} from './desk-bell.js?v=bell-2';
 import {facingPubMenu} from './pub-menu.js?v=park-entrances-1';
 import {ShootingStars,onRiverWalk} from './shooting-stars.js?v=lower-walk-3';
 import {URSA_MAJOR,skyDirection} from './sky.js?v=stars-2';
-import {HornWarning,playHorn} from './horn.js?v=junction-priority-1';
+import {HornWarning} from './horn.js?v=junction-priority-1';
 
 const canvas=document.querySelector('#view');
 const overlay=document.querySelector('#overlay'),start=document.querySelector('#start');
@@ -655,6 +655,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let audioContext,ouchBuffer,ouchLoading;
 let riverGrateClang=null;
 const hornWarning=new HornWarning();
+const honkingCars=[];
 const coverAttempt=new CoverAttempt();
 const riverLook=new RiverLook();
 const riverWisps=new RiverWisps();
@@ -817,7 +818,7 @@ function render(){
     cafeRearDark,cafeService,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
     insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
-    pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,wallet,
+    pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,honkingCars,wallet,
     banshee,shake,steps,starfield,moon,shootingStars,skyView:skyView(),hotelGuests:hotelGuests(),itemRoom:itemRoom(),indoors:indoors(),
     benchHeart:foregroundTalk?.isPresent()&&foregroundTalk.conversation.currentCue?.heart,
     riverWisps:indoors()?null:riverWisps.view,
@@ -1187,6 +1188,7 @@ canvas.addEventListener('contextmenu',e=>{if(ping?.kind==='amigos'){e.preventDef
 canvas.addEventListener('pointerdown',e=>{if(amigosPointer(e,'down'))return;if(!running)return;if(ping?.crossed){ping.continueCrossing();keys.clear();}else if(ping?.kind==='kong')keys.add(' ');});
 for(const event of ['pointerup','pointercancel','pointerleave'])canvas.addEventListener(event,()=>keys.delete(' '));
 function tick(now){
+  honkingCars.length=0;
   if(city.failure&&running){
     pause();
     document.querySelector('#description').textContent=city.failure.message;
@@ -1375,7 +1377,8 @@ function tick(now){
     const streetPlayer=player.riverWalk?null:player;
     // Companions stop traffic only on crossings.
     const cars=roadTraffic.update(city.chunks.values(),time,dt,streetPlayer,[...(city.crossingPeople?.()??[]),...companionBlocks],area);
-    if(hornWarning.update(dt,streetPlayer,cars))playHorn(audioContext);
+    const warningCar=hornWarning.update(dt,streetPlayer,cars);
+    if(warningCar)honkingCars.push(warningCar);
     // Waiting cars remain solid even while their warning is on cooldown.
     for(const c of cars)if(c.waiting&&!player.riverWalk){
       const dx=player.x-c.x,dz=player.z-c.z,hx=c.axis?2.8:1.5,hz=c.axis?1.5:2.8;
@@ -1385,7 +1388,7 @@ function tick(now){
         else player.z=c.z+(dz>=0?hz:-hz);
       }
       if((overlapping||bumpedCars.includes(c))&&!hitCooldown){
-        playHorn(audioContext);notice=2.5;noticeText='HEY! STAY OFF MY CAR!';hitCooldown=1.5;
+        honkingCars.push(c);notice=2.5;noticeText='HEY! STAY OFF MY CAR!';hitCooldown=1.5;
       }
     }
     collision: if(!hitCooldown&&!player.riverWalk)for(const c of cars){
