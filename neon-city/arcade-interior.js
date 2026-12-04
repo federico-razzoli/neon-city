@@ -85,16 +85,25 @@ export function arcadeReply(player){
   const thing=facingNearest(player,behind?[attendant,...deskThings]:deskThings);
   return thing===attendant?BARTENDER_REPLY:thing?DESK_THING_REPLY:null;
 }
-export function moveInArcade(player,dx,dz,people=[]){
-  const r=.3,obstacles=[ARCADE.bridgeConsole,ARCADE.desk,...ARCADE.cabinets,...ARCADE.pinballs];
-  const clear=(x,z)=>x>=r&&x<=ARCADE.width-r&&z>=r&&z<=ARCADE.depth-r&&
-    !obstacles.some(b=>x>b.x-r&&x<b.x+b.w+r&&z>b.z-r&&z<b.z+b.d+r)&&
-    [ARCADE.attendant,...ARCADE.bridgeChairs].every(c=>Math.hypot(x-c.x,z-c.z)>=r+c.radius)&&
-    people.every(c=>Math.hypot(x-c.x,z-c.z)>=.6);
+export const arcadeMovement={
+  playerRadius:.3,visitorClearance:.6,
+  boxes:[ARCADE.bridgeConsole,ARCADE.desk,...ARCADE.cabinets,...ARCADE.pinballs],
+  circles:[ARCADE.attendant,...ARCADE.bridgeChairs]
+};
+const noVisitors=[];
+function arcadeFloorClear(x,z,people){
+  const r=arcadeMovement.playerRadius;
+  if(x<r||x>ARCADE.width-r||z<r||z>ARCADE.depth-r)return false;
+  for(const b of arcadeMovement.boxes)if(x>b.x-r&&x<b.x+b.w+r&&z>b.z-r&&z<b.z+b.d+r)return false;
+  for(const c of arcadeMovement.circles)if(Math.hypot(x-c.x,z-c.z)<r+c.radius)return false;
+  for(const p of people)if(Math.hypot(x-p.x,z-p.z)<arcadeMovement.visitorClearance)return false;
+  return true;
+}
+export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeFloorClear){
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
   for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
+    if(dx&&clear(player.x+dx/count,player.z,people))player.x+=dx/count;
+    if(dz&&clear(player.x,player.z+dz/count,people))player.z+=dz/count;
   }
 }
 // The black shell catches more light where it curves away at the sides.
