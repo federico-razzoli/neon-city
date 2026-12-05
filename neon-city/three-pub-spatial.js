@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Box3,Vector3,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide,Sphere} from './vendor/three/three.module.js';
-import {PUB,pubChairs} from './pub-interior.js?v=bar-taps-1';
+import {characterHeight,characterGirth} from './world.js?v=start-pub-1';
+import {PUB,pubLegScale,PUB_SEATED_BASE,PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,pubChairs} from './pub-interior.js?v=bar-taps-1';
 
 // Gameplay coordinates have +Z forward; Three.js has reflected Z.
 // Solid volumes describe furniture rather than the old expanded clearance zones.
@@ -17,14 +18,14 @@ export function createThreePubSpatial(){
   }
   for(const b of PUB.walls)box(fixed,b,PUB.height);
   box(fixed,PUB.bar,PUB.bar.height);box(fixed,PUB.shelves,3,'bottles');
-  PUB.tables.forEach((t,index)=>round(fixed,t.x,t.z,t.radius,1.1,'table',index));
-  const chairs=pubChairs();for(const chair of chairs)box(fixed,chair,1.35,'chair',chair);
+  PUB.tables.forEach((t,index)=>round(fixed,t.x,t.z,t.radius,PUB_TABLE_HEIGHT,'table',index));
+  const chairs=pubChairs();for(const chair of chairs)box(fixed,chair,1.35*PUB_SEATING_SCALE,'chair',chair);
   for(const [type,door] of [['exit',PUB.door],['toilet',PUB.toiletDoor],['staff',PUB.staffDoor]])box(targets,{x:door.x-.7,z:door.z-.03,w:1.4,d:.06},2.8,type);
   // The table edge beside a seat belongs to that seat for use and bump replies.
   // The middle and opposite edge of the table do not inherit the seat.
   function tableChair(entry,point){
     if(entry.type!=='table')return null;
-    let nearest=null,distance=1.4375;
+    let nearest=null,distance=1.4375*PUB_SEATING_SCALE;
     for(const chair of chairs){
       if(chair.tableIndex!==entry.data)continue;
       const gap=Math.hypot(point.x-chair.x-chair.w/2,-point.z-chair.z-chair.d/2);
@@ -38,12 +39,19 @@ export function createThreePubSpatial(){
     function person(key,x,z,r,height,type,data,y=height/2){
       let entry=people.get(key);
       if(!entry){entry=round([],x,z,r,height,type,data);people.set(key,entry);}
+      entry.radius=r;entry.mesh.scale.set(r,height,r);
       entry.data=data;entry.center.set(x,0,-z);entry.mesh.position.set(x,y,-z);entry.mesh.updateMatrixWorld(true);dynamic.push(entry);
     }
     person('bartender',PUB.bartender.x,PUB.bartender.z,PUB.bartender.radius,PUB.bartender.height,'bartender');
-    for(const chair of chairs)if(patrons[chair.tableIndex]?.[chair.seat]!=null)person(`seat-${chair.tableIndex}-${chair.seat}`,chair.x+.4,chair.z+.4,.32,1.9,'patron',chair);
+    const radius=type=>.32*pubLegScale(type)*characterGirth(type);
+    for(const chair of chairs){
+      const type=patrons[chair.tableIndex]?.[chair.seat];
+      if(type!=null)person(`seat-${chair.tableIndex}-${chair.seat}`,chair.x+chair.w/2,chair.z+chair.d/2,
+        radius(type),PUB_SEATED_BASE+characterHeight(type)*32/48,'patron',chair);
+    }
     // Walker may be one standing person or a list of them.
-    [walker].flat().filter(Boolean).forEach((w,i)=>person(i?`walker-${i}`:'walker',w.x,w.z,.32,2.4,'walker',w));
+    [walker].flat().filter(Boolean).forEach((w,i)=>person(i?`walker-${i}`:'walker',w.x,w.z,
+      radius(w.type),characterHeight(w.type),'walker',w));
     // Small counter objects have wider interaction volumes for forgiving aim.
     // These are targeting proxies only; movement colliders stay unchanged.
     person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,PUB.bar.height+.16);

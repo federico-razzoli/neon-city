@@ -21,7 +21,7 @@ import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_HEIGHT,CLERK_RADIUS} from './count
 import {facesEntrance} from './entrances.js';
 import {drawMagicBoot} from './magic-boot.js';
 import {SHOE_COLORS,TEEN_OUTFITS,outfit} from './sprites.js?v=bumps-1';
-import {OTHER_PUB_TYPES,PUNK_GIRL_TYPE,pubLimit} from './world.js?v=bumps-1';
+import {OTHER_PUB_TYPES,PUNK_GIRL_TYPE,pubLimit,characterHeight,characterGirth} from './world.js?v=bumps-1';
 import {venueDialogue} from './venue-dialogue.js';
 import {register} from './register.js';
 
@@ -30,6 +30,13 @@ import {register} from './register.js';
 const barFront=14.8-COUNTER_DEPTH;
 const standardStaffHeight=1.89,originalStaffScale=4/3;
 const tapScale=CLERK_HEIGHT/(standardStaffHeight*originalStaffScale);
+export const PUB_SEATING_SCALE=.9;
+// The seated leg model is fitted to the chair for a default-height pedestrian.
+export const pubLegScale=type=>PUB_SEATING_SCALE*characterHeight(type)/characterHeight();
+// Overlap the bottom of the torso with the bent thighs at seat level.
+export const PUB_SEATED_BASE=.55*PUB_SEATING_SCALE;
+const chairWidth=.8*PUB_SEATING_SCALE,tableRadius=1.6*PUB_SEATING_SCALE;
+export const PUB_TABLE_HEIGHT=1.102*PUB_SEATING_SCALE;
 export const PUB={width:30,depth:18,height:5,door:{x:9,z:0},spawn:{x:9,z:1.8,angle:0},
   walls:[{x:17.8,z:0,w:.4,d:6},{x:17.8,z:10,w:.4,d:8}],
   bar:{x:0,z:barFront,w:15,d:COUNTER_DEPTH,height:HOTEL_RAIL_HEIGHT},
@@ -42,13 +49,13 @@ export const PUB={width:30,depth:18,height:5,door:{x:9,z:0},spawn:{x:9,z:1.8,ang
   // A customer's pint left on the counter, between the taps.
   barBeer:{x:7.1,z:barFront+.35,radius:.13},
   barBeerPositions:[{x:7.1,z:barFront+.35,radius:.13},{x:10.3,z:barFront+.35,radius:.13}],
-  tables:[{x:4,z:4,radius:1.6},{x:14,z:4,radius:1.6},{x:4,z:9,radius:1.6},
-    {x:22,z:3.5,radius:1.6},{x:27,z:3.5,radius:1.6},{x:24.5,z:9,radius:1.6},
-    {x:22,z:14.5,radius:1.6},{x:27,z:14.5,radius:1.6}]};
+  tables:[{x:4,z:4,radius:tableRadius},{x:14,z:4,radius:tableRadius},{x:4,z:9,radius:tableRadius},
+    {x:22,z:3.5,radius:tableRadius},{x:27,z:3.5,radius:tableRadius},{x:24.5,z:9,radius:tableRadius},
+    {x:22,z:14.5,radius:tableRadius},{x:27,z:14.5,radius:tableRadius}]};
 const barTopThickness=.15;
 export const pubWallBandHeight=PUB.bar.height-barTopThickness;
 export const pubChairs=()=>PUB.tables.flatMap((table,tableIndex)=>[-1,1].map((side,seat)=>({
-  x:table.x-.4,z:table.z+side*(table.radius+.45)-.4,w:.8,d:.8,side,tableIndex,seat
+  x:table.x-chairWidth/2,z:table.z+side*(table.radius+.05+chairWidth/2)-chairWidth/2,w:chairWidth,d:chairWidth,side,tableIndex,seat
 })));
 export function facingPubChair(player,patrons=[],reserved){
   let nearest=null,distance=1.5;
@@ -256,7 +263,7 @@ export function moveInPub(player,dx,dz,patrons=[],walker,bumpedSeats=[],bumpedWa
       // Only the table edge near a patron forgives an imprecise approach.
       const nearest=chairs.filter(b=>b.tableIndex===hitTable&&patrons[b.tableIndex]?.[b.seat]!=null)
         .sort((a,b)=>Math.hypot(x-a.x-a.w/2,z-a.z-a.d/2)-Math.hypot(x-b.x-b.w/2,z-b.z-b.d/2))[0];
-      if(nearest&&Math.hypot(x-nearest.x-nearest.w/2,z-nearest.z-nearest.d/2)<=1.6){
+      if(nearest&&Math.hypot(x-nearest.x-nearest.w/2,z-nearest.z-nearest.d/2)<=1.6*PUB_SEATING_SCALE){
         if(!bumpedSeats.includes(nearest))bumpedSeats.push(nearest);
         bumpedPerson=true;
       }
@@ -511,10 +518,35 @@ export function drawSeatedCharacterLegs({box},chair,type,variant=0,reach=0){
     }else box(x+dx-.025,.04,z+(side<0?.55:-.06)+forward,.22,.12,.3,shoes);
   }
 }
+function chairLocalBox(box,chair){
+  const s=PUB_SEATING_SCALE;
+  return (x,y,z,w,h,d,...colors)=>box(chair.x+x*s,y*s,chair.z+z*s,w*s,h*s,d*s,...colors);
+}
+
+export function drawPubChair(box,chair){
+  const part=chairLocalBox(box,chair);
+  for(const x of [.06,.66])for(const z of [.06,.66])part(x,0,z,.08,.6,.08,'#51382b');
+  part(0,.55,0,.8,.12,.8,'#805b3b','#a47a4e');
+  const back=chair.side<0?0:.72;
+  for(const x of [.04,.68])part(x,.6,back,.08,.75,.08,'#67472e');
+  part(.04,1.05,back,.72,.22,.08,'#805b3b');
+}
+
+export function drawPubTable(cylinder,table){
+  const s=PUB_SEATING_SCALE,{x,z,radius}=table;
+  cylinder(x,0,z,.65*s,.12*s,'#3c2a21');
+  cylinder(x,.12*s,z,.18*s,.8*s,'#674531','#876443');
+  cylinder(x,.92*s,z,radius,.17*s,'#755133','#b78b5c');
+  cylinder(x,1.09*s,z,radius-.08*s,.012*s,'#a7794e');
+}
+
 export function drawPubPatron({box,seatedPatron=()=>{}},chair,type,variant=0){
-  drawSeatedCharacterLegs({box},chair,type,variant);
   const {x,z,w,d,side}=chair;
-  seatedPatron({x:x+w/2,z:z+d/2,type,variant,side});
+  const scale=pubLegScale(type),widthScale=scale*characterGirth(type);
+  const legBox=(dx,y,dz,legW,h,legD,...colors)=>box(x+w/2+dx*widthScale,PUB_SEATED_BASE+(y-.55)*scale,
+    z+d/2+dz*scale,legW*widthScale,h*scale,legD*scale,...colors);
+  drawSeatedCharacterLegs({box:legBox},{x:-.4,z:-.4,side},type,variant);
+  seatedPatron({x:x+w/2,z:z+d/2,type,variant,side},false,characterHeight(type),null,PUB_SEATED_BASE);
 }
 
 // Paint each closed rear door as disjoint rectangles on the wall plane.
@@ -641,26 +673,18 @@ export function drawPubInterior({face,quad,box,patrons=[],seatedPatron=()=>{},ba
   };
   const pint=(...args)=>drawPubPint({face,box},...args);
   for(const [tableIndex,b] of PUB.tables.entries()){
-    cylinder(b.x,0,b.z,.65,.12,'#3c2a21');
-    cylinder(b.x,.12,b.z,.18,.8,'#674531','#876443');
-    cylinder(b.x,.92,b.z,b.radius,.17,'#755133','#b78b5c');
-    // Drinks belong to occupied seats; an empty table stays clear.
-    cylinder(b.x,1.09,b.z,b.radius-.08,.012,'#a7794e');
+    drawPubTable(cylinder,b);
     for(let seat=0;seat<2;seat++)if(patrons[tableIndex]?.[seat]!=null){
       // Pick once per seat so glasses never jump sides while looking around.
       const seats=patrons[tableIndex];
       seats.beerSides??=[Math.random()<.5?-1:1,Math.random()<.5?-1:1];
       seats.beerDark??=[Math.random()<1/3,Math.random()<1/3];
-      pint(b.x+seats.beerSides[seat]*.65,1.102,b.z+(seat===0?-1:1)*(b.radius-.45),seats.beerDark[seat]);
+      pint(b.x+seats.beerSides[seat]*.65*PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,b.z+(seat===0?-1:1)*(b.radius-.45*PUB_SEATING_SCALE),seats.beerDark[seat]);
     }
   }
   for(const chair of pubChairs()){
-    const {x,z,w,d,side,tableIndex,seat}=chair;
-    for(const dx of [.06,w-.14])for(const dz of [.06,d-.14])box(x+dx,0,z+dz,.08,.6,.08,'#51382b');
-    box(x,.55,z,w,.12,d,'#805b3b','#a47a4e');
-    const backZ=z+(side<0?0:d-.08);
-    for(const dx of [.04,w-.12])box(x+dx,.6,backZ,.08,.75,.08,'#67472e');
-    box(x+.04,1.05,backZ,w-.08,.22,.08,'#805b3b');
+    const {tableIndex,seat}=chair;
+    drawPubChair(box,chair);
     const type=patrons[tableIndex]?.[seat],variant=patrons[tableIndex]?.variants?.[seat]??0;
     if(type!=null){
       drawPubPatron({box,seatedPatron},chair,type,variant);

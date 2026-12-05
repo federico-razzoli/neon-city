@@ -228,8 +228,6 @@ export function createWorldScene(renderer,{reduced=false}={}){
       }
       seatedPixels.set(key,runs);
     }
-    // Standing patrons use the pub's larger scale, with their feet on the floor
-    // (y above it, for a walker on the hotel stairs).
     const headHeight=bottom+rows*scale;
     for(const run of seatedPixels.get(key)){
       const girth=characterGirth(p.type),left=(run.x-12)*scale*girth,right=(run.end-12)*scale*girth,top=headHeight-run.y*scale,bottom=top-scale;
@@ -290,15 +288,14 @@ export function createWorldScene(renderer,{reduced=false}={}){
     }
     if(insideLavatory){
       renderer.beginPass();drawLavatory({face,quad,box,occupied:lavatoryOccupied,viewer:{x:player.x,z:player.z,eye,angle:player.angle},taps:lavatoryTaps,mirrorChild:lavatoryLife?.mirrorChild,time:performance.now()/1000});
-      // The lavatory is built to true size, unlike the pub, so the robot is too.
       if(lavatoryLife?.walker)seatedPatron(lavatoryLife.walker,true,characterHeight(lavatoryLife.walker.type));
       drawDroppedItems(city.chunks.values());
       renderer.drawInterior();return;
     }
     if(insidePub){
       renderer.beginPass();drawPubInterior({face,quad,box,patrons:pubPatrons,seatedPatron,bartenderType,barBeer:currentVenue.barBeer});
-      if(pubLife?.walker)seatedPatron(pubLife.walker,true);
-      if(activeCompanion?.visible&&activeCompanion.room==='pub')seatedPatron(activeCompanion,true);
+      if(pubLife?.walker)seatedPatron(pubLife.walker,true,characterHeight(pubLife.walker.type));
+      if(activeCompanion?.visible&&activeCompanion.room==='pub')seatedPatron(activeCompanion,true,characterHeight(activeCompanion.type));
       drawDroppedItems(city.chunks.values());
       renderer.drawInterior();return;
     }

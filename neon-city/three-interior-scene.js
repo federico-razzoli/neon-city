@@ -136,10 +136,11 @@ export function createThreeInteriorScene({name,drawRoom,createRoomGeometry,creat
         mesh.geometry=cards.geometry(guest.type,frameIndex,back,guest.variant,seated);
         mesh.material=cards.material;
       }
-      const height=view.height??characterHeight(guest.type);
-      const drawnHeight=seated?32*.0375:height;
-      mesh.scale.set((seated?24*.0375:height/2)*characterGirth(guest.type),drawnHeight,1);
-      mesh.position.set(guest.x,seated?1.87-drawnHeight/2:(guest.y??0)+height/2,-guest.z);mesh.rotation.y=-frame.player.angle;
+      const height=view.height??(seated?48*.0375:characterHeight(guest.type));
+      const pixelSize=height/48,drawnHeight=(seated?32:48)*pixelSize;
+      const base=seated?(view.seatBase??.67):(guest.y??0);
+      mesh.scale.set(24*pixelSize*characterGirth(guest.type),drawnHeight,1);
+      mesh.position.set(guest.x,base+drawnHeight/2,-guest.z);mesh.rotation.y=-frame.player.angle;
       if(guest.iceCream)carriedCones.draw({position:{x:guest.x,y:mesh.position.y-drawnHeight/2,z:guest.z},
         height:drawnHeight,width:mesh.scale.x,stage:carriedIceCreamStage(guest.iceCream),
         flavour:guest.iceCream.flavour,angle:frame.player.angle,back});

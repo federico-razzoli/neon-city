@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {PUB,pubWallBandHeight,pubChairs,pubRearDoorPanels,drawPubBar,drawPubTaps} from './pub-interior.js?v=bar-taps-1';
+import {PUB,pubWallBandHeight,pubChairs,drawPubChair,drawPubTable,pubRearDoorPanels,drawPubBar,drawPubTaps} from './pub-interior.js?v=bar-taps-1';
 
 const glassVertex=`
   varying vec3 vNormal;varying vec3 vEye;
@@ -73,16 +73,8 @@ export function createThreePubObjects(){
   for(const [door,words] of [[PUB.staffDoor,['STAFF','ONLY']],[PUB.toiletDoor,['TOILET']]]){
     for(const p of pubRearDoorPanels(door,words))plane('doors',p.x+p.w/2,p.y+p.h/2,door.z,p.w,p.h,p.color);
   }
-  for(const b of PUB.tables){
-    cylinder('tables',b.x,0,b.z,.65,.12,'#3c2a21');cylinder('tables',b.x,.12,b.z,.18,.8,'#674531','#876443');
-    cylinder('tables',b.x,.92,b.z,b.radius,.17,'#755133','#b78b5c');cylinder('tables',b.x,1.09,b.z,b.radius-.08,.012,'#a7794e');
-  }
-  for(const chair of pubChairs()){
-    const {x,z,w,d,side}=chair;
-    for(const dx of [.06,w-.14])for(const dz of [.06,d-.14])box('chairs',x+dx,0,z+dz,.08,.6,.08,'#51382b');
-    box('chairs',x,.55,z,w,.12,d,'#805b3b','#a47a4e');const back=z+(side<0?0:d-.08);
-    for(const dx of [.04,w-.12])box('chairs',x+dx,.6,back,.08,.75,.08,'#67472e');box('chairs',x+.04,1.05,back,w-.08,.22,.08,'#805b3b');
-  }
+  for(const table of PUB.tables)drawPubTable((...args)=>cylinder('tables',...args),table);
+  for(const chair of pubChairs())drawPubChair((...args)=>box('chairs',...args),chair);
   drawPubBar((...args)=>box('bar',...args));
   for(const x of [2,6.3,10.6,14.8])box('backbar',x,.5,17.35,.15,2.8,.55,'#65452f');
   const glass=tint=>own(new THREE.ShaderMaterial({uniforms:{tint:{value:new THREE.Color(tint)}},vertexShader:glassVertex,fragmentShader:glassFragment,transparent:true,depthWrite:false,toneMapped:false}));
