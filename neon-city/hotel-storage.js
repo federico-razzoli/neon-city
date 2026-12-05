@@ -17,6 +17,8 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {Vector2} from './vendor/three/three.module.js';
+import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
 import {facingDoorway,drawCylinder} from './pub-interior.js?v=taps-turned-1';
 import {HOTEL_NOTE,TAKEN} from './inventory.js?v=hotel-note-1';
 
@@ -70,15 +72,16 @@ export function interactStorage(player,hotel,inventory){
   return taken;
 }
 
+const {width,depth,shelf,crate}=HOTEL_STORAGE;
+const storageAisle=floorBounds(shelf.depth,0,width-2*shelf.depth,depth).expandByScalar(-.3);
+const crateBounds=floorBounds(crate.x,crate.z,crate.w,crate.d);
 export function moveInHotelStorage(player,dx,dz){
-  const {width:W,depth:D,shelf,crate}=HOTEL_STORAGE,r=.3;
-  const clear=(x,z)=>x>=shelf.depth+r&&x<=W-shelf.depth-r&&z>=r&&z<=D-r&&
-    !(x>crate.x-r&&x<crate.x+crate.w+r&&z>crate.z-r);
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
-  for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
-  }
+  const point=new Vector2();
+  const clear=(x,z)=>storageAisle.containsPoint(point.set(x,z))&&crateBounds.distanceToPoint(point)>=.3;
+  stepHotelMovement(dx,dz,.1,(stepX,stepZ)=>{
+    if(stepX&&clear(player.x+stepX,player.z))player.x+=stepX;
+    if(stepZ&&clear(player.x,player.z+stepZ))player.z+=stepZ;
+  });
 }
 
 const BLANKETS=['#7c3f36','#3f5373','#6f6342','#5a6e4c'],SHEETS=['#ecebe3','#dfe5ea','#e9dfcf'],TOWELS=['#f2efe6','#9cc3d6'];

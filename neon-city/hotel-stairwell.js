@@ -17,8 +17,10 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {Vector2} from './vendor/three/three.module.js';
+import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {register} from './register.js';
-import {facingDoorway,facingNearest,drawRod,pubPersonBlocks} from './pub-interior.js?v=taps-turned-1';
+import {facingDoorway,facingNearest,drawRod} from './pub-interior.js?v=taps-turned-1';
 import {hotelInteriorLook,drawHotelPalm,HOTEL_PLANT_REPLY,drawHotelDoubleDoor,hotelWallClearance,STAIR_CARPET} from './hotel-interior.js?v=street-lights-1';
 
 // Door frames are 2.65m tall: the former 1.35m gap above them is now 2.025m.
@@ -66,13 +68,15 @@ export function interactStairwellLight(player,state,record=register){
 
 // The two flights share one continuous space: east rises northwards to floor 2,
 // west rises southwards to floor 3. Railings prevent entering either from the side.
+const stairwellBounds=floorBounds(0,0,HOTEL_STAIRWELL.width,D).expandByScalar(-.3);
 export function moveInHotelStairwell(player,dx,dz,state,guest){
+  const point=new Vector2();
   const step=(x,z)=>{
     z=Math.min(z,D-hotelWallClearance(x,4,1.3,.23));
     if(state.floor===1&&state.flight===null)z=Math.max(z,hotelWallClearance(x,4,1.3,.26));
-    if([guest].flat().some(g=>g&&Math.abs(stairwellHeight(player,state)-g.y)<1.5&&pubPersonBlocks(player,{x,z},g)))return;
-    if(onStorageLanding(state)&&Math.hypot(x-landingPalm.x,z-landingPalm.z)<landingPalm.radius+.3)return;
-    if(x<.3||x>7.7||z<.3||z>D-.3)return;
+    if([guest].flat().some(g=>g&&Math.abs(stairwellHeight(player,state)-g.y)<1.5&&hotelPersonBlocks(player,{x,z},g)))return;
+    if(onStorageLanding(state)&&hotelPersonBlocks(player,{x,z},landingPalm,landingPalm.radius+.3))return;
+    if(!stairwellBounds.containsPoint(point.set(x,z)))return;
     if(state.flight!==null){
       if(state.flight===1&&x<5.3||state.flight===2&&x>2.7)return;
       if(z<=S){state.floor=state.flight===1?1:3;state.flight=null;}
@@ -95,11 +99,10 @@ export function moveInHotelStairwell(player,dx,dz,state,guest){
     }
     player.x=x;player.z=z;
   };
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
-  for(let i=0;i<count;i++){
-    if(dx)step(player.x+dx/count,player.z);
-    if(dz)step(player.x,player.z+dz/count);
-  }
+  stepHotelMovement(dx,dz,.1,(stepX,stepZ)=>{
+    if(stepX)step(player.x+stepX,player.z);
+    if(stepZ)step(player.x,player.z+stepZ);
+  });
 }
 
 export function drawHotelStairwell({face,quad,box,look:facade}){

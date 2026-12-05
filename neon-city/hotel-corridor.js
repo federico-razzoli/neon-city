@@ -17,9 +17,11 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {Vector2} from './vendor/three/three.module.js';
+import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {corridorPainting} from './hotel-pictures.js';
 import {HOTEL_STAIRWELL} from './hotel-layout.js';
-import {facingDoorway,pubPersonBlocks} from './pub-interior.js?v=taps-turned-1';
+import {facingDoorway} from './pub-interior.js?v=taps-turned-1';
 import {hotelInteriorLook,drawHotelDoubleDoor,hotelWallClearance} from './hotel-interior.js?v=street-lights-1';
 
 export const HOTEL_CORRIDOR={width:4.8,depth:24,height:HOTEL_STAIRWELL.rise,spawn:{x:2.4,z:1.2,angle:0},window:{x:.5,y:.65,w:3.8,h:2.4}};
@@ -57,21 +59,22 @@ const wallFittings=[
   ...corridorRooms(1).map(room=>({right:room.side==='right',z:room.z,halfWidth:.68,depth:.23})),
   ...pictures.map(([side,z])=>({right:!!side,z,halfWidth:.62,depth:.11}))
 ];
+const corridorBounds=floorBounds(0,0,HOTEL_CORRIDOR.width,HOTEL_CORRIDOR.depth).expandByScalar(-.3);
 export function moveInHotelCorridor(player,dx,dz,guest){
-  const {width,depth}=HOTEL_CORRIDOR;
-  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
-  for(let i=0;i<steps;i++){
-    let x=player.x+dx/steps;
-    const nearDoor=hotelWallClearance(x,width/2,1.3,.26);
-    const z=Math.max(nearDoor,Math.min(depth-.3,player.z+dz/steps));
-    x=Math.max(.3,Math.min(width-.3,x));
+  const {width}=HOTEL_CORRIDOR,point=new Vector2();
+  stepHotelMovement(dx,dz,.1,(stepX,stepZ)=>{
+    point.set(player.x+stepX,player.z+stepZ);
+    const nearDoor=hotelWallClearance(point.x,width/2,1.3,.26);
+    corridorBounds.clampPoint(point,point);
+    const z=Math.max(nearDoor,point.y);
+    let x=point.x;
     for(const f of wallFittings){
       const clearance=hotelWallClearance(z,f.z,f.halfWidth,f.depth);
       x=f.right?Math.min(x,width-clearance):Math.max(x,clearance);
     }
-    if(pubPersonBlocks(player,{x,z},guest))return;
+    if(hotelPersonBlocks(player,{x,z},guest))return false;
     player.x=x;player.z=z;
-  }
+  });
 }
 // Each hotel and floor retains its own window position. Progress is continuous,
 // so another press during travel reverses it without snapping.

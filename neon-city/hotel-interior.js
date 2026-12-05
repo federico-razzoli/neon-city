@@ -17,13 +17,15 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {Vector2,Vector3} from './vendor/three/three.module.js';
+import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {BOOKSHOP} from './midnite-interior.js';
 import {LAMP,TAKEN} from './inventory.js';
 import {register} from './register.js';
 import {HOTEL_CORRIDOR,corridorWindowState} from './hotel-corridor.js';
 import {businessmanRoute,robotRoute} from './hotel-guest-route.js';
 import {facesEntrance} from './entrances.js';
-import {drawCylinder,drawRod,drawStaff,facingAcrossCounter,facingDoorway,facingNearest,pubPersonBlocks,BARTENDER_REPLY,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
+import {drawCylinder,drawRod,drawStaff,facingAcrossCounter,facingDoorway,facingNearest,BARTENDER_REPLY,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
 
 // Interior coordinates are local: the street entrance is centred on the south
 // wall. The staircase climbs the east wall to a landing; the receptionist
@@ -56,10 +58,11 @@ const brighter=(color,factor)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseI
 export const STAIR_CARPET=['#6e2030','#7a2636'];
 
 // Furniture the player cannot walk through, including the banister's newel post.
-const obstacles=()=>{
-  const {stairs:s}=HOTEL;
-  return [HOTEL.desk,HOTEL.keys,HOTEL.sofa,{x:s.x-.1,z:s.z-.3,w:.28,d:.28}];
-};
+const lobbyBounds=floorBounds(0,0,HOTEL.width,HOTEL.depth).expandByScalar(-.3);
+const lobbyStairs=HOTEL.stairs;
+const lobbyFurniture=[HOTEL.desk,HOTEL.keys,HOTEL.sofa,{x:lobbyStairs.x-.1,z:lobbyStairs.z-.3,w:.28,d:.28}]
+  .map(({x,z,w,d})=>floorBounds(x,z,w,d));
+
 // Height of the floor underfoot: the stairs rise evenly from their bottom
 // step to the landing, so the view climbs smoothly rather than step by step.
 export function hotelFloorHeight(x,z){
@@ -86,21 +89,23 @@ export function hotelWallClearance(along,center,halfWidth,projection){
 // length of their open side and round the landing, so nobody climbs over it.
 // A robot walking out is in the way, as people are in the pub.
 export function moveInHotel(player,dx,dz,walker,hotel={}){
-  const radius=.3,boxes=obstacles(),{stairs:s}=HOTEL;
-  const clear=(x,z)=>!pubPersonBlocks(player,{x,z},walker)&&x>=radius&&x<=HOTEL.width-radius&&z>=radius&&z<=HOTEL.depth-radius&&
-    !boxes.some(b=>x>b.x-radius&&x<b.x+b.w+radius&&z>b.z-radius&&z<b.z+b.d+radius)&&
-    ![...HOTEL.palms,hotelReceptionistPosition(hotel)].some(p=>Math.hypot(x-p.x,z-p.z)<p.radius+radius)&&
-    !(z>s.z-.02&&Math.abs(x-s.x)<radius);
-  // Substeps keep running and diagonal motion from crossing furniture or walls.
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
-  for(let i=0;i<count;i++){
-    const x=player.x+dx/count;
+  const radius=.3,{stairs:s}=HOTEL,point=new Vector2();
+  const clear=(x,z)=>{
+    point.set(x,z);
+    const end={x,z},clerk=hotelReceptionistPosition(hotel);
+    return lobbyBounds.containsPoint(point)&&!lobbyFurniture.some(box=>box.distanceToPoint(point)<radius)&&
+      !HOTEL.palms.some(p=>hotelPersonBlocks(player,end,p,p.radius+radius))&&
+      !hotelPersonBlocks(player,end,clerk,HOTEL.receptionist.radius+radius)&&!hotelPersonBlocks(player,end,walker)&&
+      !(z>s.z-.02&&Math.abs(x-s.x)<radius);
+  };
+  stepHotelMovement(dx,dz,.15,(stepX,stepZ)=>{
+    const x=player.x+stepX;
     const limit=x=>HOTEL.depth-hotelWallClearance(x,HOTEL_STAIR_DOOR.x,1.3,.23);
     const slideZ=Math.min(player.z,limit(x));
-    if(dx&&clear(x,slideZ)){player.x=x;player.z=slideZ;}
-    const z=Math.min(player.z+dz/count,limit(player.x));
-    if(dz&&clear(player.x,z))player.z=z;
-  }
+    if(stepX&&clear(x,slideZ)){player.x=x;player.z=slideZ;}
+    const z=Math.min(player.z+stepZ,limit(player.x));
+    if(stepZ&&clear(player.x,z))player.z=z;
+  });
 }
 // The street doors are the glazed pair in the middle of the hotel's
 // street-facing facade, as drawn on its wall texture.
@@ -178,11 +183,12 @@ export class HotelLife{
     while(index+1<trail.length&&trail[index+1].distance<=progress)index++;
     const a=trail[index],b=trail[index+1]??a;
     const t=b.distance>a.distance?(progress-a.distance)/(b.distance-a.distance):0;
-    const next={scene:a.scene,x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t,
+    const positionOnTrail=new Vector3(a.x,a.y,a.z).lerp(new Vector3(b.x,b.y,b.z),t);
+    const next={scene:a.scene,x:positionOnTrail.x,z:positionOnTrail.z,y:positionOnTrail.y,
       facingX:b.facingX,facingZ:b.facingZ,walkTime:progress/GUEST_SPEED,hidden:total<.9};
     const follower=this.companion;
     if(!next.hidden&&(next.scene??'lobby')===scene&&Math.abs(next.y-playerY)<1.5&&
-      pubPersonBlocks(follower.hidden||follower.scene!==next.scene?next:follower,next,player))return false;
+      hotelPersonBlocks(follower.hidden||follower.scene!==next.scene?next:follower,next,player))return false;
     Object.assign(follower,next);
     this.trail=trail.slice(index);this.leadDistance=total;this.followDistance=progress;
     return true;
@@ -209,12 +215,12 @@ export class HotelLife{
         }
         const target=(w.route??ROBOT_ROUTE)[w.leg];
         if((target.scene??'lobby')!==(w.scene??'lobby')){
-          if((target.scene??'lobby')===scene&&pubPersonBlocks(target,target,player)){this.held=true;return;}
+          if((target.scene??'lobby')===scene&&hotelPersonBlocks(target,target,player)){this.held=true;return;}
           Object.assign(w,{x:target.x,z:target.z,y:target.y??hotelFloorHeight(target.x,target.z),scene:target.scene});
           if(this.companion)this.trail.push({...w,distance:this.leadDistance});
           continue;
         }
-        const dx=target.x-w.x,dz=target.z-w.z,d=Math.hypot(dx,dz);
+        const direction=new Vector2(target.x-w.x,target.z-w.z),d=direction.length();
         if(!d){
           if(target.closeWindow){
             const window=corridorWindowState(this.state,2);
@@ -229,10 +235,11 @@ export class HotelLife{
           if(target.wait){w.receptionWait=target.wait;w.facingX=0;w.facingZ=1;}
           continue;
         }
-        w.facingX=dx/d;w.facingZ=dz/d;
-        const move=Math.min(d,travel,.05),next={x:w.x+dx/d*move,z:w.z+dz/d*move};
-        if((w.scene??'lobby')===scene&&Math.abs(w.y-playerY)<1.5&&pubPersonBlocks(w,next,player)){this.held=true;return;}
-        next.x=move===d?target.x:next.x;next.z=move===d?target.z:next.z;
+        direction.normalize();w.facingX=direction.x;w.facingZ=direction.y;
+        const move=Math.min(d,travel,.05);
+        const point=new Vector2(w.x,w.z).addScaledVector(direction,move);
+        const next={x:move===d?target.x:point.x,z:move===d?target.z:point.y};
+        if((w.scene??'lobby')===scene&&Math.abs(w.y-playerY)<1.5&&hotelPersonBlocks(w,next,player)){this.held=true;return;}
         next.y=(w.scene??'lobby')==='lobby'?hotelFloorHeight(next.x,next.z):w.y+((target.y??0)-w.y)*(move/d);
         if(this.companion&&!this.followStep({...w,...next},move,player,scene,playerY)){this.held=true;return;}
         Object.assign(w,next);w.walkTime+=move/GUEST_SPEED;travel-=move;
@@ -250,7 +257,7 @@ export class HotelLife{
     }
     const {type,stateKey,arriving,withCompanion,route}=this.pending,[start]=route;
     // Someone standing at that door keeps it shut until they step aside.
-    if((start.scene??'lobby')===scene&&pubPersonBlocks(start,start,player))return;
+    if((start.scene??'lobby')===scene&&hotelPersonBlocks(start,start,player))return;
     this.walker={...start,y:start.y??hotelFloorHeight(start.x,start.z),route,arriving,leg:1,type,variant:0,walkTime:0,facingX:0,facingZ:stateKey&&arriving?1:-1};
     if(stateKey)this.state[stateKey]=arriving;
     if(type===7)this.state.businessmanCompanionInside=arriving&&withCompanion;
@@ -290,7 +297,7 @@ export function switchHotelLamp(hotel,inventory=null){
 }
 // Keep the receptionist and her lamp routine in this hotel's persistent state.
 export const hotelReceptionistPosition=hotel=>hotel.receptionistPosition??HOTEL.receptionist;
-export function advanceHotelReceptionist(hotel,dt){
+export function advanceHotelReceptionist(hotel,dt,people){
   let remaining=Math.max(0,dt);
   if(!hotel.receptionistTrip){
     if(!hotel.lampOn){hotel.lampOnTime=0;return;}
@@ -306,9 +313,12 @@ export function advanceHotelReceptionist(hotel,dt){
   if(hotel.receptionistTrip==='lamp'&&!hotel.lampOn)hotel.receptionistTrip='home';
   while(hotel.receptionistTrip){
     const target=hotel.receptionistTrip==='lamp'?lamp:HOTEL.receptionist;
-    const dx=target.x-at.x,dz=target.z-at.z,distance=Math.hypot(dx,dz),speed=1.2;
+    const point=new Vector2(at.x,at.z),goal=new Vector2(target.x,target.z);
+    const distance=point.distanceTo(goal),speed=1.2;
+    if(distance)point.lerp(goal,Math.min(1,remaining*speed/distance));
+    if(hotelPersonBlocks(at,{x:point.x,z:point.y},people,HOTEL.receptionist.radius+.3))return;
     if(distance>remaining*speed){
-      at.x+=dx/distance*remaining*speed;at.z+=dz/distance*remaining*speed;
+      at.x=point.x;at.z=point.y;
       return;
     }
     at.x=target.x;at.z=target.z;remaining-=distance/speed;
