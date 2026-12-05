@@ -1390,7 +1390,8 @@ function tick(now){
     const companionBody=companionIn('street'),companionBlocks=companionBody?[companionBody]:[];
     const area=populationCentre(city,player,BLOCK);
     city.updatePopulation(area,time,walkerTalk.walker,dt,roadTraffic,[player,...companionBlocks]);
-    const people=[...city.pedestrians(time-dt),...companionBlocks];
+    const people=city.pedestrians(time-dt);
+    if(companionBody)people.push(companionBody);
     const bumped=[],bumpedCars=[];
     const bumpedPedestrian=!playerSeat&&city.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,people,bumped,roadTraffic.cars,bumpedCars);
     if(companionBody)activeCompanion.yieldToPlayer(dt,bumped.includes(companionBody),player,(person,dx,dz)=>
