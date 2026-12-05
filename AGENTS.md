@@ -1,3 +1,8 @@
+# Explicit consent required before every installation
+
+**Never install anything without the user's explicit prior consent for that specific installation.**
+This includes commands and setup scripts that install software or dependencies automatically.
+
 # In-game messages
 
 Only introduce in-game messages when the user explicitly requests them.
