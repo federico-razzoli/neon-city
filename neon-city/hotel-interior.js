@@ -19,24 +19,23 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {Vector2,Vector3} from './vendor/three/three.module.js';
 import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
-import {BOOKSHOP} from './midnite-interior.js';
+import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {LAMP,TAKEN} from './inventory.js';
 import {register} from './register.js';
 import {HOTEL_CORRIDOR,corridorWindowState} from './hotel-corridor.js';
 import {businessmanRoute,robotRoute} from './hotel-guest-route.js';
 import {facesEntrance} from './entrances.js';
-import {drawCylinder,drawRod,drawStaff,facingAcrossCounter,facingDoorway,facingNearest,BARTENDER_REPLY,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
+import {drawCylinder,drawRod,drawCounterClerk as drawHotelReceptionist,facingAcrossCounter,facingDoorway,facingNearest,BARTENDER_REPLY,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
 
 // Interior coordinates are local: the street entrance is centred on the south
 // wall. The staircase climbs the east wall to a landing; the receptionist
 // stands behind a desk in the north-west corner, reached round its east end.
 // Keep the back edge of the marble top at its original position.
-const deskFront=13.25-BOOKSHOP.counter.d;
-const wallRailBottom=1.2;
+const deskFront=13.25-COUNTER_DEPTH;
 export const HOTEL={width:20,depth:16,height:7,
   door:{x:10,z:0,halfWidth:1.2},spawn:{x:10,z:1.8,angle:0},
-  desk:{x:0,z:deskFront,w:8,d:BOOKSHOP.counter.d,height:wallRailBottom},
-  receptionist:{x:3.6,z:14.4,radius:BOOKSHOP.bookseller.radius},keys:{x:1.2,z:15.7,w:5,d:.3},
+  desk:{x:0,z:deskFront,w:8,d:COUNTER_DEPTH,height:HOTEL_RAIL_HEIGHT},
+  receptionist:{x:3.6,z:14.4,radius:CLERK_RADIUS},keys:{x:1.2,z:15.7,w:5,d:.3},
   sofa:{x:.3,z:4.6,w:1,d:3.4},
   stairs:{x:16.4,z:3.5,w:3.6,steps:16,rise:.25,run:.5},
   landing:{x:16.4,z:11.5,w:3.6,d:4.5,y:4},
@@ -48,11 +47,7 @@ export const HOTEL={width:20,depth:16,height:7,
 export const HOTEL_STAIR_DOOR={x:18.2,z:16,halfWidth:1.2};
 export const facingHotelStairDoor=player=>hotelFloorHeight(player.x,player.z)===HOTEL.landing.y&&facingDoorway(player,HOTEL_STAIR_DOOR,HOTEL_STAIR_DOOR.halfWidth);
 export const RECEPTIONISTS=[NURSE_JOY,BLONDE_RECEPTIONIST];
-export function drawHotelReceptionist(helpers,at,type){
-  // Measure to the top of the nurse's cap or the blonde clerk's hair.
-  const modelHeight=type===NURSE_JOY?2.08:1.89;
-  drawStaff(helpers,at,type,BOOKSHOP.bookseller.height/modelHeight);
-}
+export {drawHotelReceptionist};
 // Lobby walls are lit up from their dark facade colours, as if by the chandelier.
 const brighter=(color,factor)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*factor)).toString(16).padStart(2,'0')).join('');
 // The same red carpet runs up the stairs in every hotel.
@@ -393,8 +388,8 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
     const n=Math.ceil(Math.hypot(x1-x0,z1-z0));
     for(let i=0;i<n;i++){
       const a=i/n,b=(i+1)/n,p=(t,y)=>({x:x0+(x1-x0)*t,y,z:z0+(z1-z0)*t});
-      face([p(a,0),p(b,0),p(b,wallRailBottom),p(a,wallRailBottom)],look.panel);
-      face([p(a,wallRailBottom),p(b,wallRailBottom),p(b,1.28),p(a,1.28)],look.metal);
+      face([p(a,0),p(b,0),p(b,HOTEL_RAIL_HEIGHT),p(a,HOTEL_RAIL_HEIGHT)],look.panel);
+      face([p(a,HOTEL_RAIL_HEIGHT),p(b,HOTEL_RAIL_HEIGHT),p(b,1.28),p(a,1.28)],look.metal);
       face([p(a,1.28),p(b,1.28),p(b,H),p(a,H)],look.wall);
     }
   };

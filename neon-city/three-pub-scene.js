@@ -3,7 +3,7 @@ import {Mesh,Scene} from './vendor/three/three.module.js';
 import {createThreeSeatedCharacters} from './three-seated-characters.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createThreePubObjects} from './three-pub-objects.js';
-import {PUB,pubChairs,drawStaff} from './pub-interior.js?v=bar-taps-1';
+import {PUB,pubChairs,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
 
 export function createThreePubScene({imageFor}={}){
   const heldScene=new Scene();
@@ -23,9 +23,9 @@ export function createThreePubScene({imageFor}={}){
         update(frame){
           if(bartenderType!==frame.bartenderType){
             bartenderType=frame.bartenderType;bartender.geometry.dispose();
-            bartender.geometry=builder.build(helpers=>drawStaff(helpers,PUB.bartender,bartenderType));
+            bartender.geometry=builder.build(helpers=>drawCounterClerk(helpers,PUB.bartender,bartenderType));
           }
-          const pint=frame.currentVenue.barBeer??PUB.barBeer;beer.set(pint.x,1.3,pint.z,pint.dark);
+          const pint=frame.currentVenue.barBeer??PUB.barBeer;beer.set(pint.x,PUB.bar.height,pint.z,pint.dark);
           const order=frame.player.pubDrink,glass=playerGlass.group;
           glass.visible=!!order;
           if(order){

@@ -16,7 +16,7 @@ export function createThreePubSpatial(){
     const entry={mesh,type,data,center:new Vector3(x,0,-z),radius:r};list.push(entry);return entry;
   }
   for(const b of PUB.walls)box(fixed,b,PUB.height);
-  box(fixed,PUB.bar,1.3);box(fixed,PUB.shelves,3,'bottles');
+  box(fixed,PUB.bar,PUB.bar.height);box(fixed,PUB.shelves,3,'bottles');
   PUB.tables.forEach((t,index)=>round(fixed,t.x,t.z,t.radius,1.1,'table',index));
   const chairs=pubChairs();for(const chair of chairs)box(fixed,chair,1.35,'chair',chair);
   for(const [type,door] of [['exit',PUB.door],['toilet',PUB.toiletDoor],['staff',PUB.staffDoor]])box(targets,{x:door.x-.7,z:door.z-.03,w:1.4,d:.06},2.8,type);
@@ -40,14 +40,14 @@ export function createThreePubSpatial(){
       if(!entry){entry=round([],x,z,r,height,type,data);people.set(key,entry);}
       entry.data=data;entry.center.set(x,0,-z);entry.mesh.position.set(x,y,-z);entry.mesh.updateMatrixWorld(true);dynamic.push(entry);
     }
-    person('bartender',PUB.bartender.x,PUB.bartender.z,.32,2.4,'bartender');
+    person('bartender',PUB.bartender.x,PUB.bartender.z,PUB.bartender.radius,PUB.bartender.height,'bartender');
     for(const chair of chairs)if(patrons[chair.tableIndex]?.[chair.seat]!=null)person(`seat-${chair.tableIndex}-${chair.seat}`,chair.x+.4,chair.z+.4,.32,1.9,'patron',chair);
     // Walker may be one standing person or a list of them.
     [walker].flat().filter(Boolean).forEach((w,i)=>person(i?`walker-${i}`:'walker',w.x,w.z,.32,2.4,'walker',w));
     // Small counter objects have wider interaction volumes for forgiving aim.
     // These are targeting proxies only; movement colliders stay unchanged.
-    person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,1.46);
-    PUB.taps.forEach((tap,i)=>person(`tap-${i}`,tap.x,tap.z,tap.radius+.2,.6,'tap',null,1.6));
+    person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,PUB.bar.height+.16);
+    PUB.taps.forEach((tap,i)=>person(`tap-${i}`,tap.x,tap.z,tap.radius+.2,tap.targetHeight,'tap',null,PUB.bar.height+tap.targetHeight/2));
   }
   function move(player,dx,dz,patrons,walker,bumpedSeats=[],bumpedWalkers=[]){
     sync(patrons,walker);let bumped=false;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {PUB,pubChairs,pubRearDoorPanels} from './pub-interior.js?v=bar-taps-1';
+import {PUB,pubWallBandHeight,pubChairs,pubRearDoorPanels,drawPubBar,drawPubTaps} from './pub-interior.js?v=bar-taps-1';
 
 const glassVertex=`
   varying vec3 vNormal;varying vec3 vEye;
@@ -55,7 +55,11 @@ export function createThreePubObjects(){
   }
   // Floor, ceiling, perimeter walls, and the open arch between bar and lounge.
   floor('structure',0,0,0,PUB.width,PUB.depth,'#70513c');floor('structure',0,PUB.height,0,PUB.width,PUB.depth,'#31262a');
-  const wall=(x,z,w,yaw=0)=>{plane('structure',x,.5,z,w,1,'#51362e',yaw);plane('structure',x,3,z,w,4,'#876b53',yaw);};
+  const upperHeight=PUB.height-pubWallBandHeight;
+  const wall=(x,z,w,yaw=0)=>{
+    plane('structure',x,pubWallBandHeight/2,z,w,pubWallBandHeight,'#51362e',yaw);
+    plane('structure',x,pubWallBandHeight+upperHeight/2,z,w,upperHeight,'#876b53',yaw);
+  };
   wall(4.15,0,8.3);wall(19.85,0,20.3);let rearX=0;
   for(const door of [PUB.staffDoor,PUB.toiletDoor]){
     const left=door.x-.78,right=door.x+.78;
@@ -63,7 +67,7 @@ export function createThreePubObjects(){
     plane('structure',door.x,4,PUB.depth,1.56,2,'#876b53');rearX=right;
   }
   wall((rearX+PUB.width)/2,PUB.depth,PUB.width-rearX);wall(0,9,18,Math.PI/2);wall(30,9,18,Math.PI/2);
-  for(const b of PUB.walls){box('structure',b.x,0,b.z,b.w,1,b.d,'#51362e');box('structure',b.x,1,b.z,b.w,4,b.d,'#876b53');}
+  for(const b of PUB.walls){box('structure',b.x,0,b.z,b.w,pubWallBandHeight,b.d,'#51362e');box('structure',b.x,pubWallBandHeight,b.z,b.w,upperHeight,b.d,'#876b53');}
   box('structure',17.8,3.2,6,.4,1.8,4,'#51362e');
   plane('doors',9,1.45,.005,1.4,2.9,'#38262a');plane('doors',9,3.95,0,1.4,2.1,'#876b53');box('doors',9.45,1,.012,.12,.18,.025,'#e9c47e');
   for(const [door,words] of [[PUB.staffDoor,['STAFF','ONLY']],[PUB.toiletDoor,['TOILET']]]){
@@ -79,10 +83,7 @@ export function createThreePubObjects(){
     box('chairs',x,.55,z,w,.12,d,'#805b3b','#a47a4e');const back=z+(side<0?0:d-.08);
     for(const dx of [.04,w-.12])box('chairs',x+dx,.6,back,.08,.75,.08,'#67472e');box('chairs',x+.04,1.05,back,w-.08,.22,.08,'#805b3b');
   }
-  const b=PUB.bar;box('bar',b.x,0,b.z,b.w,1.15,b.d,'#61412e');
-  const margin=.15,gap=.15,count=Math.round(b.w/1.1),panelWidth=(b.w-2*margin-(count-1)*gap)/count;
-  for(let i=0;i<count;i++){const x=b.x+margin+i*(panelWidth+gap);box('bar',x,.15,b.z-.015,panelWidth,.78,.035,'#95653e');box('bar',x+.08,.23,b.z-.04,panelWidth-.16,.62,.04,'#6a4531');}
-  box('bar',b.x,1.15,b.z-.1,b.w+.1,.15,b.d+.2,'#9e7047','#cea16c');box('bar',b.x,.2,b.z-.3,b.w,.07,.07,'#bca26b');
+  drawPubBar((...args)=>box('bar',...args));
   for(const x of [2,6.3,10.6,14.8])box('backbar',x,.5,17.35,.15,2.8,.55,'#65452f');
   const glass=tint=>own(new THREE.ShaderMaterial({uniforms:{tint:{value:new THREE.Color(tint)}},vertexShader:glassVertex,fragmentShader:glassFragment,transparent:true,depthWrite:false,toneMapped:false}));
   const bottleGlass=['#6f9b77','#b18a5b','#729a99'].map(glass),pintGlass=glass('#d0e5e4');
@@ -99,13 +100,7 @@ export function createThreePubObjects(){
       box('bottles',x-.015,base+.1,z-r-.008,.03,.07,.009,'#8a4b38');
     }
   }
-  for(const {x} of PUB.taps){
-    box('taps',x-.24,1.3,13.7,.48,.025,.55,'#44484a','#a7a9a7');
-    for(let i=0;i<5;i++)box('taps',x+.175-i*.09,1.325,13.74,.025,.01,.48,'#363a3a');
-    cylinder('taps',x,1.3,13.65,.14,.07,'#c4a76b');cylinder('taps',x,1.37,13.65,.065,.48,'#ba995d','#e0cb95');
-    box('taps',x-.06,1.76,13.63,.12,.12,.35,'#d4bd83');cylinder('taps',x,1.67,13.98,.045,.12,'#d4bd83');
-    cylinder('taps',x,1.88,13.9,.035,.14,'#c7a973');cylinder('taps',x,2.02,13.9,.065,.2,'#312a2a','#6a513a');
-  }
+  drawPubTaps((...args)=>box('taps',...args),(...args)=>cylinder('taps',...args));
   for(const {x,z} of PUB.chandeliers){
     const base=PUB.height-1.35,brass='#96713d',highlight='#c09a59';cylinder('chandeliers',x,PUB.height-.09,z,.22,.09,brass);
     for(let y=base+.45;y<PUB.height-.12;y+=.13){

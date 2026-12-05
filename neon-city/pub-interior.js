@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
 import {drawMagicBoot} from './magic-boot.js';
 import {SHOE_COLORS,TEEN_OUTFITS,outfit} from './sprites.js?v=bumps-1';
@@ -25,21 +26,27 @@ import {venueDialogue} from './venue-dialogue.js';
 import {register} from './register.js';
 
 // Interior coordinates are local: the street entrance is centred on the south wall.
+// Anchor the countertop to its original rear edge.
+const barFront=14.8-COUNTER_DEPTH;
+const standardStaffHeight=1.89,originalStaffScale=4/3;
+const tapScale=CLERK_HEIGHT/(standardStaffHeight*originalStaffScale);
 export const PUB={width:30,depth:18,height:5,door:{x:9,z:0},spawn:{x:9,z:1.8,angle:0},
   walls:[{x:17.8,z:0,w:.4,d:6},{x:17.8,z:10,w:.4,d:8}],
-  bar:{x:0,z:13,w:15,d:1.7},
-  taps:[5,6.1,11.6].map(x=>({x,z:13.65,radius:.18})),
+  bar:{x:0,z:barFront,w:15,d:COUNTER_DEPTH,height:HOTEL_RAIL_HEIGHT},
+  taps:[5,6.1,11.6].map(x=>({x,z:barFront+.2,radius:.18*tapScale,targetHeight:.6*tapScale})),
   staffDoor:{x:16.4,z:18},
   toiletDoor:{x:24.5,z:18},
   shelves:{x:2,z:17.25,w:13,d:.65},
   chandeliers:[{x:9,z:6},{x:9,z:11},{x:24,z:5},{x:24,z:13}],
-  bartender:{x:9,z:15.5,radius:.53},
+  bartender:{x:9,z:15.5,radius:CLERK_RADIUS,height:CLERK_HEIGHT},
   // A customer's pint left on the counter, between the taps.
-  barBeer:{x:7.1,z:13.35,radius:.13},
-  barBeerPositions:[{x:7.1,z:13.35,radius:.13},{x:10.3,z:13.35,radius:.13}],
+  barBeer:{x:7.1,z:barFront+.35,radius:.13},
+  barBeerPositions:[{x:7.1,z:barFront+.35,radius:.13},{x:10.3,z:barFront+.35,radius:.13}],
   tables:[{x:4,z:4,radius:1.6},{x:14,z:4,radius:1.6},{x:4,z:9,radius:1.6},
     {x:22,z:3.5,radius:1.6},{x:27,z:3.5,radius:1.6},{x:24.5,z:9,radius:1.6},
     {x:22,z:14.5,radius:1.6},{x:27,z:14.5,radius:1.6}]};
+const barTopThickness=.15;
+export const pubWallBandHeight=PUB.bar.height-barTopThickness;
 export const pubChairs=()=>PUB.tables.flatMap((table,tableIndex)=>[-1,1].map((side,seat)=>({
   x:table.x-.4,z:table.z+side*(table.radius+.45)-.4,w:.8,d:.8,side,tableIndex,seat
 })));
@@ -157,6 +164,7 @@ export const facingBartenderAcrossBar=player=>facingAcrossCounter(player,PUB.bar
 export const BAR_BEER_REPLY="IT SMELLS GOOD, BUT IT'S NOT MINE.";
 // Each pub keeps the pint first seen on its counter.
 export function pubBarBeer(pub,rng=Math.random){
+  if(pub.barBeer)pub.barBeer.z=PUB.barBeer.z;
   return pub.barBeer??=({...PUB.barBeerPositions[Math.floor(rng()*PUB.barBeerPositions.length)],dark:rng()<.5});
 }
 // Target a counter object precisely, so nearby staff can still be addressed.
@@ -289,7 +297,12 @@ export function drawRod(face,a,b,r,color){
 // Staff standing behind a counter, facing -z. Types 0-3 tend the pub bar;
 // type 3 is Nurse Joy. Type 4 is the blonde hotel receptionist.
 export const NURSE_JOY=3,BLONDE_RECEPTIONIST=4;
-export function drawStaff({face,box},at,type,staffScale=4/3){
+export function drawCounterClerk(helpers,at,type){
+  // The nurse's cap and the large bartender's hair add to the base model height.
+  const modelHeight=type===NURSE_JOY?2.08:type===2?1.98:standardStaffHeight;
+  drawStaff(helpers,at,type,CLERK_HEIGHT/modelHeight);
+}
+export function drawStaff({face,box},at,type,staffScale=originalStaffScale){
   const {x,z}=at;
   const staffBox=(px,py,pz,w,h,d,...colors)=>box(x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,w*staffScale,h*staffScale,d*staffScale,...colors);
   const staffCylinder=(px,py,pz,r,h,color,top=color,rTop=r)=>drawCylinder(face,x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,r*staffScale,h*staffScale,color,top,rTop*staffScale);
@@ -545,6 +558,40 @@ export const PUB_DOOR_LETTERING={
   E:['11111','10000','10000','11110','10000','10000','11111']
 };
 
+export function drawPubBar(box){
+  const b=PUB.bar,bodyHeight=pubWallBandHeight,front=b.z+.1;
+  box(b.x,0,front,b.w,bodyHeight,b.d-.2,'#61412e');
+  // Equal panels fill the frontage with matching end margins and no overshoot.
+  const margin=.15,gap=.15,count=Math.round(b.w/1.1);
+  const panelWidth=(b.w-2*margin-(count-1)*gap)/count;
+  for(let i=0;i<count;i++){
+    const x=b.x+margin+i*(panelWidth+gap);
+    box(x,.15,front-.015,panelWidth,.78,.035,'#95653e');
+    box(x+.08,.23,front-.04,panelWidth-.16,.62,.04,'#6a4531');
+  }
+  box(b.x,bodyHeight,b.z,b.w+.1,barTopThickness,b.d,'#9e7047','#cea16c');
+  box(b.x,.2,front-.3,b.w,.07,.07,'#bca26b');
+}
+
+export function drawPubTaps(box,cylinder){
+  // Brass beer towers, with spouts, handles and drip trays facing the bartender.
+  const y=PUB.bar.height;
+  for(const {x,z} of PUB.taps){
+    const tapBox=(dx,dy,dz,w,h,d,...colors)=>
+      box(x+dx*tapScale,y+dy*tapScale,z+dz*tapScale,w*tapScale,h*tapScale,d*tapScale,...colors);
+    const tapCylinder=(dy,dz,r,h,...colors)=>
+      cylinder(x,y+dy*tapScale,z+dz*tapScale,r*tapScale,h*tapScale,...colors);
+    tapBox(-.24,0,.05,.48,.025,.55,'#44484a','#a7a9a7');
+    for(let i=0;i<5;i++)tapBox(.175-i*.09,.025,.09,.025,.01,.48,'#363a3a');
+    tapCylinder(0,0,.14,.07,'#c4a76b');
+    tapCylinder(.07,0,.065,.48,'#ba995d','#e0cb95');
+    tapBox(-.06,.46,-.02,.12,.12,.35,'#d4bd83');
+    tapCylinder(.37,.33,.045,.12,'#d4bd83');
+    tapCylinder(.58,.25,.035,.14,'#c7a973');
+    tapCylinder(.72,.25,.065,.2,'#312a2a','#6a513a');
+  }
+}
+
 export function drawPubInterior({face,quad,box,patrons=[],seatedPatron=()=>{},bartenderType=1,barBeer=PUB.barBeer,drawBartender=true,drawBarBeer=true}){
   for(let x=0;x<PUB.width;x+=2)for(let z=0;z<PUB.depth;z+=2){
     quad(x,0,z,2,2,'#70513c');
@@ -554,7 +601,7 @@ export function drawPubInterior({face,quad,box,patrons=[],seatedPatron=()=>{},ba
   const wall=(x,z,dx,dz)=>{
     for(let t=0;t<1;t+=.125){
       const points=(low,high)=>[{x:x+dx*t,y:low,z:z+dz*t},{x:x+dx*(t+.125),y:low,z:z+dz*(t+.125)},{x:x+dx*(t+.125),y:high,z:z+dz*(t+.125)},{x:x+dx*t,y:high,z:z+dz*t}];
-      face(points(0,1),'#51362e');face(points(1,PUB.height),'#876b53');
+      face(points(0,pubWallBandHeight),'#51362e');face(points(pubWallBandHeight,PUB.height),'#876b53');
     }
   };
   wall(0,0,8.3,0);wall(9.7,0,PUB.width-9.7,0);let rearX=0;
@@ -619,38 +666,17 @@ export function drawPubInterior({face,quad,box,patrons=[],seatedPatron=()=>{},ba
       drawPubPatron({box,seatedPatron},chair,type,variant);
     }
   }
-  const b=PUB.bar;
-  box(b.x,0,b.z,b.w,1.15,b.d,'#61412e');
-  // Equal panels fill the frontage with matching end margins and no overshoot.
-  const margin=.15,gap=.15,count=Math.round(b.w/1.1);
-  const panelWidth=(b.w-2*margin-(count-1)*gap)/count;
-  for(let i=0;i<count;i++){
-    const x=b.x+margin+i*(panelWidth+gap);
-    box(x,.15,b.z-.015,panelWidth,.78,.035,'#95653e');
-    box(x+.08,.23,b.z-.04,panelWidth-.16,.62,.04,'#6a4531');
-  }
-  box(b.x,1.15,b.z-.1,b.w+.1,.15,b.d+.2,'#9e7047','#cea16c');
-  box(b.x,.2,b.z-.3,b.w,.07,.07,'#bca26b');
+  drawPubBar(box);
   // Wooden backbar uprights and shelves, stocked with necks, shoulders, labels and caps.
   for(const x of [2,6.3,10.6,14.8])box(x,.5,17.35,.15,2.8,.55,'#65452f');
   for(const y of [.8,1.65,2.5]){
     box(PUB.shelves.x,y,PUB.shelves.z,PUB.shelves.w,.12,PUB.shelves.d,'#9c704b','#c09564');
     for(let i=0;i<28;i++)bottle(2.35+i*.44,y+.12,17.55,i);
   }
-  // Brass beer towers, with spouts, handles and drip trays facing the bartender.
-  for(const {x} of PUB.taps){
-    box(x-.24,1.3,13.7,.48,.025,.55,'#44484a','#a7a9a7');
-    for(let i=0;i<5;i++)box(x+.175-i*.09,1.325,13.74,.025,.01,.48,'#363a3a');
-    cylinder(x,1.3,13.65,.14,.07,'#c4a76b');
-    cylinder(x,1.37,13.65,.065,.48,'#ba995d','#e0cb95');
-    box(x-.06,1.76,13.63,.12,.12,.35,'#d4bd83');
-    cylinder(x,1.67,13.98,.045,.12,'#d4bd83');
-    cylinder(x,1.88,13.9,.035,.14,'#c7a973');
-    cylinder(x,2.02,13.9,.065,.2,'#312a2a','#6a513a');
-  }
-  if(drawBarBeer)pint(barBeer.x,1.3,barBeer.z,barBeer.dark);
+  drawPubTaps(box,cylinder);
+  if(drawBarBeer)pint(barBeer.x,PUB.bar.height,barBeer.z,barBeer.dark);
   // Four regulars behind the bar: chosen once when this pub is first entered.
-  if(drawBartender)drawStaff({face,box},PUB.bartender,bartenderType);
+  if(drawBartender)drawCounterClerk({face,box},PUB.bartender,bartenderType);
   // Suspended antique brass chandeliers, each with six curved candle arms.
   const rod=(...args)=>drawRod(face,...args);
   for(const {x,z} of PUB.chandeliers){
