@@ -95,7 +95,29 @@ export function createThreeWineShopScene(){
     const desk=box(5.6,0,0,.76,.99,4.1,green);
     const top=box(5.55,.99,0,.86,.09,4.15,'#ad8f70');
     desk.union(top);solids.push(desk);
-    for(let z=.14;z<3.9;z+=.95)box(5.58,.16,z,.025,.69,.79,'#507062');
+    // Flat, two-colour wine glasses on the customer-facing panels.
+    const goblet=new THREE.Shape();
+    goblet.moveTo(-.12,.22);
+    goblet.bezierCurveTo(-.15,.09,-.14,-.005,-.012,-.04);
+    goblet.lineTo(-.012,-.16);
+    goblet.quadraticCurveTo(-.014,-.185,-.09,-.195);
+    goblet.lineTo(-.09,-.21);goblet.lineTo(.09,-.21);goblet.lineTo(.09,-.195);
+    goblet.quadraticCurveTo(.014,-.185,.012,-.16);
+    goblet.lineTo(.012,-.04);
+    goblet.bezierCurveTo(.14,-.005,.15,.09,.12,.22);
+    goblet.closePath();
+    const wineFill=new THREE.Shape();
+    wineFill.moveTo(-.114,.115);wineFill.lineTo(.114,.115);
+    wineFill.bezierCurveTo(.118,.037,.065,-.008,0,-.019);
+    wineFill.bezierCurveTo(-.065,-.008,-.118,.037,-.114,.115);
+    wineFill.closePath();
+    const emblem=new THREE.ShapeGeometry(goblet).scale(.75,.75,1).rotateY(-Math.PI/2);
+    const fill=new THREE.ShapeGeometry(wineFill).scale(.75,.75,1).rotateY(-Math.PI/2);
+    for(let z=.14;z<3.9;z+=.95){
+      box(5.58,.16,z,.025,.69,.79,'#507062');
+      place(emblem,5.577,.505,z+.395,1,1,1,ivory);
+      place(fill,5.574,.505,z+.395,1,1,1,'#772c42');
+    }
     const till=new THREE.Box3();
     drawTill((x,y,z,w,h,d,color)=>till.union(box(5.66+z,y,3.07+x,d,h,w,color)),0,1.08,0);
     target(till,'desk',.045);
