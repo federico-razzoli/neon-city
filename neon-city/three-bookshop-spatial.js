@@ -17,15 +17,15 @@ export function createThreeBookshopSpatial(){
   }
   B.shelves.forEach((b,i)=>box(fixed,b,3.34,'reply',BOOK_CATEGORIES[i]));
   B.windowShelves.forEach(b=>box(fixed,b,1.35,'reply',"I SHOULDN'T TAKE THESE."));
-  B.tables.forEach(b=>box(fixed,b,1));box(fixed,B.counter,1.28);
+  B.tables.forEach(b=>box(fixed,b,1));box(fixed,B.counter,B.counter.height);
   B.chairs.forEach(b=>round(fixed,b,1.42,'chair',b));
   B.readingTables.forEach(b=>round(fixed,b,.68,undefined,b));
   box(fixed,{x:B.door.x-.85,z:0,w:1.7,d:.04},3,'exit');
-  round(fixed,B.till,.65,'reply',"DON'T PLAY WITH THE TILL, PLEASE.",1.65,false);
-  round(fixed,B.deskBook,.2,'reply',"A BOOK I'VE ALREADY READ.",1.4,false);
+  round(fixed,B.till,.65,'reply',"DON'T PLAY WITH THE TILL, PLEASE.",B.counter.height+.37,false);
+  round(fixed,B.deskBook,.2,'reply',"A BOOK I'VE ALREADY READ.",B.counter.height+.12,false);
   function sync(life){
     dynamic.length=0;
-    round(dynamic,{...B.bookseller,...life?.seller},2.4,'seller',null);
+    round(dynamic,{...B.bookseller,...life?.seller},B.bookseller.height,'seller',null);
     for(const p of life?.people??[])round(dynamic,{...p,radius:.3},p.state==='reading'?1.9:2.4,p.replies||p.book?'visitor':null,p);
     if(!life?.backpackTaken)round(dynamic,B.backpack,.8,'backpack',null,.4,false);
     for(const b of BOOKSHOP_BOOKS)if(!life||life.onDisplay(b))round(dynamic,b,.16,'book',b,1.08,false);
@@ -55,7 +55,7 @@ export function createThreeBookshopSpatial(){
   function target(player,life){
     sync(life);
     const entries=[...fixed,...dynamic],lookup=new Map(entries.map(e=>[e.mesh,e])),meshes=entries.map(e=>e.mesh),hits=[];
-    for(const height of [.6,1.08,1.4,1.65]){
+    for(const height of [.6,1.08,B.counter.height+.12,1.4,1.65]){
       ray.set(position.set(player.x,height,-player.z),new Vector3(Math.sin(player.angle),0,-Math.cos(player.angle)));ray.near=0;ray.far=3.5;
       const hit=ray.intersectObjects(meshes,false)[0];
       if(!hit)continue;

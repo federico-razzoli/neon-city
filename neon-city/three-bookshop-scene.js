@@ -70,7 +70,7 @@ export function createThreeBookshopScene({imageFor,streetScene}={}){
             }
           }
           if(life?.returning?.state==='returning')place(life.returning,life.returning,
-            position.x+Math.sin(angle)*.35,position.z+Math.cos(angle)*.35,1.1);
+            position.x+Math.sin(angle)*.385,position.z+Math.cos(angle)*.385,1.1);
           // Keep display objects for reuse; release references to finished loans.
           for(const [key,mesh] of books)if(!mesh.visible&&!BOOKSHOP_BOOKS.includes(key)){
             scene.remove(mesh);books.delete(key);

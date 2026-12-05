@@ -22,13 +22,13 @@ import {facingDoorway,facingNearest,facingAcrossCounter,BARTENDER_REPLY} from '.
 
 export const BOOKSHOP={width:18,depth:18,height:4.5,door:{x:9,z:0,height:3},spawn:{x:9,z:1.8,angle:0},
   // The left and rear cases meet flush in the far-left corner.
-  shelves:[{x:0,z:4,w:1.2,d:14},{x:16.8,z:4,w:1,d:9},
+  shelves:[{x:0,z:4,w:1.2,d:14},{x:16.8,z:4,w:1,d:10.25},
     {x:1.2,z:16.8,w:10.8,d:1.2},{x:4,z:6,w:1,d:7},{x:12,z:6,w:1,d:7}],
   tables:[{x:7,z:6,w:3,d:1.8},{x:7,z:11,w:3,d:1.8}],
   windowShelves:[{x:1,z:.1,w:6,d:.6},{x:11,z:.1,w:6,d:.6}],
-  counter:{x:13.8,z:14,w:4.2,d:1.2},bookseller:{x:15.5,z:16,radius:.55},
-  till:{x:14.525,z:14.425,radius:.38,reach:1.5},
-  deskBook:{x:16.7,z:14.55,radius:.35,reach:1.5},
+  counter:{x:13.85,z:15.25,w:4.15,d:.86,height:1.08},bookseller:{x:15.5,z:17.25,radius:.418,height:1.9305},
+  till:{x:14.525,z:15.675,radius:.38,reach:1.5},
+  deskBook:{x:16.7,z:15.8,radius:.35,reach:1.5},
   backpack:{x:17.5,z:17.5,radius:.35,reach:1.2},
   // Turn the upholstered backs into the two front corners. The outer back
   // corners sit against the side walls, clear of the window ledges.

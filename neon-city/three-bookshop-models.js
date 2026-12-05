@@ -87,9 +87,10 @@ export function createBookshopRoomGeometry(){
     box(b.x,.85,b.z,b.w,.15,b.d,'#a57b51');
   }
 
-  box(counter.x,0,counter.z,counter.w,1.15,counter.d,'#614733');box(counter.x-.08,1.15,counter.z-.08,counter.w+.16,.13,counter.d+.16,'#ad8756');
-  drawTill(box,BOOKSHOP.till.x-.38,1.28,BOOKSHOP.till.z-.275);
-  box(BOOKSHOP.deskBook.x-.325,1.28,BOOKSHOP.deskBook.z-.225,.65,.15,.45,'#8e6178');
+  box(counter.x+.05,0,counter.z+.05,4.1,.99,.76,'#614733');
+  box(counter.x,.99,counter.z,counter.w,.09,counter.d,'#ad8756');
+  drawTill(box,BOOKSHOP.till.x-.38,counter.height,BOOKSHOP.till.z-.275);
+  box(BOOKSHOP.deskBook.x-.325,counter.height,BOOKSHOP.deskBook.z-.225,.65,.15,.45,'#8e6178');
 
   for(const chair of chairs){
     const upholsteredBox=(x,y,z,w,h,d,color)=>model.rotatedBox(x,y,z,w,h,d,color,chair);
@@ -151,7 +152,7 @@ export function createBookGeometry(color){
 }
 
 export function createBooksellerGeometry(){
-  const model=createModel(),scale=4/3;
+  const model=createModel(),scale=BOOKSHOP.bookseller.height/1.89;
   const box=(x,y,z,w,h,d,color)=>model.box(x*scale,y*scale,z*scale,w*scale,h*scale,d*scale,color);
   const cylinder=(y,r,h,color)=>model.cylinder(0,y*scale,0,r*scale,h*scale,color);
   for(const x of [-.16,.08])box(x,0,-.1,.16,.82,.22,'#282731');
