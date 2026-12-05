@@ -26,9 +26,9 @@ export function arcadeName(building){
   return ['ARCADIA','ARCANOID','ARCADE X','COOL GAMES'][(hash>>>0)%4];
 }
 
-export function arcadeVolume(player,buildings){
+export function arcadeVolume(player,chunks){
   let nearest=Infinity;
-  for(const b of buildings){
+  for(const chunk of chunks)for(const b of chunk.buildings){
     if(b.sign!=='ARCADE')continue;
     const dx=Math.max(b.x-player.x,0,player.x-b.x-b.w);
     const dz=Math.max(b.z-player.z,0,player.z-b.z-b.d);

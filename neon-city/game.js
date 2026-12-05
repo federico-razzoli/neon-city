@@ -1409,7 +1409,7 @@ function tick(now){
       }
     }
     city.update(player.x,player.z);
-    arcadeAmbience.update(audioContext,arcadeVolume(player,[...city.chunks.values()].flatMap(chunk=>chunk.buildings)),dt);
+    arcadeAmbience.update(audioContext,arcadeVolume(player,city.chunks.values()),dt);
     parkBirds.update(audioContext,parkVolume(player,city.chunks.values()),dt);
     const streetPlayer=player.riverWalk?null:player;
     // Companions stop traffic only on crossings.
