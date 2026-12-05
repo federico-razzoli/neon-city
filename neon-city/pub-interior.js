@@ -289,9 +289,8 @@ export function drawRod(face,a,b,r,color){
 // Staff standing behind a counter, facing -z. Types 0-3 tend the pub bar;
 // type 3 is Nurse Joy. Type 4 is the blonde hotel receptionist.
 export const NURSE_JOY=3,BLONDE_RECEPTIONIST=4;
-export function drawStaff({face,box},at,type){
+export function drawStaff({face,box},at,type,staffScale=4/3){
   const {x,z}=at;
-  const staffScale=4/3;
   const staffBox=(px,py,pz,w,h,d,...colors)=>box(x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,w*staffScale,h*staffScale,d*staffScale,...colors);
   const staffCylinder=(px,py,pz,r,h,color,top=color,rTop=r)=>drawCylinder(face,x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,r*staffScale,h*staffScale,color,top,rTop*staffScale);
   const staffFace=(points,...args)=>face(points.map(p=>({x:x+(p.x-x)*staffScale,y:p.y*staffScale,z:z+(p.z-z)*staffScale})),...args);

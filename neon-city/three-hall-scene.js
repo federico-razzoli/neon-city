@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
-import {HOTEL,RECEPTIONISTS,drawHotelInterior,drawHotelLamp,hotelInteriorLook,hotelReceptionistPosition} from './hotel-interior.js?v=receptionist-lamp-2';
-import {drawStaff} from './pub-interior.js?v=court-shoes-1';
+import {HOTEL,RECEPTIONISTS,drawHotelReceptionist,drawHotelInterior,drawHotelLamp,hotelInteriorLook,hotelReceptionistPosition} from './hotel-interior.js?v=receptionist-lamp-2';
 import {hotelLook} from './hotel.js?v=park-entrances-1';
 
 export function createThreeHallScene(hotel,{imageFor}={}){
@@ -12,11 +11,11 @@ export function createThreeHallScene(hotel,{imageFor}={}){
     drawRoom:helpers=>drawHotelInterior({...helpers,look:facade,lampTaken:true,drawReceptionist:false}),
     createExtras({scene,builder,material}){
       let receptionistType=hotel.receptionist??RECEPTIONISTS[0];
-      const staffGeometry=()=>builder.build(helpers=>drawStaff(helpers,{x:0,z:0},receptionistType));
+      const staffGeometry=()=>builder.build(helpers=>drawHotelReceptionist(helpers,{x:0,z:0},receptionistType));
       const receptionist=new THREE.Mesh(staffGeometry(),material);receptionist.name='hall-receptionist';
-      const {lamp}=HOTEL;
+      const {lamp,desk}=HOTEL;
       const lampMeshes=[false,true].map(on=>{
-        const mesh=new THREE.Mesh(builder.build(({box})=>drawHotelLamp(lamp.x,1.3,lamp.z,box,look.metal,on)),material);
+        const mesh=new THREE.Mesh(builder.build(({box})=>drawHotelLamp(lamp.x,desk.height,lamp.z,box,look.metal,on)),material);
         mesh.name=on?'hall-lamp-on':'hall-lamp-off';return mesh;
       });
       // Lambert diffuse divides irradiance by PI. Match the full painted
@@ -25,8 +24,8 @@ export function createThreeHallScene(hotel,{imageFor}={}){
       const ambient=new THREE.AmbientLight(0xffffff,Math.PI);ambient.name='hall-ambient';
       // Two successive 50% increases: cone width is proportional to tan(angle).
       const glow=new THREE.SpotLight(0xffd690,.14,2,Math.atan(Math.tan(Math.PI*.4)*2.25),.8,2);
-      glow.name='hall-lamp-glow';glow.position.set(lamp.x,1.555,-lamp.z);
-      glow.target.position.set(lamp.x,1.3,-lamp.z-.12);
+      glow.name='hall-lamp-glow';glow.position.set(lamp.x,desk.height+.255,-lamp.z);
+      glow.target.position.set(lamp.x,desk.height,-lamp.z-.12);
       scene.add(receptionist,...lampMeshes,ambient,glow,glow.target);
       return {
         update(frame){

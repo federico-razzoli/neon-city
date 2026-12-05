@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {BOOKSHOP} from './midnite-interior.js';
 import {LAMP,TAKEN} from './inventory.js';
 import {register} from './register.js';
 import {HOTEL_CORRIDOR,corridorWindowState} from './hotel-corridor.js';
@@ -27,21 +28,28 @@ import {drawCylinder,drawRod,drawStaff,facingAcrossCounter,facingDoorway,facingN
 // Interior coordinates are local: the street entrance is centred on the south
 // wall. The staircase climbs the east wall to a landing; the receptionist
 // stands behind a desk in the north-west corner, reached round its east end.
+// Keep the back edge of the marble top at its original position.
+const deskFront=13.25-BOOKSHOP.counter.d;
 export const HOTEL={width:20,depth:16,height:7,
   door:{x:10,z:0,halfWidth:1.2},spawn:{x:10,z:1.8,angle:0},
-  desk:{x:0,z:12,w:8,d:1.2},
-  receptionist:{x:3.6,z:14.4,radius:.53},keys:{x:1.2,z:15.7,w:5,d:.3},
+  desk:{x:0,z:deskFront,w:8,d:BOOKSHOP.counter.d,height:BOOKSHOP.counter.height},
+  receptionist:{x:3.6,z:14.4,radius:BOOKSHOP.bookseller.radius},keys:{x:1.2,z:15.7,w:5,d:.3},
   sofa:{x:.3,z:4.6,w:1,d:3.4},
   stairs:{x:16.4,z:3.5,w:3.6,steps:16,rise:.25,run:.5},
   landing:{x:16.4,z:11.5,w:3.6,d:4.5,y:4},
   lift:{x:12,z:16,halfWidth:1.05},liftButton:{x:13.53,z:16,halfWidth:.08},
   palms:[{x:.9,z:3.5,radius:.45},{x:.9,z:9,radius:.45}],
-  lamp:{x:1.42,z:12.38,radius:.3},bell:{x:6,z:12.5,radius:.25},
-  vase:{x:2.6,z:12.5,radius:.2},
+  lamp:{x:1.42,z:deskFront+.38,radius:.3},bell:{x:6,z:deskFront+.5,radius:.25},
+  vase:{x:2.6,z:deskFront+.5,radius:.2},
   chandelier:{x:10,z:7}};
 export const HOTEL_STAIR_DOOR={x:18.2,z:16,halfWidth:1.2};
 export const facingHotelStairDoor=player=>hotelFloorHeight(player.x,player.z)===HOTEL.landing.y&&facingDoorway(player,HOTEL_STAIR_DOOR,HOTEL_STAIR_DOOR.halfWidth);
 export const RECEPTIONISTS=[NURSE_JOY,BLONDE_RECEPTIONIST];
+export function drawHotelReceptionist(helpers,at,type){
+  // Measure to the top of the nurse's cap or the blonde clerk's hair.
+  const modelHeight=type===NURSE_JOY?2.08:1.89;
+  drawStaff(helpers,at,type,BOOKSHOP.bookseller.height/modelHeight);
+}
 // Lobby walls are lit up from their dark facade colours, as if by the chandelier.
 const brighter=(color,factor)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*factor)).toString(16).padStart(2,'0')).join('');
 // The same red carpet runs up the stairs in every hotel.
@@ -359,8 +367,9 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
   for(let x=0;x<W;x++)for(let z=0;z<D;z++)quad(x,0,z,1,1,look.floor[(x+z)%2]);
   for(let x=0;x<W;x+=2)for(let z=0;z<D;z+=2)quad(x,H,z,2,2,(x+z)%4?'#3a2d36':'#443541');
   // A carpet runner leads from the doors towards the middle of the hall.
-  quad(9,.01,0,2,9,look.carpet);
-  for(const x of [8.9,11])quad(x,.012,0,.1,9,look.metal);
+  const runnerLength=HOTEL.desk.z-3;
+  quad(9,.01,0,2,runnerLength,look.carpet);
+  for(const x of [8.9,11])quad(x,.012,0,.1,runnerLength,look.metal);
   // Walls: wood panelling below a brass rail, the hotel's colour above.
   // The south wall stops at the doorway, so no panel overlaps the doors.
   const wall=(x0,z0,x1,z1)=>{
@@ -389,16 +398,17 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
 
   // Reception: a marble-topped desk, the key cabinet and the receptionist.
   const {desk}=HOTEL,at=receptionistPosition;
-  box(desk.x,0,desk.z,desk.w,1.15,desk.d,look.wood[0]);
-  box(desk.x-.05,1.15,desk.z-.1,desk.w+.1,.15,desk.d+.15,look.column[1],look.column[0]);
+  const bodyHeight=desk.height-.15,front=desk.z+.1;
+  box(desk.x,0,front,desk.w,bodyHeight,desk.d-.15,look.wood[0]);
+  box(desk.x-.05,bodyHeight,desk.z,desk.w+.1,.15,desk.d,look.column[1],look.column[0]);
   // Raised panels about 1.1 m wide, spaced evenly along the whole front.
   const gap=.2,panels=Math.round((desk.w-gap)/(1.1+gap)),panel=(desk.w-gap)/panels-gap;
   for(let i=0;i<panels;i++){
     const x=desk.x+gap+i*(panel+gap);
-    box(x,.15,desk.z-.03,panel,.8,.03,look.wood[1]);
-    box(x+.1,.25,desk.z-.05,panel-.2,.6,.02,look.wood[0]);
+    box(x,.15,front-.03,panel,bodyHeight-.35,.03,look.wood[1]);
+    box(x+.1,.25,front-.05,panel-.2,bodyHeight-.55,.02,look.wood[0]);
   }
-  box(desk.x,.95,desk.z-.06,desk.w,.05,.04,look.metal);
+  box(desk.x,bodyHeight-.2,front-.06,desk.w,.05,.04,look.metal);
   const {keys}=HOTEL;
   box(keys.x,1.4,keys.z,keys.w,1.5,keys.d,look.wood[1]);
   for(let row=0;row<3;row++)for(let col=0;col<8;col++){
@@ -406,22 +416,22 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
     if((row*8+col)%3)box(keys.x+.35+col*.6,1.6+row*.45,keys.z-.05,.05,.14,.02,look.metal);
   }
   const {bell}=HOTEL;
-  cylinder(bell.x,1.3,bell.z,.07,.04,look.metal);cylinder(bell.x,1.34,bell.z,.06,.06,look.metal,look.metal,.01);
+  cylinder(bell.x,desk.height,bell.z,.07,.04,look.metal);cylinder(bell.x,desk.height+.04,bell.z,.06,.06,look.metal,look.metal,.01);
   // A banker's lamp and a vase of roses on the counter. The lamp starts off;
   // lit, its bulb glows under the shade and warms the marble beneath it.
   const {lamp}=HOTEL;
   if(!lampTaken){
-    drawHotelLamp(lamp.x,1.3,lamp.z,box,look.metal,lampOn);
-    if(lampOn){quad(lamp.x-.45,1.302,desk.z+.05,.9,.75,'#c4b494');quad(lamp.x-.25,1.303,desk.z+.2,.5,.42,'#dccb9f');}
+    drawHotelLamp(lamp.x,desk.height,lamp.z,box,look.metal,lampOn);
+    if(lampOn){quad(lamp.x-.45,desk.height+.002,desk.z+.05,.9,.75,'#c4b494');quad(lamp.x-.25,desk.height+.003,desk.z+.2,.5,.42,'#dccb9f');}
   }
   const {vase}=HOTEL;
-  cylinder(vase.x,1.3,vase.z,.09,.3,'#7f95a0','#9fb3bd',.06);
+  cylinder(vase.x,desk.height,vase.z,.09,.3,'#7f95a0','#9fb3bd',.06);
   // Slender stems, folded pointed leaves and cupped petals around a tight bud.
   // The blooms lean towards the visitor so the layered centres can be seen.
-  for(const [dx,dz,top,phase] of [[0,-.025,1.86,0],[-.105,.025,1.79,1.7],[.105,.035,1.81,3.4]]){
-    const base={x:vase.x+dx*.2,y:1.56,z:vase.z};
-    const middle={x:vase.x+dx*.55,y:(1.56+top)/2,z:vase.z+dz*.4};
-    const head={x:vase.x+dx,y:top,z:vase.z+dz};
+  for(const [dx,dz,bloomHeight,phase] of [[0,-.025,.56,0],[-.105,.025,.49,1.7],[.105,.035,.51,3.4]]){
+    const base={x:vase.x+dx*.2,y:desk.height+.26,z:vase.z};
+    const middle={x:vase.x+dx*.55,y:desk.height+(.26+bloomHeight)/2,z:vase.z+dz*.4};
+    const head={x:vase.x+dx,y:desk.height+bloomHeight,z:vase.z+dz};
     rod(base,middle,.009,'#365b32');rod(middle,head,.008,'#48743c');
     for(const side of [-1,1]){
       const root={x:middle.x,y:middle.y+side*.025,z:middle.z};
@@ -461,7 +471,7 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
       face([point(r,a,.085),point(next,b,.087),point(next*.65,b,.11),point(r*.65,a,.108)],i%3?'#b12b48':'#e3637a');
     }
   }
-  if(drawReceptionist)drawStaff({face,box},at,receptionist);
+  if(drawReceptionist)drawHotelReceptionist({face,box},at,receptionist);
 
   // A velvet sofa against the west wall, facing the hall.
   const sofa=HOTEL.sofa;
