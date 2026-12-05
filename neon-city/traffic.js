@@ -195,13 +195,14 @@ export class Traffic {
         this.arrivals.set(car,arrival);
       }
       if(!groups.has(key))groups.set(key,[]);
-      const exitBlocked=[...index.range(car.axis,transverse(car,car.axis),-2.7,2.7,
-        (car.axis?x:z)-JUNCTION_EDGE-HEADWAY,(car.axis?x:z)+JUNCTION_EDGE+HEADWAY)].some(other=>{
-        if(other===car||other.turn||other.axis!==car.axis||other.dir!==car.dir)return false;
-        if(Math.abs((other.axis?other.z:other.x)-(car.axis?car.z:car.x))>2.7)return false;
+      let exitBlocked=false;
+      for(const other of index.range(car.axis,transverse(car,car.axis),-2.7,2.7,
+        (car.axis?x:z)-JUNCTION_EDGE-HEADWAY,(car.axis?x:z)+JUNCTION_EDGE+HEADWAY)){
+        if(other===car||other.turn||other.axis!==car.axis||other.dir!==car.dir)continue;
+        if(Math.abs((other.axis?other.z:other.x)-(car.axis?car.z:car.x))>2.7)continue;
         const exit=((car.axis?other.x:other.z)-(car.axis?x:z))*car.dir;
-        return exit>along&&exit>0&&exit<JUNCTION_EDGE+HEADWAY;
-      });
+        if(exit>along&&exit>0&&exit<JUNCTION_EDGE+HEADWAY){exitBlocked=true;break;}
+      }
       groups.get(key).push({car,along,arrival:arrival.time,exitBlocked});
     }
     for(const key of this.junctionOwners.keys())if(!groups.has(key))this.junctionOwners.delete(key);
@@ -262,13 +263,14 @@ export class Traffic {
             travel-=Math.max(0,(turn.bank-car.z)*car.dir-9);
             car.z=turn.bank-car.dir*9;
             const mergeX=turn.street+car.dir*9,mergeZ=turn.bank-car.dir*3;
-            const blocked=[...index.range(1,mergeZ,-16,16,mergeX-24,mergeX+24)].some(other=>{
-              if(other===car)return false;
-              if(other.turn&&Math.hypot(other.x-mergeX,other.z-mergeZ)<16)return true;
-              if(!other.axis||Math.abs(other.z-mergeZ)>2.8)return false;
+            let blocked=false;
+            for(const other of index.range(1,mergeZ,-16,16,mergeX-24,mergeX+24)){
+              if(other===car)continue;
+              if(other.turn&&Math.hypot(other.x-mergeX,other.z-mergeZ)<16){blocked=true;break;}
+              if(!other.axis||Math.abs(other.z-mergeZ)>2.8)continue;
               const gap=(other.x-mergeX)*car.dir;
-              return gap>-24&&gap<14;
-            });
+              if(gap>-24&&gap<14){blocked=true;break;}
+            }
             if(blocked){car.speed=0;car.waiting=true;car.stoppedForJunction=false;continue;}
             car.turn={...turn,angle:0};
           }

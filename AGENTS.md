@@ -3,6 +3,13 @@
 **Never install anything without the user's explicit prior consent for that specific installation.**
 This includes commands and setup scripts that install software or dependencies automatically.
 
+# Running Neon City
+
+Use `./start.py` to start the app, `./stop.py` to stop it, and `./is-running.py`
+to check its status. Let the scripts manage the process and PID file. Launching
+`app.py` directly bypasses that workflow. If startup requires an installation,
+ask for consent under the installation rule above.
+
 # In-game messages
 
 Only introduce in-game messages when the user explicitly requests them.
