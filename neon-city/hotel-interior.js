@@ -32,9 +32,10 @@ import {drawCylinder,drawRod,drawStaff,facingAcrossCounter,facingDoorway,facingN
 // stands behind a desk in the north-west corner, reached round its east end.
 // Keep the back edge of the marble top at its original position.
 const deskFront=13.25-BOOKSHOP.counter.d;
+const wallRailBottom=1.2;
 export const HOTEL={width:20,depth:16,height:7,
   door:{x:10,z:0,halfWidth:1.2},spawn:{x:10,z:1.8,angle:0},
-  desk:{x:0,z:deskFront,w:8,d:BOOKSHOP.counter.d,height:BOOKSHOP.counter.height},
+  desk:{x:0,z:deskFront,w:8,d:BOOKSHOP.counter.d,height:wallRailBottom},
   receptionist:{x:3.6,z:14.4,radius:BOOKSHOP.bookseller.radius},keys:{x:1.2,z:15.7,w:5,d:.3},
   sofa:{x:.3,z:4.6,w:1,d:3.4},
   stairs:{x:16.4,z:3.5,w:3.6,steps:16,rise:.25,run:.5},
@@ -90,13 +91,18 @@ export function hotelWallClearance(along,center,halfWidth,projection){
 // A robot walking out is in the way, as people are in the pub.
 export function moveInHotel(player,dx,dz,walker,hotel={}){
   const radius=.3,{stairs:s}=HOTEL,point=new Vector2();
+  let bumpedClerk=false;
   const clear=(x,z)=>{
     point.set(x,z);
     const end={x,z},clerk=hotelReceptionistPosition(hotel);
-    return lobbyBounds.containsPoint(point)&&!lobbyFurniture.some(box=>box.distanceToPoint(point)<radius)&&
-      !HOTEL.palms.some(p=>hotelPersonBlocks(player,end,p,p.radius+radius))&&
-      !hotelPersonBlocks(player,end,clerk,HOTEL.receptionist.radius+radius)&&!hotelPersonBlocks(player,end,walker)&&
-      !(z>s.z-.02&&Math.abs(x-s.x)<radius);
+    if(!lobbyBounds.containsPoint(point)||lobbyFurniture.some(box=>box.distanceToPoint(point)<radius)||
+      HOTEL.palms.some(p=>hotelPersonBlocks(player,end,p,p.radius+radius))||
+      (z>s.z-.02&&Math.abs(x-s.x)<radius))return false;
+    if(hotelPersonBlocks(player,end,clerk,HOTEL.receptionist.radius+radius)){
+      bumpedClerk=true;
+      return false;
+    }
+    return !hotelPersonBlocks(player,end,walker);
   };
   stepHotelMovement(dx,dz,.15,(stepX,stepZ)=>{
     const x=player.x+stepX;
@@ -106,6 +112,7 @@ export function moveInHotel(player,dx,dz,walker,hotel={}){
     const z=Math.min(player.z+stepZ,limit(player.x));
     if(stepZ&&clear(player.x,z))player.z=z;
   });
+  return bumpedClerk;
 }
 // The street doors are the glazed pair in the middle of the hotel's
 // street-facing facade, as drawn on its wall texture.
@@ -386,8 +393,8 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
     const n=Math.ceil(Math.hypot(x1-x0,z1-z0));
     for(let i=0;i<n;i++){
       const a=i/n,b=(i+1)/n,p=(t,y)=>({x:x0+(x1-x0)*t,y,z:z0+(z1-z0)*t});
-      face([p(a,0),p(b,0),p(b,1.2),p(a,1.2)],look.panel);
-      face([p(a,1.2),p(b,1.2),p(b,1.28),p(a,1.28)],look.metal);
+      face([p(a,0),p(b,0),p(b,wallRailBottom),p(a,wallRailBottom)],look.panel);
+      face([p(a,wallRailBottom),p(b,wallRailBottom),p(b,1.28),p(a,1.28)],look.metal);
       face([p(a,1.28),p(b,1.28),p(b,H),p(a,H)],look.wall);
     }
   };
