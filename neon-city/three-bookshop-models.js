@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {BOOKSHOP,BOOKSHOP_WINDOW_PANES,BOOK_CATEGORIES} from './midnite-interior.js';
-import {drawTill} from './three-till.js';
 
 export function createBookshopRoomGeometry(){
   const model=createModel(),{box,quad,panel,cylinder}=model;
@@ -89,7 +88,7 @@ export function createBookshopRoomGeometry(){
 
   box(counter.x+.05,0,counter.z+.05,4.1,.99,.76,'#614733');
   box(counter.x,.99,counter.z,counter.w,.09,counter.d,'#ad8756');
-  drawTill(box,BOOKSHOP.till.x-.38,counter.height,BOOKSHOP.till.z-.275);
+  BOOKSHOP.till.draw(box,counter.height);
   box(BOOKSHOP.deskBook.x-.325,counter.height,BOOKSHOP.deskBook.z-.225,.65,.15,.45,'#8e6178');
 
   for(const chair of chairs){

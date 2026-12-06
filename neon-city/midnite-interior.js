@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {Till} from './three-till.js';
 import {COUNTER_DEPTH,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
 import {facingDoorway,facingNearest,facingAcrossCounter,BARTENDER_REPLY} from './pub-interior.js';
@@ -28,7 +29,7 @@ export const BOOKSHOP={width:18,depth:18,height:4.5,door:{x:9,z:0,height:3},spaw
   tables:[{x:7,z:6,w:3,d:1.8},{x:7,z:11,w:3,d:1.8}],
   windowShelves:[{x:1,z:.1,w:6,d:.6},{x:11,z:.1,w:6,d:.6}],
   counter:{x:13.85,z:15.25,w:4.15,d:COUNTER_DEPTH,height:1.08},bookseller:{x:15.5,z:17.25,radius:CLERK_RADIUS,height:CLERK_HEIGHT},
-  till:{x:14.525,z:15.675,radius:.38,reach:1.5},
+  till:Object.assign(new Till(14.525,15.675),{reach:1.5}),
   deskBook:{x:16.7,z:15.8,radius:.35,reach:1.5},
   backpack:{x:17.5,z:17.5,radius:.35,reach:1.2},
   // Turn the upholstered backs into the two front corners. The outer back

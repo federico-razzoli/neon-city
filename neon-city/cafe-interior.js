@@ -3,7 +3,7 @@ import {PUB,BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject
 
 import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,facingBlueNoteSink,facingToilet,tapVolume} from './lavatory.js';
 import {TAKEN} from './inventory.js';
-import {drawTill} from './three-till.js';
+import {Till} from './three-till.js';
 
 export const CAFE={
   width:9,depth:8,door:{x:7.25,z:0},spawn:{x:7.25,z:1,angle:-.28},
@@ -126,7 +126,7 @@ const backbar={x:.35,z:CAFE.depth-.7,w:5.65,d:.7};
 export const coffees=['AN ESPRESSO','AN AMERICANO','A CAPPUCCINO'];
 export const pastries=['A PLAIN CROISSANT','AN ALMOND CROISSANT','A PAN AU CHOCOLAT'];
 export const cafeHome={x:4.25,z:CAFE.barZ+1.62,radius:PUB.bartender.radius};
-const till={x:CAFE.width-.22-.38,z:CAFE.barZ+.16+.275,radius:.38*cafeFixtureScale};
+const till=new Till(CAFE.width-.60,CAFE.barZ+.435);
 
 const tissue={id:'tissue',name:'TISSUE',description:'A PAPER TISSUE.'};
 export function takeCafeTissue(player,inventory){
@@ -294,7 +294,7 @@ export function drawCafeRoom({box,face,quad}){
   // Model each fixture around its own centre on the countertop.
   const fixtureBox=(cx,cz)=>(x,y,z,w,h,d,...colors)=>
     box(cx+x*scale,CAFE.counterHeight+y*scale,cz+z*scale,w*scale,h*scale,d*scale,...colors);
-  drawTill(fixtureBox(till.x,till.z),-.38,0,-.275);
+  till.draw(box,CAFE.counterHeight);
   const caseBox=fixtureBox(pastryCase.centerX,pastryCase.centerZ);
   const caseFace=(points,color)=>face(points.map(({x,y,z})=>({
     x:pastryCase.centerX+x*scale,y:CAFE.counterHeight+y*scale,z:pastryCase.centerZ+z*scale

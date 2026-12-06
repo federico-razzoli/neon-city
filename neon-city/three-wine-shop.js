@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
-import {drawTill} from './three-till.js';
+import {Till} from './three-till.js';
 import {wineShopSpawn} from './wine-shop.js';
 
 export function createThreeWineShopScene(){
@@ -118,9 +118,10 @@ export function createThreeWineShopScene(){
       place(emblem,5.577,.505,z+.395,1,1,1,ivory);
       place(fill,5.574,.505,z+.395,1,1,1,'#772c42');
     }
-    const till=new THREE.Box3();
-    drawTill((x,y,z,w,h,d,color)=>till.union(box(5.66+z,y,3.07+x,d,h,w,color)),0,1.08,0);
-    target(till,'desk',.045);
+    const till=new Till(5.935,3.45,'-x');
+    const tillBounds=new THREE.Box3();
+    till.draw((...args)=>tillBounds.union(box(...args)),1.08);
+    target(tillBounds,'desk',.045);
     target(bottle(5.91,1.08,.48,0),'desk',.11);
     const glassX=5.85,glassZ=.10;
     place(cylinder,glassX,1.088,glassZ,.11,.016,.11,'#d0dfdb');

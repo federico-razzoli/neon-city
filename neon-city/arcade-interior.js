@@ -19,7 +19,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {arcadeTokens} from './inventory.js?v=arcade-tokens-2';
 import {facesEntrance} from './entrances.js';
-import {drawTill} from './three-till.js';
+import {Till} from './three-till.js';
 import {PUB,facingAcrossCounter,facingDoorway,facingNearest,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
 
 // Anchor the shallower desk to the original back edge of its countertop.
@@ -37,7 +37,7 @@ export const ARCADE={width:18,depth:17,height:4.5,door:{x:10.3,z:0},spawn:{x:10.
   bridgeChairs:[0,1,2].map(i=>({x:13.25+i*1.7,z:2.05,radius:.38,angle:Math.PI})),
   desk,attendant:{x:14.5,z:15.8,radius:PUB.bartender.radius},
   // The cash register and the tray of coins drawn on the desk.
-  deskThings:[{x:12.65,z:desk.z+desk.d/2,radius:.4},{x:15.8,z:desk.z+desk.d/2,radius:.4*trayScale}],
+  deskThings:[new Till(12.65,desk.z+desk.d/2),{x:15.8,z:desk.z+desk.d/2,radius:.4*trayScale}],
   cabinets:[...Array.from({length:5},(_,i)=>({x:.5+i*1.7,z:15,w:1.5,d:1.5})),
     ...Array.from({length:5},(_,i)=>({x:.5+i*1.7,z:8.5,w:1.5,d:1.5}))],
   pinballs:[{x:16.25,z:7,w:1.5,d:2.7}]};
@@ -253,7 +253,7 @@ export function drawArcadeInterior({face,quad,box}){
   label('TOKENS',b.x+(b.w-24*pixel)/2,(bodyHeight-5*pixel)/2,front-.03,pixel,'#ffdf89');
   drawCounterClerk({face,box},ARCADE.attendant,BLONDE_RECEPTIONIST);
   const [till,tray]=ARCADE.deskThings;
-  drawTill(box,till.x-.38,b.height,till.z-.275);
+  till.draw(box,b.height);
   const trayHeight=.06*trayScale;
   box(tray.x-tray.radius,b.height,tray.z-.25*trayScale,2*tray.radius,trayHeight,.5*trayScale,'#242437');
   for(let i=0;i<4;i++){

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {Till} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
 import {PUB,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js?v=bar-taps-1';
 
@@ -18,7 +19,7 @@ export const counterOverhang=.05,stairWallThickness=.10;
 export const counter={x:0,z:counterRear-counterDepth-counterOverhang,w:6.4,d:counterDepth};
 export const clerk={x:3.55,z:counter.z+1.5,radius:PUB.bartender.radius};
 export const records={x:counter.x+counter.w-.60,z:counter.z+.495,radius:.35*checkoutScale};
-export const till={x:counter.x+.74,z:counter.z+.425,radius:.38*checkoutScale};
+export const till=new Till(counter.x+.74,counter.z+.425);
 export function blueNoteReply(player){
   if(player.blueLevel===2){
     if(facingCounterObject(player,shopCat))return catState.pet()?'PURR PURR':null;
@@ -80,6 +81,7 @@ export function facingFakeDoor(player,venue,spatial){
   return near<=far;
 }
 export const computerDesk={x:0,z:counterRear-counterDepth,w:5.5,d:counterDepth};
+export const computerTill=new Till(computerDesk.x+.88,computerDesk.z+.435);
 export const computerClerk={x:3.3,z:computerDesk.z+1.5};
 export const computerDisplays=[
   {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
@@ -96,7 +98,7 @@ export function facingBlueNoteToilet(player){
 }
 export const instrumentDesk={x:0,z:counterRear-counterDepth-counterOverhang,w:7,d:counterDepth};
 export const instrumentClerk={x:4,z:instrumentDesk.z+1.5,radius:PUB.bartender.radius};
-export const instrumentTill={x:instrumentDesk.x+.74,z:instrumentDesk.z+.475,radius:.38*checkoutScale};
+export const instrumentTill=new Till(instrumentDesk.x+.74,instrumentDesk.z+.475);
 export const shopCat={x:instrumentDesk.x+instrumentDesk.w-.48,z:instrumentDesk.z+.45,radius:.38};
 export const catState=createCatState();
 export const keyboardTables=[3,8].map(x=>({x,z:4,w:2.7,d:.85}));

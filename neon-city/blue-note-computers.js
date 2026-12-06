@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {CLERK_HEIGHT} from './counter-dimensions.js';
-import {checkoutScale,modelAt,computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
+import {computerTill,modelAt,computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
 import {drawRod,drawCylinder} from './pub-interior.js?v=bar-taps-1';
-import {drawTill} from './three-till.js';
 
 const cabinet='#253b50',top='#61949b',brass='#d7a268',ink='#262632';
 const jacketColors=['#da7756','#ddaf55','#659da7','#a16d99','#7985b4'];
@@ -228,7 +227,7 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
       }
     }
   }
-  drawTill(modelAt(box,face,computerDesk.x+.88,shelf,computerDesk.z+.435,checkoutScale).box,-.38,0,-.275);
+  computerTill.draw(box,shelf);
   drawClerk(box,face);
   const sign=panel(640,320,'#17222c',g=>{
     g.textAlign='center';g.lineJoin='round';

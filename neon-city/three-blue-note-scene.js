@@ -9,7 +9,6 @@ import {CLERK_HEIGHT} from './counter-dimensions.js';
 import {checkoutScale,modelAt,till,records,fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
-import {drawTill} from './three-till.js';
 import {drawComputerShop} from './blue-note-computers.js';
 
 
@@ -350,7 +349,7 @@ function drawInstrumentShop({box,quad,face}){
   const {x,z,w,d}=instrumentDesk;
   box(x,floor,z,w,counterBaseHeight,d,cabinet);
   box(x,floor+counterBaseHeight,z-counterOverhang,w+counterOverhang,countertopThickness,d+2*counterOverhang,trim,surface);
-  drawTill(modelAt(box,face,instrumentTill.x,floor+fixtureTop,instrumentTill.z,checkoutScale).box,-.38,0,-.275);
+  instrumentTill.draw(box,floor+fixtureTop);
   drawDora(box,face);
 }
 function drawRoom({box,quad,face}){
@@ -460,7 +459,7 @@ function drawRoom({box,quad,face}){
   box(x,0,z,w,counterBaseHeight,d,cabinet);
   box(x,counterBaseHeight,z-counterOverhang,w+.06,countertopThickness,d+2*counterOverhang,surface);
   for(let i=0;i<6;i++)box(x+.1+i*w/6,.12,z-.016,w/6-.17,.74,.016,'#39566c');
-  drawTill(modelAt(box,face,till.x,fixtureTop,till.z,checkoutScale).box,-.38,0,-.275);
+  till.draw(box,fixtureTop);
   const stack=modelAt(box,face,records.x,fixtureTop,records.z,checkoutScale);
   const recordColors=['#bd404f','#438f98','#9975b0','#dba249'];
   recordColors.forEach((color,i)=>{

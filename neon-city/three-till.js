@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Shop till shared by the Blue Note counters and the bookshop counter. The
-// corner (x, z) sits .38 and .275 short of the till's centre; y is the
-// countertop. The screen faces the customer side (lower z).
-export function drawTill(box,x,y,z){
-  box(x,y,z,.76,.17,.55,'#485154');
-  box(x+.06,y+.17,z+.24,.64,.30,.18,'#273438');
-  box(x+.12,y+.29,z+.23,.52,.12,.025,'#a1c3a1');
+// WINES model, measured from the centre of the base on the countertop.
+const parts=[
+  [-.38,0,-.275,.76,.17,.55,'#485154'],
+  [-.32,.17,-.035,.64,.30,.18,'#273438'],
+  [-.26,.29,-.045,.52,.12,.025,'#a1c3a1']
+];
+
+export class Till{
+  constructor(x,z,facing='-z'){
+    this.x=x;
+    this.z=z;
+    this.facing=facing;
+    this.radius=.38;
+  }
+  draw(box,counterHeight){
+    for(const [dx,dy,dz,w,h,d,color] of parts){
+      if(this.facing==='-x')box(this.x+dz,counterHeight+dy,this.z-dx-w,d,h,w,color);
+      else box(this.x+dx,counterHeight+dy,this.z+dz,w,h,d,color);
+    }
+  }
 }
