@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear,cafeBartenderClearance,cafeBartender,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
 
-import {cafeSignClosed,reopenCafeSign,signOffset} from './cafe-door-sign.js';
+import {cafeSignClosed,reopenCafeSign,turnCafeSign,signOffset} from './cafe-door-sign.js';
 
 import {register} from './register.js';
 
@@ -10,7 +10,7 @@ const pickupDelay=3;
 const insideGap={x:.49,z:cafeHome.z},outsideGap={x:.49,z:3.45};
 
 const names={'cafe-bob':'NIAMH','cafe-puffs':'NAOMI','cafe-oxford':'EDGAR'};
-const afterOffice=['WOW...','IT WAS... GREAT.','I GUESS WE SHOULD OPEN THE BAR AGAIN.'];
+const afterOffice=['WOW...','IT WAS... GREAT.','I GUESS I SHOULD OPEN THE CAFE AGAIN.'];
 
 // Search the walkable floor for a spot within arm's reach of the tissue.
 function pathToTissue(tissue){
@@ -39,6 +39,7 @@ export class CafeService {
     this.name=venue?names[cafeBartender(venue)]:null;
     const prefix='CAFE_'+this.name;
     this.events={introduced:prefix+'_INTRODUCED',complimented:prefix+'_COMPLIMENTED',
+      breakfast:prefix+'_BREAKFAST_RECEIVED',tissue:prefix+'_TISSUE_APOLOGY_DUE',sign:prefix+'_SIGN_APOLOGY_DUE',
       invited:prefix+'_OFFICE_INVITATION',completed:prefix+'_OFFICE_ENCOUNTER'};
     this.chunk=chunk;
     this.room=room;
@@ -75,6 +76,19 @@ export class CafeService {
   returnToBar(arrive){
     this.route.push(outsideGap,insideGap,{...cafeHome,rotation:0,arrive});
   }
+  tissueDropped(){register[this.events.tissue]=true;}
+  get personalTopicsAvailable(){
+    const {breakfast,tissue,sign}=this.events;
+    return !!register[breakfast]&&!register[tissue]&&!register[sign];
+  }
+  get keepsSignClosed(){
+    return !!register[this.events.complimented]&&!register[this.events.completed];
+  }
+  turnSign(player){
+    if(!turnCafeSign(player,this.venue,CAFE.door))return false;
+    if(!this.keepsSignClosed)register[this.events.sign]=true;
+    return true;
+  }
   reopenSign(){
     const signX=CAFE.door.x-signOffset;
     const aisle={x:signX-.48,z:outsideGap.z};
@@ -94,16 +108,13 @@ export class CafeService {
       player.angle=Math.atan2(this.bartender.x-player.x,this.bartender.z-player.z);
       return true;
     }
-    if(this.encounter==='after'){
-      const line=afterOffice[this.lineIndex++];
-      if(this.lineIndex===afterOffice.length){
-        this.encounter=null;
-        this.reopenSign();
-      }
+    if(this.afterOfficeLine!=null){
+      const line=afterOffice[this.afterOfficeLine++];
+      if(this.afterOfficeLine===afterOffice.length)this.afterOfficeLine=null;
       return line;
     }
     if(this.encounter)return true;
-    if(!register[this.events.complimented]||
+    if(!this.personalTopicsAvailable||!register[this.events.complimented]||
       register[this.events.invited]||!cafeSignClosed(this.venue))return false;
     register[this.events.invited]=true;
     this.encounter='invited';
@@ -134,8 +145,8 @@ export class CafeService {
       if(this.heartAge>=1.6){
         Object.assign(player,cafeStaffDoorFront);
         Object.assign(this.bartender,cafeHome,{rotation:0});
-        this.encounter='after';
-        this.lineIndex=0;
+        this.encounter=null;
+        this.afterOfficeLine=0;
         register[this.events.completed]=true;
       }
       return;
@@ -144,7 +155,7 @@ export class CafeService {
       this.walkToDesk();
     }
     if(this.encounter&&!this.route.length)return;
-    if(!this.route.length&&!this.talking&&this.venue&&(!register[this.events.complimented]||register[this.events.completed])&&cafeSignClosed(this.venue)){
+    if(!this.route.length&&!this.talking&&this.venue&&this.afterOfficeLine==null&&!this.keepsSignClosed&&cafeSignClosed(this.venue)){
       this.reopenSign();
     }
     if(!this.route.length&&!this.talking){
@@ -218,17 +229,25 @@ export class CafeService {
           this.carrying=null;
           this.orderInProgress=false;
           this.meals.push({coffee,pastry,table,age:0});
+          register[this.events.breakfast]=true;
           this.returnToBar();
         }});
         return ['JUST A MINUTE, PLEASE.'];
       }};
       return option;
     });
-    const {introduced,complimented}=this.events;
+    const {introduced,complimented,tissue,sign}=this.events;
+    const personal=()=>this.personalTopicsAvailable;
+    const apology=(ask,event)=>({ask,needs:event,answer:()=>{
+      delete register[event];
+      return ["IT'S OK."];
+    }});
     const options=[
-      {ask:'HI!',answer:['HELLO THERE!']},
-      {ask:"WHAT'S YOUR NAME?",unless:introduced,answer:[{say:`MY NAME? I'M ${this.name}...`,sets:introduced}]},
-      {ask:`YOUR EYES ARE BEAUTIFUL, ${this.name}.`,needs:introduced,unless:complimented,
+      {ask:'HI!',marks:'greeted',answer:['HI, SWEETIE!']},
+      apology('SORRY FOR DROPPING A TISSUE ON THE FLOOR.',tissue),
+      apology('SORRY FOR PLAYING WITH THE SIGN.',sign),
+      {ask:"WHAT'S YOUR NAME?",visible:personal,needsMarks:['greeted'],unless:introduced,answer:[{say:`MY NAME? I'M ${this.name}...`,sets:introduced}]},
+      {ask:`YOUR EYES ARE BEAUTIFUL, ${this.name}.`,visible:personal,needsMarks:['greeted'],needs:introduced,unless:complimented,
         answer:[{say:"THANK YOU. YOU DON'T SAY THAT TO ANYONE, DO YOU?",sets:complimented}]},
       {ask:"I'M READY TO ORDER.",answer:['WOULD YOU LIKE SOME COFFEE?'],next:1},
       {ask:'BYE!',answer:['SEE YOU LATER!'],ends:true}];

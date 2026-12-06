@@ -205,7 +205,7 @@ export class StaffTalk{
       const response=resolve(this.gifts[item.id])??resolve(this.gifts.any)??['NO, THANK YOU.'];
       return {ask:item.name,...(Array.isArray(response)?{answer:response}:response)};
     }),{ask:'BACK',action:'back'}];
-    const options=this.blocks[this.block].filter(option=>(option.needs==null||option.needs in this.record)&&(option.unless==null||!(option.unless in this.record))&&(option.needsMarks??[]).every(mark=>this.marks.has(mark)));
+    const options=this.blocks[this.block].filter(option=>(!option.visible||option.visible())&&(option.needs==null||option.needs in this.record)&&(option.unless==null||!(option.unless in this.record))&&(option.needsMarks??[]).every(mark=>this.marks.has(mark)));
     const giveRule=this.blocks[this.block].giveAfter;
     return this.inventory&&this.blocks[this.block].allowGifts!==false&&(!giveRule||this.record[giveRule])?[...options,{ask:'GIVE',action:'give',separator:true}]:options;
   }
