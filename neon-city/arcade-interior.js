@@ -19,7 +19,13 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {arcadeTokens} from './inventory.js?v=arcade-tokens-2';
 import {facesEntrance} from './entrances.js';
-import {facingAcrossCounter,facingDoorway,facingNearest,drawStaff,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=court-shoes-1';
+import {drawTill} from './three-till.js';
+import {PUB,facingAcrossCounter,facingDoorway,facingNearest,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
+
+// Anchor the shallower desk to the original back edge of its countertop.
+const desk={x:11.5,z:15.18-PUB.bar.d,w:6.5,d:PUB.bar.d,height:PUB.bar.height};
+// Keep the tray and its contents proportional to the original 1.46-deep countertop.
+const trayScale=desk.d/1.46;
 
 // The room runs a metre deeper than the bridge console needs, so its chairs
 // leave the aisle behind them as wide as before.
@@ -29,9 +35,9 @@ export const ARCADE={width:18,depth:17,height:4.5,door:{x:10.3,z:0},spawn:{x:10.
   bridgeConsole:{x:12.4,z:.15,w:5.1,d:1.25},
   // One swivel chair per station, seated facing the console.
   bridgeChairs:[0,1,2].map(i=>({x:13.25+i*1.7,z:2.05,radius:.38,angle:Math.PI})),
-  desk:{x:11.5,z:13.8,w:6.5,d:1.3},attendant:{x:14.5,z:15.8,radius:.55},
+  desk,attendant:{x:14.5,z:15.8,radius:PUB.bartender.radius},
   // The cash register and the tray of coins drawn on the desk.
-  deskThings:[{x:12.65,z:14.3,radius:.4},{x:15.8,z:14.25,radius:.4}],
+  deskThings:[{x:12.65,z:desk.z+desk.d/2,radius:.4},{x:15.8,z:desk.z+desk.d/2,radius:.4*trayScale}],
   cabinets:[...Array.from({length:5},(_,i)=>({x:.5+i*1.7,z:15,w:1.5,d:1.5})),
     ...Array.from({length:5},(_,i)=>({x:.5+i*1.7,z:8.5,w:1.5,d:1.5}))],
   pinballs:[{x:16.25,z:7,w:1.5,d:2.7}]};
@@ -239,14 +245,21 @@ export function drawArcadeInterior({face,quad,box}){
     for(let j=0;j<5;j++)panel(x+.2+j*.23,1.87,z+d-.24,.12,.19,'#ffdf80');
     box(x+w-.12,1.01,z-.12,.08,.08,.16,'#d5d7dc');
   }
-  const b=ARCADE.desk;
-  box(b.x,0,b.z,b.w,1.2,b.d,'#353148');box(b.x,1.2,b.z-.08,b.w,.14,b.d+.16,'#ad78ab');
-  panel(b.x+.2,.25,b.z-.02,b.w-.4,.72,'#20263b');label('TOKENS',b.x+(b.w-2.88)/2,.45,b.z-.03,.12,'#ffdf89');
-  drawStaff({face,box},ARCADE.attendant,BLONDE_RECEPTIONIST);
-  // Cash register and trays of coins on the token desk (see ARCADE.deskThings).
-  box(12.3,1.34,b.z+.2,.7,.3,.55,'#a8a8b8');box(12.4,1.64,b.z+.45,.5,.22,.17,'#34394c');panel(12.45,1.7,b.z+.44,.4,.1,'#a0eac7');
-  box(15.4,1.34,b.z+.2,.8,.06,.5,'#242437');
-  for(let i=0;i<4;i++)drawCylinder(face,15.53+i*.17,1.4,b.z+.4,.065,.035*(i+1),'#d6b975');
+  const b=ARCADE.desk,bodyHeight=b.height-.14,front=b.z+.08;
+  box(b.x,0,front,b.w,bodyHeight,b.d-.16,'#353148');
+  box(b.x,bodyHeight,b.z,b.w,.14,b.d,'#ad78ab');
+  const signHeight=bodyHeight*.6,pixel=bodyHeight*.1;
+  panel(b.x+.2,(bodyHeight-signHeight)/2,front-.02,b.w-.4,signHeight,'#20263b');
+  label('TOKENS',b.x+(b.w-24*pixel)/2,(bodyHeight-5*pixel)/2,front-.03,pixel,'#ffdf89');
+  drawCounterClerk({face,box},ARCADE.attendant,BLONDE_RECEPTIONIST);
+  const [till,tray]=ARCADE.deskThings;
+  drawTill(box,till.x-.38,b.height,till.z-.275);
+  const trayHeight=.06*trayScale;
+  box(tray.x-tray.radius,b.height,tray.z-.25*trayScale,2*tray.radius,trayHeight,.5*trayScale,'#242437');
+  for(let i=0;i<4;i++){
+    const coinX=tray.x+(i-1.5)*.17*trayScale;
+    drawCylinder(face,coinX,b.height+trayHeight,tray.z,.065*trayScale,.035*(i+1)*trayScale,'#d6b975');
+  }
   // A decorative original-series bridge station faces the pinball aisle.
   // Raised grey surround, red fascia and black sloping control surfaces.
   const console=ARCADE.bridgeConsole;
