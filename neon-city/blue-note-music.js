@@ -2,47 +2,15 @@
 import {MusicLoop} from './music-loop.js?v=visit-buffer-1';
 import {addSound,drumKit} from './pub-music.js?v=shared-instruments-1';
 
-const track={beat:60/94,roots:[40,40,40,40,45,45,40,40,47,45,40,47]};
+import {pluck,rockSnare} from './rock-instruments.js';
 
-// A picked string travelling around a delay line. The pick position sets its
-// harmonic notches, and each trip around the string loses some treble.
-function pluck(rate,note,seconds,{muted=false,bass=false}={}){
-  const period=rate/(440*2**((note-69)/12));
-  const length=Math.ceil(period)+2,line=new Float32Array(length);
-  for(let i=0;i<length;i++){
-    const x=(i%period)/period;
-    line[i]=(x<.18?x/.18:(1-x)/.82)-.5;
-  }
-  const clip=new Float32Array(Math.ceil(seconds*rate));
-  const delay=period-.5;
-  let head=0,previous=0,cabinet=0;
-  for(let i=0;i<clip.length;i++){
-    const t=i/rate;
-    const pos=(head-delay+length)%length,index=Math.floor(pos),fraction=pos-index;
-    const string=line[index]+fraction*(line[(index+1)%length]-line[index]);
-    line[head]=(string+previous)*.4995;
-    previous=string;head=(head+1)%length;
-    const decay=Math.exp(-t*(muted?18:bass?3.6:1.7));
-    const amp=Math.tanh(string*decay*(bass?2.2:5.8));
-    cabinet+=(bass?.13:.42)*(amp-cabinet);
-    clip[i]=cabinet*Math.min(1,i/(rate*.002),(clip.length-i)/(rate*.026));
-  }
-  return clip;
-}
+const track={beat:60/94,roots:[40,40,40,40,45,45,40,40,47,45,40,47]};
 
 // Syncopated rhythm guitar, with stops before the backbeat.
 const riff=[[0,0,.77],[1.5,0,.23],[2,3,.38],[2.5,5,.72]];
 function renderBand({beat,roots},rate,samples){
   const kit=drumKit(rate),notes=new Map();
-  const snare=new Float32Array(Math.ceil(rate*.22));
-  let seed=241,previous=0;
-  for(let i=0;i<snare.length;i++){
-    const t=i/rate;
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const noise=seed/2147483648-1;
-    snare[i]=.53*(noise-.52*previous)*Math.exp(-21*t)+.38*Math.sin(2*Math.PI*187*t)*Math.exp(-35*t);
-    previous=noise;
-  }
+  const snare=rockSnare(rate);
   function play(time,note,beats,level,muted=false,bass=false){
     const key=[note,beats,muted,bass].join('/');
     if(!notes.has(key))notes.set(key,pluck(rate,note,beats*beat,{muted,bass}));
