@@ -5,32 +5,83 @@ import {drawRod,drawCylinder} from './pub-interior.js?v=bar-taps-1';
 
 const cabinet='#253b50',top='#61949b',brass='#d7a268',ink='#262632';
 const jacketColors=['#da7756','#ddaf55','#659da7','#a16d99','#7985b4'];
+const computerWidths=[.88,.64,.68,.88,.80,.94];
+const computerRow=[0,1,2,3,0,1,2,3,4,5];
+const screenHeight=.38,crtScale=(screenHeight*4/3)/.60,crtWidth=.80*crtScale;
+
+function drawNewComputer(block,kind){
+  const allInOne=kind===4,w=computerWidths[kind];
+  const shell=allInOne?'#d5c6a7':'#4a505d';
+  const keyColor=allInOne?'#a79b89':'#c4c4ba';
+  const deck=allInOne?.055:.095;
+  block(-w/2,0,.03,w,deck,allInOne?.275:.44,shell);
+  for(let row=0;row<4;row++){
+    for(let col=0;col<12;col++)
+      block(-.365+col*.061+(row%2)*.012,deck,.095+row*.048,.052,.019,.038,keyColor);
+  }
+  block(-.19,deck,.045,.38,.018,.034,keyColor);
+  if(allInOne){
+    // A compact upright computer with the disk drive built into its chin.
+    block(-.29,0,.40,.58,.045,.46,'#796e5e');
+    block(-.33,.045,.36,.66,.70,.36,shell);
+    block(-.29,.08,.72,.58,.62,.20,'#b9ab90');
+    block(-.28,.252,.351,.56,.432,.014,'#796e5e');
+    block(-.245,.284,.342,.49,.3675,.012,'#9caea4');
+    block(-.245,.618,.337,.49,.022,.008,'#e0e2d0');
+    block(-.176,.404,.336,.276,.161,.008,'#454d52');
+    block(-.166,.414,.331,.256,.125,.008,'#dde0ce');
+    block(-.20,.135,.351,.065,.04,.012,'#9d6051');
+    block(.012,.134,.35,.24,.028,.014,ink);
+  }else{
+    // A wide keyboard micro with a separate color monitor and function keys.
+    block(-w/2,deck,.29,w,.055,.18,shell);
+    for(let i=0;i<5;i++)block(-.35+i*.12,.15,.31,.085,.02,.047,'#ba8262');
+    block(-.21,0,.59,.42,.075,.27,'#363a40');
+    block(-.37,.075,.50,.74,.54,.29,'#aaa9a1');
+    block(-.29,.12,.79,.58,.44,.15,'#92938f');
+    block(-.315,.116,.49,.63,.456,.018,'#41434b');
+    block(-.26,.149,.48,.52,.39,.016,'#29305a');
+    // Pixel-art sunset on the monitor.
+    block(.095,.38,.474,.095,.079,.008,'#e4ac72');
+    for(let col=0;col<16;col++){
+      const h=.05+.019*Math.abs(5-col%10);
+      block(-.26+col*.0325,.149,.473,.0325,h,.009,'#847bad');
+    }
+  }
+}
 
 function computerBench(block,kind){
+  if(kind>=4){drawNewComputer(block,kind);return;}
   const shell=['#c2a883','#b9b7ae','#242431','#e1dfcc'][kind];
   // The deep CRT sits behind the machine, with a front bezel and phosphor raster.
-  block(-.32,.0,.50,.64,.07,.35,ink);
-  block(-.40,.07,.48,.80,.57,.44,shell);
-  block(-.345,.125,.467,.69,.455,.018,'#41434a');
-  block(-.30,.16,.454,.60,.38,.018,kind===3?'#19342b':'#20283e');
+  const crtPart=(x,y,z,w,h,d,color)=>{
+    block(x*crtScale,y,z,w*crtScale,h,d,color);
+  };
+  crtPart(-.32,.0,.50,.64,.07,.35,ink);
+  const caseWidth=crtWidth;
+  const bezelWidth=.69*crtScale;
+  block(-caseWidth/2,.07,.48,caseWidth,.57,.44,shell);
+  block(-bezelWidth/2,.125,.467,bezelWidth,.455,.018,'#41434a');
+  crtPart(-.30,.16,.454,.60,screenHeight,.018,kind===3?'#19342b':'#20283e');
   const phosphor=kind===3?'#8dc18b':'#919bd0';
   if(kind===1){
-    block(-.30,.16,.448,.60,.04,.008,'#967049');
-    for(const [x,y] of [[-.19,.30],[.07,.35],[.16,.35]])block(x,y,.448,.08,.035,.008,'#cb9049');
-    block(-.08,.20,.447,.035,.06,.009,'#d97a68');
+    crtPart(-.30,.16,.448,.60,.04,.008,'#967049');
+    for(const [x,y] of [[-.19,.30],[.07,.35],[.16,.35]])crtPart(x,y,.448,.08,.035,.008,'#cb9049');
+    crtPart(-.08,.20,.447,.035,.06,.009,'#d97a68');
   }else{
-    for(let row=0;row<4;row++)block(-.26,.475-row*.048,.448,.18+(row%3)*.1,.014,.008,phosphor);
+    for(let row=0;row<4;row++)crtPart(-.26,.475-row*.048,.448,.18+(row%3)*.1,.014,.008,phosphor);
   }
   if(kind===1){
     // Two-tone front-loading console, dark controller ports and cartridge flap.
-    block(-.32,0,.08,.64,.10,.36,'#595963');
-    block(-.32,.10,.08,.64,.15,.36,shell);
+    const w=computerWidths[kind];
+    block(-w/2,0,.08,w,.10,.36,'#595963');
+    block(-w/2,.10,.08,w,.15,.36,shell);
     block(-.28,.16,.072,.37,.068,.012,'#686872');
     block(.15,.105,.07,.085,.14,.375,ink);
     for(const x of [.12,.23])block(x,.035,.069,.072,.035,.015,'#171921');
     return;
   }
-  const w=kind===2?.68:.88;
+  const w=computerWidths[kind];
   block(-w/2,0,.035,w,.09,.39,shell);
   block(-w/2,.09,.23,w,kind===0?.085:.045,.195,shell);
   for(let row=0;row<3;row++)for(let col=0;col<10;col++){
@@ -160,15 +211,25 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
   computerDisplays.forEach(({x,z,w,d},side)=>{
     drawCounter({x,z,w,d});
     // Bench coordinates run across each machine and back towards its wall.
-    const bays=side?4:8;
+    const bays=side?4:computerRow.length;
+    const bayWidth=d/(side?4:8);
+    const widths=computerWidths.map(w=>Math.max(w,crtWidth));
+    const gap=(bayWidth-(widths[0]+widths[1])/2)/2;
+    let nextEdge=z+bayWidth/2-widths[0]/2;
     for(let bay=0;bay<bays;bay++){
-      const center=z+(bay+.5)*d/bays;
+      const kind=side?1:computerRow[bay];
+      const width=widths[kind];
+      const center=side?z+(bay+.5)*bayWidth:nextEdge+width/2;
+      nextEdge+=width+gap;
       const point=(across,y,back)=>({x:side?x+back:x+w-back,y:shelf+y,z:center+(side?-across:across)});
       const block=(a,y,b,width,height,depth,color)=>{
         const p=point(side?a+width:a,y,side?b:b+depth);
         box(p.x,p.y,p.z,depth,height,width,color);
       };
-      if(!side||bay===0){computerBench(block,side?1:bay%4);continue;}
+      if(!side||bay===0){
+        computerBench(block,kind);
+        continue;
+      }
       if(bay===1){
         for(const [i,a] of [-.99,-.43,.13,.69].entries()){
           const grip=['#bd554b','#d09b50','#414954','#576c9b'][i];
