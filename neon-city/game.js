@@ -76,8 +76,9 @@ import {LAVATORY,CUBICLE,blueNoteSink,facingBlueNoteSink,CUBICLE_REPLIES,MIRROR_
 import {playFlush} from './flush.js?v=toilet-2';
 import {TapWater} from './water.js?v=taps-1';
 import {LobbyMusic,LOBBY_MUSIC,LOBBY_PIECES} from './lobby-music.js?v=visit-buffer-1';
+import {BlueNoteMusic} from './blue-note-music.js';
 import {BookshopMusic} from './bookshop-music.js';
-import {PubMusic,PUB_PIECES,pubMusicHeard} from './pub-music.js?v=visit-buffer-1';
+import {PubMusic,PUB_PIECES,pubMusicHeard} from './pub-music.js?v=shared-instruments-1';
 import {HOTEL,HOTEL_STAIR_DOOR,hotelDropSpot,facingHotelStairDoor,RECEPTIONISTS,BELL_ANSWER,HotelLife,facingHotelRobot,facingHotelDoor,facingHotelExit,facingHotelBell,facingHotelLamp,facingHotelSeat,facingReceptionistAcrossDesk,hotelFloorHeight,hotelReply,moveInHotel,switchHotelLamp,advanceHotelReceptionist,drawHotelLamp} from './hotel-interior.js?v=receptionist-lamp-2';
 import {playDeskBell} from './desk-bell.js?v=bell-2';
 import {facingPubMenu,showPubPrices,bartenderOrderScript} from './pub-menu.js?v=park-entrances-1';
@@ -238,7 +239,7 @@ function useDoor(forceCubicleExit=false){
     if(insideCafe&&(cafeSignClosed(currentVenue)||cafeService.encounter))unattendedCafes.set(itemRoom(),cafeService);
     exitVenueDialogue();
     Object.assign(player,streetPosition);insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
-    lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
+    lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);
   }else{
     const buildings=pubBuildings();
     const pub=facingPubDoor(player,buildings),hotel=!pub&&facingHotelDoor(player,buildings);
@@ -296,7 +297,7 @@ function enterVenue(venue,wineShop=false){
     cafeService=unattendedCafes.get(room)??new CafeService(chunk,room,venue);
     unattendedCafes.delete(room);
   }
-  else if(venue.sign==='BLUE NOTE'){Object.assign(player,blueNoteSpawn);insideBlueNote=true;}
+  else if(venue.sign==='BLUE NOTE'){blueNoteMusic.enter();Object.assign(player,blueNoteSpawn);insideBlueNote=true;}
   else if(bookshop){bookshopLife=bookshop.bookshopLife??=new BookshopLife(Math.random,bookshopBackpack);bookshopLife.enter();bookshopMusic.enter();Object.assign(player,BOOKSHOP.spawn);insideBookshop=true;}
   else if(arcade){Object.assign(player,ARCADE.spawn);insideArcade=true;arcadeLife=new ArcadeLife();currentArcadeName=arcadeName(arcade);}
   else{currentHotel=hotel;hotel.receptionist??=RECEPTIONISTS[Math.floor(Math.random()*RECEPTIONISTS.length)];Object.assign(player,HOTEL.spawn);insideHotel=true;hotelLife=new HotelLife(Math.random,hotel);lobbyMusic.choose(LOBBY_PIECES[Math.floor(Math.random()*LOBBY_PIECES.length)]);}
@@ -678,7 +679,7 @@ const walkerTalk=new WalkerTalk(),lavatoryTalk=new WalkerTalk();
 const arcadeAmbience=new ArcadeAmbience();
 const parkBirds=new ParkBirds();
 const tapWater=new TapWater();
-const lobbyMusic=new LobbyMusic(),pubMusic=new PubMusic(),bookshopMusic=new BookshopMusic();
+const lobbyMusic=new LobbyMusic(),pubMusic=new PubMusic(),bookshopMusic=new BookshopMusic(),blueNoteMusic=new BlueNoteMusic();
 function enableSound(){
   try{
     const AudioContext=window.AudioContext||window.webkitAudioContext;
@@ -861,7 +862,7 @@ async function debugTravel(id,park){
   exitVenueDialogue();
   playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;
   insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
-  lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);
+  lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);
   if(venue){
     const wall=id==='wines'?wineShopEntrance(venue):venue.sign==='CAFE'?cafeEntrance(venue):entranceWall(venue);
     Object.assign(player,{x:wall.x+wall.nx,z:wall.z+wall.nz,angle:Math.atan2(-wall.nx,-wall.nz)});
@@ -1160,7 +1161,7 @@ function syncShift(e){
   if(e.shiftKey||shiftKeys.size)keys.add('Shift');else keys.delete('Shift');
 }
 window.addEventListener('keyup',e=>{if(e.code==='Space'||e.key===' '||e.key==='Enter')startSpaceHeld=false;keys.delete(e.code==='Space'||e.key==='Enter'?' ':e.key.length===1?e.key.toLowerCase():e.key);if(running&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk)syncShift(e);});
-function muteBackgroundMusic(){lobbyMusic.mute();pubMusic.mute();bookshopMusic.mute();}
+function muteBackgroundMusic(){lobbyMusic.mute();pubMusic.mute();bookshopMusic.mute();blueNoteMusic.mute();}
 window.addEventListener('blur',()=>{browserFocused=false;muteBackgroundMusic();if(running)pause();});
 window.addEventListener('focus',()=>{browserFocused=true;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){muteBackgroundMusic();if(running)pause();}});
@@ -1479,6 +1480,7 @@ function tick(now){
   // Ambient music plays throughout the hotel lobby, and boogie-woogie in the
   // pub, heard faintly from the lavatory but not from inside a cubicle.
   if(running&&browserFocused&&!document.hidden){
+    blueNoteMusic.update(audioContext,insideBlueNote?.48:0);
     bookshopMusic.update(audioContext,insideBookshop?.36:0);
     lobbyMusic.update(audioContext,insideHotel?LOBBY_MUSIC.volume:0);
     const pubHeard=pubMusicHeard(insidePub?'pub':insideLavatory?'lavatory':insideCubicle?'cubicle':'street');

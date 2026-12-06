@@ -167,7 +167,7 @@ const humanise=n=>Math.sin(n*12.9898)*43758.5453%1;
 
 // Adds a recorded sound to the loop at start seconds, scaled by level and
 // wrapping round the end of the loop.
-function addSound(samples,rate,start,sound,level){
+export function addSound(samples,rate,start,sound,level){
   const length=samples.length;
   for(let i=0,j=((Math.round(start*rate)%length)+length)%length;i<sound.length;i++){
     samples[j]+=level*sound[i];
@@ -191,7 +191,7 @@ function addBassNote(samples,rate,start,note,held,velocity){
 }
 // Brushed drums from a fixed stream of noise, so they are the same each time.
 // Each drum is recorded once, as [seconds, voice(t)], and replayed per hit.
-function drumKit(rate){
+export function drumKit(rate){
   let seed=1987;
   const noise=Float32Array.from({length:rate},()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/2147483648-1;});
   // Bright noise: the difference of neighbouring samples.
