@@ -5,9 +5,10 @@ import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
 import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
 import {createThreeBlueNoteSpatial} from './three-blue-note-spatial.js';
-import {fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
+import {CLERK_HEIGHT} from './counter-dimensions.js';
+import {checkoutScale,modelAt,till,records,fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
-import {drawCylinder,drawRod,drawStaff} from './pub-interior.js?v=bar-taps-1';
+import {drawCylinder,drawRod,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
 import {drawComputerShop} from './blue-note-computers.js';
 
@@ -103,10 +104,11 @@ function recordBay(genre,offset,{width,columns,left}=recordBayLayout(512)){
   });
 }
 const basementSideWall='#375153',basementEndWall='#354849';
+// Neutral head height includes its pivot and the crown of the hair.
+const doraScale=CLERK_HEIGHT/(1.52+.196+.086);
 function drawDora(box,face){
   const {x,z}=instrumentClerk;
-  const block=(dx,y,dz,...args)=>box(x+dx,basementFloor+y,z+dz,...args);
-  const localFace=(points,color)=>face(points.map(p=>({x:x+p.x,y:basementFloor+p.y,z:z+p.z})),color);
+  const {box:block,face:localFace}=modelAt(box,face,x,basementFloor,z,doraScale);
   const skin='#c58d73',tee='#804653',denim='#37383d',creamPrint='#e4d3b0';
   for(const side of [-1,1]){
     const leg=side*.135;
@@ -151,7 +153,8 @@ function drawDoraHead({face:headFace}){
 }
 function createDoraHead(scene,builder,material){
   const head=new THREE.Mesh(builder.build(drawDoraHead),material);
-  head.position.set(instrumentClerk.x,basementFloor+1.52,-instrumentClerk.z);
+  head.scale.setScalar(doraScale);
+  head.position.set(instrumentClerk.x,basementFloor+1.52*doraScale,-instrumentClerk.z);
   scene.add(head);
   const tilt=.12;
   const turnDelay=()=>20000+Math.random()*10000;
@@ -347,7 +350,7 @@ function drawInstrumentShop({box,quad,face}){
   const {x,z,w,d}=instrumentDesk;
   box(x,floor,z,w,counterBaseHeight,d,cabinet);
   box(x,floor+counterBaseHeight,z-counterOverhang,w+counterOverhang,countertopThickness,d+2*counterOverhang,trim,surface);
-  drawTill(box,instrumentTill.x-.38,floor+fixtureTop,instrumentTill.z-.275);
+  drawTill(modelAt(box,face,instrumentTill.x,floor+fixtureTop,instrumentTill.z,checkoutScale).box,-.38,0,-.275);
   drawDora(box,face);
 }
 function drawRoom({box,quad,face}){
@@ -455,19 +458,19 @@ function drawRoom({box,quad,face}){
   });
   const {x,z,w,d}=counter;
   box(x,0,z,w,counterBaseHeight,d,cabinet);
-  topEdges(x,z-counterOverhang,w+.06,d+2*counterOverhang);
-  topFace(x,z-counterOverhang,w+.06,d+2*counterOverhang);
+  box(x,counterBaseHeight,z-counterOverhang,w+.06,countertopThickness,d+2*counterOverhang,surface);
   for(let i=0;i<6;i++)box(x+.1+i*w/6,.12,z-.016,w/6-.17,.74,.016,'#39566c');
-  drawTill(box,x+.36,fixtureTop,z+.15);
+  drawTill(modelAt(box,face,till.x,fixtureTop,till.z,checkoutScale).box,-.38,0,-.275);
+  const stack=modelAt(box,face,records.x,fixtureTop,records.z,checkoutScale);
   const recordColors=['#bd404f','#438f98','#9975b0','#dba249'];
   recordColors.forEach((color,i)=>{
-    const left=x+w-.94+i*.012,base=1.13+i*.013,front=z+.18;
-    box(left,base,front,.65,.013,.63,color);
+    const left=-.34+i*.012,base=i*.013,front=-.315;
+    stack.box(left,base,front,.65,.013,.63,color);
     const y=base+.0131,u=10+i*83,v=40;
-    face([{x:left,y,z:front+.63,u,v},{x:left+.65,y,z:front+.63,u:u+76,v},
+    stack.face([{x:left,y,z:front+.63,u,v},{x:left+.65,y,z:front+.63,u:u+76,v},
       {x:left+.65,y,z:front,u:u+76,v:v+76},{x:left,y,z:front,u,v:v+76}],color,singlesArtwork);
   });
-  drawStaff({box,face},clerk,'rocker');
+  drawCounterClerk({box,face},clerk,'rocker');
   const metal='#384851',steel='#adb9ba';
   box(upper.x,0,upper.z-stairWallThickness,upper.w,computerFloor,stairWallThickness,stairOuterWall);
   // The lintel sits on the room side of the opening. The floor above

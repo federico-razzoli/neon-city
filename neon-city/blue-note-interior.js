@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {createCatState} from './vendor/three-cats/cat.js';
-import {facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js?v=bar-taps-1';
+import {PUB,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js?v=bar-taps-1';
 
 export const blueNoteDoor={x:8,z:0},blueNoteSpawn={x:8,z:1.2,angle:0,blueLevel:0};
 export const blueNoteBins=[3.4,6.9].flatMap(z=>[
   {x:2.7,z,w:4.25,d:1.35},{x:9.05,z,w:4.25,d:1.35}
 ]);
-export const counter={x:0,z:10.6,w:6.4,d:1};
-export const clerk={x:3.55,z:12.1,radius:.5};
-const records={x:counter.x+counter.w-.60,z:counter.z+.495,radius:.35};
-const till={x:counter.x+.74,z:counter.z+.425,radius:.38};
+export const checkoutScale=PUB.bar.height/1.13;
+export function modelAt(box,face,x,y,z,scale){
+  return {
+    box:(dx,dy,dz,w,h,d,...colors)=>box(x+dx*scale,y+dy*scale,z+dz*scale,w*scale,h*scale,d*scale,...colors),
+    face:(vertices,...args)=>face(vertices.map(p=>({...p,x:x+p.x*scale,y:y+p.y*scale,z:z+p.z*scale})),...args)
+  };
+}
+const roomDepth=14,counterRear=roomDepth-1.475,counterDepth=1;
+export const counterOverhang=.05,stairWallThickness=.10;
+export const counter={x:0,z:counterRear-counterDepth-counterOverhang,w:6.4,d:counterDepth};
+export const clerk={x:3.55,z:counter.z+1.5,radius:PUB.bartender.radius};
+export const records={x:counter.x+counter.w-.60,z:counter.z+.495,radius:.35*checkoutScale};
+export const till={x:counter.x+.74,z:counter.z+.425,radius:.38*checkoutScale};
 export function blueNoteReply(player){
   if(player.blueLevel===2){
     if(facingCounterObject(player,shopCat))return catState.pet()?'PURR PURR':null;
@@ -27,7 +36,6 @@ export const blueNoteStairs=[
   {x:9.9,z:9.89,w:6.1,d:1.845,direction:1,label:'1ST FLOOR'},
   {x:9.9,z:11.855,w:6.1,d:2.145,direction:-1}
 ];
-export const counterOverhang=.05,stairWallThickness=.10;
 export const wallRecordRacks=[
   {x:0,z:0,w:.78,d:counter.z-counterOverhang},
   {x:15.22,z:0,w:.78,d:blueNoteStairs[0].z-stairWallThickness}
@@ -71,7 +79,8 @@ export function facingFakeDoor(player,venue,spatial){
   }
   return near<=far;
 }
-export const computerDesk={x:0,z:10.6,w:5.5,d:1},computerClerk={x:3.3,z:12.1};
+export const computerDesk={x:0,z:counterRear-counterDepth,w:5.5,d:counterDepth};
+export const computerClerk={x:3.3,z:computerDesk.z+1.5};
 export const computerDisplays=[
   {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
   {x:16-computerDesk.d,z:0,w:computerDesk.d,d:upper.z-stairWallThickness}
@@ -85,8 +94,9 @@ export function facingBlueNoteToilet(player){
   const view={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
   return facingDoorway(view,{x:door.z,z:door.x},door.halfWidth,2);
 }
-export const instrumentDesk={x:0,z:10,w:7,d:1},instrumentClerk={x:4,z:11.5,radius:.5};
-export const instrumentTill={x:instrumentDesk.x+.74,z:instrumentDesk.z+.475,radius:.38};
+export const instrumentDesk={x:0,z:counterRear-counterDepth-counterOverhang,w:7,d:counterDepth};
+export const instrumentClerk={x:4,z:instrumentDesk.z+1.5,radius:PUB.bartender.radius};
+export const instrumentTill={x:instrumentDesk.x+.74,z:instrumentDesk.z+.475,radius:.38*checkoutScale};
 export const shopCat={x:instrumentDesk.x+instrumentDesk.w-.48,z:instrumentDesk.z+.45,radius:.38};
 export const catState=createCatState();
 export const keyboardTables=[3,8].map(x=>({x,z:4,w:2.7,d:.85}));
@@ -108,7 +118,7 @@ const basementFixtures=[pedalCase,instrumentDesk,staffFootprint(instrumentClerk)
   {x:0,z:0,w:16,d:.45}];
 const computerFixtures=[...computerDisplays,...gameBins,computerDesk,staffFootprint(computerClerk)];
 export const blueNoteMovement={
-  width:16,depth:14,radius:.28,
+  width:16,depth:roomDepth,radius:.28,
   fixtures:{0:groundFixtures,2:basementFixtures,4:computerFixtures}
 };
 const {width,depth,radius}=blueNoteMovement;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
+import {CLERK_HEIGHT} from './counter-dimensions.js';
+import {checkoutScale,modelAt,computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
 import {drawRod,drawCylinder} from './pub-interior.js?v=bar-taps-1';
 import {drawTill} from './three-till.js';
 
@@ -47,9 +48,9 @@ function computerBench(block,kind){
   }
 }
 
-function drawClerk(box,face){
-  const {x,z}=computerClerk,skin='#c68e73',hair='#50343b',teal='#408486';
-  const part=(dx,y,dz,...args)=>box(x+dx,y,z+dz,...args);
+function drawClerk(worldBox,worldFace){
+  const {box:part,face}=modelAt(worldBox,worldFace,computerClerk.x,0,computerClerk.z,CLERK_HEIGHT/1.88);
+  const skin='#c68e73',hair='#50343b',teal='#408486';
   for(const dx of [-.18,.025]){
     part(dx,.08,-.08,.15,.76,.21,'#42405a');
     part(dx-.014,0,-.16,.18,.12,.31,'#333440');
@@ -61,19 +62,19 @@ function drawClerk(box,face){
     part(dx,1.09,-.10,.10,.28,.21,teal);
     part(dx,.90,-.09,.10,.22,.16,skin);
   }
-  drawCylinder(face,x,1.40,z,.105,.14,skin);
-  drawCylinder(face,x,1.51,z,.178,.30,skin);
-  drawCylinder(face,x,1.75,z,.19,.13,hair);
-  drawCylinder(face,x,1.54,z+.15,.14,.24,hair);
+  drawCylinder(face,0,1.40,0,.105,.14,skin);
+  drawCylinder(face,0,1.51,0,.178,.30,skin);
+  drawCylinder(face,0,1.75,0,.19,.13,hair);
+  drawCylinder(face,0,1.54,.15,.14,.24,hair);
   // Eyes sit on the face behind open wire rims; the arms return to the temples.
   for(const side of [-1,1]){
     const cx=side*.069;
     part(cx-.014,1.678,-.168,.028,.017,.012,'#513936');
     const rim=[[.050,.020],[.041,.034],[-.041,.034],[-.050,.020],
       [-.046,-.016],[-.032,-.030],[.032,-.030],[.046,-.016]]
-      .map(([dx,dy])=>({x:x+cx+dx,y:1.689+dy,z:z-.187}));
+      .map(([dx,dy])=>({x:cx+dx,y:1.689+dy,z:-.187}));
     rim.forEach((pt,i)=>drawRod(face,pt,rim[(i+1)%rim.length],.0045,ink));
-    drawRod(face,{x:x+side*.118,y:1.709,z:z-.187},{x:x+side*.177,y:1.70,z:z+.014},.005,ink);
+    drawRod(face,{x:side*.118,y:1.709,z:-.187},{x:side*.177,y:1.70,z:.014},.005,ink);
   }
   part(-.024,1.699,-.190,.048,.008,.008,ink);
   part(-.042,1.57,-.17,.08,.012,.012,'#995c61');
@@ -227,7 +228,7 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
       }
     }
   }
-  drawTill(box,computerDesk.x+.5,shelf,computerDesk.z+.16);
+  drawTill(modelAt(box,face,computerDesk.x+.88,shelf,computerDesk.z+.435,checkoutScale).box,-.38,0,-.275);
   drawClerk(box,face);
   const sign=panel(640,320,'#17222c',g=>{
     g.textAlign='center';g.lineJoin='round';
