@@ -560,8 +560,36 @@ function fakeDoorArtwork(side){
     g.fillStyle='#ff539c';g.beginPath();g.ellipse(8,72,28,11,-.2,0,2*Math.PI);g.fill();
   });
 }
+function playDoorChuckle(audioContext,output){
+  const now=audioContext.currentTime;
+  // Three little "heh" sounds and a higher, squeaky last one.
+  for(const [offset,pitch,duration] of [[0,345,.13],[.17,384,.12],[.32,355,.15],[.54,420,.19]]){
+    const start=now+offset,end=start+duration;
+    const voice=audioContext.createOscillator();
+    voice.type='sawtooth';
+    voice.frequency.setValueAtTime(pitch*.88,start);
+    voice.frequency.exponentialRampToValueAtTime(pitch*1.09,start+.035);
+    voice.frequency.exponentialRampToValueAtTime(pitch*.79,end);
+    const envelope=audioContext.createGain();
+    envelope.gain.setValueAtTime(0,start);
+    envelope.gain.linearRampToValueAtTime(.18,start+.025);
+    envelope.gain.exponentialRampToValueAtTime(.001,end);
+    envelope.connect(output);
+    const formants=[770,1950,3100].map(frequency=>{
+      const filter=audioContext.createBiquadFilter();
+      filter.type='bandpass';filter.Q.value=3;
+      filter.frequency.setValueAtTime(frequency,start);
+      filter.frequency.linearRampToValueAtTime(frequency*.9,end);
+      voice.connect(filter);filter.connect(envelope);
+      return filter;
+    });
+    voice.onended=()=>{voice.disconnect();for(const filter of formants)filter.disconnect();envelope.disconnect();};
+    voice.start(start);voice.stop(end);
+  }
+}
+
 export function createBlueNoteScene({streetScene}={}){
-  let spatial;
+  let spatial,playChuckle;
   const room=createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
     const cat=createCat(THREE,{scene,camera,state:catState,rotationY:.83,
@@ -577,6 +605,22 @@ export function createBlueNoteScene({streetScene}={}){
     neonPanel.scale.set(fakeDoor.w,fakeDoor.h,1);
     neonPanel.rotation.y=-Math.PI/2;
     neonPanel.position.set(fakeDoor.x-.012,computerFloor+fakeDoor.h/2,-fakeDoor.z);
+    let listener,chuckle;
+    playChuckle=context=>{
+      if(!context||context.state==='closed')return;
+      if(!chuckle){
+        THREE.AudioContext.setContext(context);
+        listener=new THREE.AudioListener();
+        camera.add(listener);
+        chuckle=new THREE.PositionalAudio(listener);
+        chuckle.setRefDistance(1.5);
+        chuckle.setNodeSource(context.createGain());
+        neonPanel.add(chuckle);
+        camera.updateMatrixWorld(true);
+        neonPanel.updateMatrixWorld(true);
+      }
+      playDoorChuckle(context,chuckle.source);
+    };
     const hinge=new THREE.Group();
     hinge.position.set(fakeDoor.hingeX,computerFloor,-fakeDoor.hingeZ);
     hinge.rotation.y=-Math.PI/2;
@@ -642,6 +686,10 @@ export function createBlueNoteScene({streetScene}={}){
         doraHead.update();cat.update(frame);street.update(frame);
       },
       dispose(){
+        if(chuckle){
+          chuckle.disconnect();chuckle.gain.disconnect();chuckle.removeFromParent();
+          listener.gain.disconnect();listener.removeFromParent();
+        }
         doorGeometry.dispose();doorEdge.dispose();
         for(const face of [outerFace,innerFace]){face.map.dispose();face.dispose();}
         for(const poster of [...posters,neonPanel]){poster.material.map.dispose();poster.material.dispose();}
@@ -650,5 +698,6 @@ export function createBlueNoteScene({streetScene}={}){
     };
   },actorsFor:()=>[]});
   room.spatial=spatial;
+  room.playChuckle=playChuckle;
   return room;
 }

@@ -78,6 +78,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     get lavatorySpatial(){return lavatorySpatial??=createThreeLavatorySpatial();},
     get cubicleSpatial(){return cubicleSpatial??=createThreeLavatorySpatial('cubicle',hotel?.sign==='BLUE NOTE');},
     get wineShopSpatial(){return destination==='wines'?room.spatial:undefined;},
+    playBlueNoteChuckle(context){if(destination==='blue-note')room.playChuckle(context);},
     get blueNoteSpatial(){return destination==='blue-note'?room.spatial:undefined;},
     get arcadeSpatial(){return arcadeSpatial??=createThreeArcadeSpatial();},
     get cafeSpatial(){return cafeSpatial??=createThreeCafeSpatial();},

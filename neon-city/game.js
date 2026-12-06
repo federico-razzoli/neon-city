@@ -176,6 +176,7 @@ function useDoor(forceCubicleExit=false){
     hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
   }else if(insideBlueNote&&facingFakeDoor(player,currentVenue,threeRenderer?.blueNoteSpatial)){
     currentVenue.fakeDoorOpen=!currentVenue.fakeDoorOpen;
+    if(currentVenue.fakeDoorOpen)threeRenderer?.playBlueNoteChuckle(audioContext);
     return true;
   }else if(insideBlueNote&&facingBlueNoteToilet(player)){
     insideBlueNote=false;insideCubicle=blueNoteToiletDoor;
