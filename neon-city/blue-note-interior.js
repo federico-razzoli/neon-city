@@ -3,7 +3,8 @@ import {Till} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
 import {PUB,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js?v=bar-taps-1';
 
-export const blueNoteDoor={x:8,z:0},blueNoteSpawn={x:8,z:1.2,angle:0,blueLevel:0};
+export const blueNoteDoor={x:7.775,z:0,w:1.55};
+export const blueNoteSpawn={x:blueNoteDoor.x,z:1.2,angle:0,blueLevel:0};
 export const blueNoteBins=[3.4,6.9].flatMap(z=>[
   {x:2.7,z,w:4.25,d:1.35},{x:9.05,z,w:4.25,d:1.35}
 ]);
@@ -172,4 +173,4 @@ export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial){
   moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial);
   moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial);
 }
-export const facingBlueNoteExit=player=>!player.blueLevel&&facingDoorway(player,blueNoteDoor,.85);
+export const facingBlueNoteExit=player=>!player.blueLevel&&facingDoorway(player,blueNoteDoor,blueNoteDoor.w/2-.12);

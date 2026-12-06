@@ -398,8 +398,11 @@ function drawRoom({box,quad,face}){
     for(const rail of [.85,y+h])box(x,rail,.02,w,.11,.06,wood);
   }
   box(edge,0,-.1,16-edge,4.5,.1,wall);
-  box(7,0,.02,2,2.75,.12,wood);box(7.12,.14,.15,1.76,2.48,.04,'#375364');
-  box(7.12,.14,.2,1.76,.57,.035,oak);box(8.62,1,.24,.045,.42,.08,brass);
+  const doorLeft=blueNoteDoor.x-blueNoteDoor.w/2,leafWidth=blueNoteDoor.w-.24;
+  box(doorLeft,0,.02,blueNoteDoor.w,2.75,.12,wood);
+  box(doorLeft+.12,.14,.15,leafWidth,2.48,.04,'#375364');
+  box(doorLeft+.12,.14,.2,leafWidth,.57,.035,oak);
+  box(doorLeft+blueNoteDoor.w-.38,1,.24,.045,.42,.08,brass);
   function topEdges(x,z,w,d){
     for(const [ax,az,bx,bz] of [[x,z,x+w,z],[x+w,z,x+w,z+d],
       [x+w,z+d,x,z+d],[x,z+d,x,z]]){
@@ -420,13 +423,17 @@ function drawRoom({box,quad,face}){
     box(x,0,z,w,counterBaseHeight,d,cabinet);
     topEdges(x,z,w,d);
     const bayLength=d/genres[index].length;
-    const panelLength=bayLength-(rightWall?.02:.05),panelHeight=rightWall?2.15:1.72;
+    const gap=rightWall?.02:.05,panelLength=bayLength-gap,panelHeight=rightWall?2.15:1.72;
     const layout=recordBayLayout(rightWall?Math.round(336*panelLength/panelHeight):512);
     genres[index].forEach((genre,i)=>{
       const start=z+i*bayLength;
       const image=recordBay(genre,index*31+i*7,layout);
       if(rightWall)hanging(15.91,top+.16,start+bayLength-.01,0,-panelLength,panelHeight,image);
       else hanging(.12,top+.16,start,0,panelLength,panelHeight,image);
+      if(i>0){
+        const stripStart=start-(rightWall?gap/2:gap);
+        box(rightWall?15.91:.11,top+.16,stripStart,.01,panelHeight,gap,surface);
+      }
       const slots=Math.floor(bayLength/.52),spacing=bayLength/slots,size=spacing-.065;
       const width=256,height=Math.round(width*bayLength/w);
       const lid=panel(width,height,surface,g=>{
