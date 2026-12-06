@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {NEWSPAPER_LOOKS} from './newspaper-artwork.js';
 import {drawFlower} from './flowers.js';
 import {drawDroppedToken} from './inventory.js?v=backpack-reward-1';
 import {drawDroppedNote} from './hotel-storage.js?v=hotel-note-3';
@@ -14,6 +15,13 @@ import {drawArbreMagique} from './arbre-magique.js';
 export function drawDroppedObject(item,{face,quad,box},viewer=null){
   if(item.item.id==='flower')drawFlower({...item.item,...item},quad);
   else if(['hotel-note','ticket'].includes(item.item.id))drawDroppedNote(item,face);
+  else if(item.item.newspaper){
+    const {x,z,ground}=item,y=ground+.015;
+    box(x-.15,ground+.003,z-.19,.3,.012,.38,'#bdb398','#e2d8b9');
+    quad(x-.13,y+.001,z+.12,.26,.04,NEWSPAPER_LOOKS[item.item.name].masthead);
+    quad(x-.13,y+.001,z-.04,.12,.13,'#41414d');
+    for(let row=0;row<8;row++)quad(x+.01,y+.001,z-.15+row*.034,.12,.01,'#57535a');
+  }
   else if(item.item.id==='tissue'){
     const {x,z,ground=0}=item,y=ground+.012;
     const creaseA={x:x-.085,y:y+.025,z:z-.07},creaseB={x:x+.08,y:y+.018,z:z+.07};

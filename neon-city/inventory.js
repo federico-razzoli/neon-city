@@ -31,6 +31,14 @@ export const HOTEL_NOTE={id:'hotel-note',name:'HOTEL NOTE',description:'IT READS
 export function arcadeTokens(count){
   return {id:'arcade-token',count,get name(){return `${this.count} TOKEN${this.count===1?'':'S'}`;},description:'ARCADE TOKENS.'};
 }
+export function buyNewspaper(title,inventory,wallet){
+  const id='newspaper-'+title.toLowerCase().replaceAll(' ','-');
+  if(inventory.items.some(item=>item.id===id))return ALREADY_HAVE_ONE;
+  if(wallet.pence<100)return "I DON'T HAVE ENOUGH MONEY.";
+  const reply=inventory.take({id,name:title,newspaper:true});
+  if(reply===TAKEN)wallet.pence-=100;
+  return reply;
+}
 export class Inventory{
   items=[];
   selected=0;
@@ -51,10 +59,12 @@ export class Inventory{
   }
   get actions(){
     if(!this.current)return [];
+    if(this.current.newspaper)return ['DROP','READ'];
     return ['DROP',...(['pine-cone','flower'].includes(this.current.id)?['EAT']:this.current.id==='lamp'?['TURN ON']:this.current.id==='backpack'?['OPEN']:[])];
   }
-  act(action,{inBookshop=false}={}){
+  act(action,{inBookshop=false,canReadNewspaper=false}={}){
     if(!this.actions.includes(action))return null;
+    if(action==='READ')return canReadNewspaper?'THE GAME IS STILL WORK IN PROGRES...':'I NEED TO SIT AND RELAX IN A PROPER PLACE, FIRST.';
     if(action==='OPEN'){
       if(inBookshop)return 'NOT HERE!';
       if(this.backpackOpened)return 'THE BACKPACK IS EMPTY.';

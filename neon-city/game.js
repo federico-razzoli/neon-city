@@ -38,7 +38,8 @@ import {Wallet,preloadMoneyNote} from './money.js?v=hotel-cash-1';
 import {enterVenueDialogue,leaveVenueDialogue,venueDialogue,whenVenueDialogueReady} from './venue-dialogue.js';
 import {followupFor,pubLines} from './npc-dialogue.js?v=punk-girl-1';
 import {drawFlower} from './flowers.js';
-import {Inventory,TAKEN,inventoryImage,takeOutdoorItem,dropItem,takeDroppedItem,drawDroppedToken} from './inventory.js?v=backpack-reward-1';
+import {newspaperFrontPage} from './newspaper-artwork.js';
+import {Inventory,TAKEN,buyNewspaper,inventoryImage,takeOutdoorItem,dropItem,takeDroppedItem,drawDroppedToken} from './inventory.js?v=backpack-reward-1';
 import {drawMagicBoot} from "./magic-boot.js";
 import {ARBRE_MAGIQUE,drawArbreMagique} from './arbre-magique.js';
 import {HOTEL_STAIRWELL,stairwellNote,createHotelStairwell,stairwellHeight,stairwellDropSpot,facingStairwellExit,facingHotelCorridor,facingStorageDoor,STORAGE_EXIT,stairwellPlantReply,interactStairwellLight,moveInHotelStairwell} from './hotel-stairwell.js?v=hotel-guests-3';
@@ -561,7 +562,7 @@ function openInventoryItem(){
   document.querySelector('#inventory-detail-title').textContent=examinedItem.name;
   document.querySelector('#inventory-item-description').textContent=examinedItem.description??'';
   const image=document.querySelector('#inventory-image');
-  const preview=inventoryImage(examinedItem,drawInventoryObject);
+  const preview=examinedItem.newspaper?newspaperFrontPage(examinedItem.name).toDataURL():inventoryImage(examinedItem,drawInventoryObject);
   image.hidden=!preview;image.alt=examinedItem.name;
   if(preview)image.src=preview;
   showItemActions();inventoryDetail.showModal();
@@ -576,7 +577,15 @@ function closeInventoryMessage(){
 function useInventoryAction(action){
   if(action==='BACK'){closeInventoryItem();return;}
   if(inventory.current!==examinedItem)return;
-  const reply=action==='DROP'?dropSelectedItem():inventory.act(action,{inBookshop:insideBookshop});
+  const reply=action==='DROP'?dropSelectedItem():inventory.act(action,{
+    inBookshop:insideBookshop,
+    canReadNewspaper:!!playerSeat&&(insideBookshop||(insideCafe&&!playerSeat.toilet)||(!indoors()&&!!playerSeat.bench))
+  });
+  if(action==='DROP'&&reply&&!inventory.items.length){
+    toggleInventory();
+    notice=2.5;noticeText=reply;
+    return;
+  }
   closeInventoryItem();
   if(reply){
     inventoryMessage.textContent=reply;
@@ -1108,6 +1117,14 @@ function handleWorldInput(k,e){
   }
   if(k===' '&&!e.repeat&&insideCubicle&&lavatoryLife?.cubicleBlackout){useDoor();return;}
   if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
+    if(!indoors()&&!player.riverWalk){
+      const machine=facingNearest(player,Array.from(city.chunks.values()).flatMap(chunk=>chunk.newspaperMachines));
+      if(machine){
+        noticeText=buyNewspaper(machine.paper,inventory,wallet);notice=2.5;
+        moneyDisplay.textContent=wallet.balance;
+        return;
+      }
+    }
     if(insideWineShop){
       const target=threeRenderer?.wineShopSpatial?.target(player);
       if(target==='exit'){useDoor();return;}

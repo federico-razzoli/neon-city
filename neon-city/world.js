@@ -668,7 +668,7 @@ export class City {
       if(a.sign===b.sign)continue;
       const along=side<2?(a.x+a.w+b.x)/2:(a.z+a.d+b.z)/2;
       const across=(side<2?a.z:a.x)+(side===0||side===2?-.9*.85/2:(side<2?a.d:a.w)+.9*.85/2);
-      newspaperMachines.push({x:side<2?along:across,z:side<2?across:along,side,w:(side<2?1:.9)*.85,d:(side<2?.9:1)*.85,paper:NEWSPAPERS[Math.floor(r()*NEWSPAPERS.length)]});
+      newspaperMachines.push({x:side<2?along:across,z:side<2?across:along,side,w:(side<2?1:.9)*.85,d:(side<2?.9:1)*.85,radius:.425,paper:NEWSPAPERS[Math.floor(r()*NEWSPAPERS.length)]});
     }
     return { x, z, buildings, people, manholes, newspaperMachines, park };
   }
