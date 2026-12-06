@@ -50,8 +50,7 @@ export const fakeDoor={x:upper.x,z:(upper.z+lower.z)/2,w:1.18,h:2.65,depth:.065,
 function fakeDoorAngle(venue){
   return venue?.fakeDoorAngle??(venue?.fakeDoorOpen?-Math.PI:-Math.PI/2);
 }
-function doorClearance(x,z,venue){
-  const angle=fakeDoorAngle(venue);
+function doorClearance(x,z,venue,angle=fakeDoorAngle(venue)){
   const dx=x-fakeDoor.hingeX,dz=z-fakeDoor.hingeZ;
   const c=Math.cos(angle),s=Math.sin(angle);
   const along=Math.abs(dx*c+dz*s-fakeDoor.w/2)-fakeDoor.w/2;
@@ -144,7 +143,28 @@ export function blueNoteFloor(actor){
   if(actor.blueLevel===3)return actor.z>=lower.z?computerFloor-progress*flightDrop:progress*flightDrop;
   return actor.z>=lower.z?-progress*flightDrop:basementFloor+progress*flightDrop;
 }
-function moveBlueNoteAxis(actor,x,z,venue,spatial){
+function pushDoor(actor,x,z,venue,spatial){
+  const angle=fakeDoorAngle(venue),c=Math.cos(angle),s=Math.sin(angle);
+  const side=(actor.z-fakeDoor.hingeZ)*c-(actor.x-fakeDoor.hingeX)*s;
+  const across=(z-actor.z)*c-(x-actor.x)*s;
+  if(side*across>=0)return false;
+  const direction=Math.sign(across);
+  const stop=direction<0?-1.5*Math.PI:-.5*Math.PI;
+  // A quarter turn exposes the hinge end even for a push right beside the pivot.
+  let low=0,high=Math.min(Math.abs(stop-angle),Math.PI/2);
+  if(doorClearance(x,z,venue,angle+direction*high)<radius)return false;
+  // Rotate only far enough for the player's collision circle to clear the leaf.
+  for(let i=0;i<16;i++){
+    const mid=(low+high)/2;
+    if(doorClearance(x,z,venue,angle+direction*mid)<radius)low=mid;
+    else high=mid;
+  }
+  venue.fakeDoorAngle=venue.fakeDoorTarget=angle+direction*high;
+  spatial.setDoorAngle?.(venue.fakeDoorAngle);
+  return true;
+}
+function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush){
+  if(x===actor.x&&z===actor.z)return;
   if(!spatial.onFloor(x,z))return;
   let level=actor.blueLevel||0;
   const inUpper=z>=upper.z+radius&&z<=upper.z+upper.d-radius;
@@ -165,12 +185,14 @@ function moveBlueNoteAxis(actor,x,z,venue,spatial){
   if(level===4){
     const clearance=spatial.doorClearance(x,z,venue);
     // A swinging leaf can reach a stationary player. Allow movement out of it.
-    if(clearance<radius&&clearance<=spatial.doorClearance(actor.x,actor.z,venue))return;
+    if(clearance<radius&&clearance<=spatial.doorClearance(actor.x,actor.z,venue)){
+      if(!canPush||!venue?.fakeDoorOpen||!pushDoor(actor,x,z,venue,spatial))return;
+    }
   }
   actor.x=x;actor.z=z;actor.blueLevel=level;
 }
-export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial){
-  moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial);
-  moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial);
+export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial,canPush=true){
+  moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial,canPush);
+  moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial,canPush);
 }
 export const facingBlueNoteExit=player=>!player.blueLevel&&facingDoorway(player,blueNoteDoor,blueNoteDoor.w/2-.12);

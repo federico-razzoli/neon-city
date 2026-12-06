@@ -678,7 +678,7 @@ export function createBlueNoteScene({streetScene}={}){
     return {
       prepare:(renderer,frame)=>street.prepare(renderer,frame),
       update(frame){
-        const now=performance.now(),target=frame.currentVenue.fakeDoorOpen?-Math.PI:-Math.PI/2;
+        const now=performance.now(),target=frame.currentVenue.fakeDoorOpen?(frame.currentVenue.fakeDoorTarget??-Math.PI):-Math.PI/2;
         const step=lastDoorFrame===undefined?Infinity:(now-lastDoorFrame)*.004;
         hinge.rotation.y+=Math.max(-step,Math.min(step,target-hinge.rotation.y));
         frame.currentVenue.fakeDoorAngle=hinge.rotation.y;

@@ -176,6 +176,7 @@ function useDoor(forceCubicleExit=false){
     hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
   }else if(insideBlueNote&&facingFakeDoor(player,currentVenue,threeRenderer?.blueNoteSpatial)){
     currentVenue.fakeDoorOpen=!currentVenue.fakeDoorOpen;
+    delete currentVenue.fakeDoorTarget;
     if(currentVenue.fakeDoorOpen)threeRenderer?.playBlueNoteChuckle(audioContext);
     return true;
   }else if(insideBlueNote&&facingBlueNoteToilet(player)){
@@ -794,7 +795,7 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'lavatory': moveInLavatory(actor,dx,dz,lavatoryLife?.walker);break;
     case 'cubicle': moveInCubicle(actor,dx,dz,currentVenue?.sign==='BLUE NOTE');break;
     case 'cafe': moveInCafe(actor,dx,dz,cafeService?.bartender,currentVenue);break;
-    case 'blue-note': moveInBlueNote(actor,dx,dz,currentVenue);break;
+    case 'blue-note': moveInBlueNote(actor,dx,dz,currentVenue,undefined,false);break;
     case 'bookshop': moveInBookshop(actor,dx,dz,bookshopLife.seller,bookshopLife.people);break;
     case 'arcade': moveInArcade(actor,dx,dz,arcadeLife.people);break;
   }

@@ -19,6 +19,7 @@ export function createThreeBlueNoteSpatial(doorLeaf){
   const localPoint=new Vector3(),ray=new Ray(),inverse=new Matrix4();
 
   return {
+    setDoorAngle(angle){doorLeaf.parent.rotation.y=angle;},
     doorClearance(x,z){
       doorLeaf.worldToLocal(localPoint.set(x,queryHeight,-z));
       if(!leaf.containsPoint(localPoint))return leaf.distanceToPoint(localPoint);
