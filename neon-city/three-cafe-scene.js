@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {CAFE,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
+import {CLERK_HEIGHT} from './counter-dimensions.js';
+import {CAFE,cafeFixtureScale,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
 import {createDialogueHeart,animateDialogueHeart} from './three-dialogue-heart.js';
 import {createThreeSinkWater} from './three-sink-water.js';
 import {blueNoteSink} from './lavatory.js';
@@ -107,12 +108,16 @@ export function createThreeCafeScene({venue,streetScene}){
         mesh.scale.set(p.w,p.h,1);mesh.position.set(p.x+p.w/2,p.y+p.h/2,-p.z);
         room.add(mesh);
       }
-      const geometry=new THREE.BoxGeometry(pastryCase.width-.06,.48,.72);
+      const geometry=new THREE.BoxGeometry(1.46,.48,.72);
       const material=new THREE.MeshBasicMaterial({color:'#ceeae5',transparent:true,opacity:.12,depthWrite:false});
       const glass=new THREE.Mesh(geometry,material);
-      glass.position.set(pastryCase.centerX,1.58,-(CAFE.barZ+.44));
+      glass.scale.setScalar(cafeFixtureScale);
+      glass.position.set(pastryCase.centerX,CAFE.counterHeight+.33*cafeFixtureScale,-pastryCase.centerZ);
       room.add(glass);
       const staff=new THREE.Mesh(builder.build(h=>drawCafeBartender(h,{x:0,z:0},cafeBartender(venue))),roomMaterial);
+      staff.geometry.computeBoundingBox();
+      const bounds=staff.geometry.boundingBox;
+      staff.scale.setScalar(CLERK_HEIGHT/(bounds.max.y-bounds.min.y));
       room.add(staff);
       const models=new Map(),orders=new Map();
       function placeOrder(order,parent,x,y,z){

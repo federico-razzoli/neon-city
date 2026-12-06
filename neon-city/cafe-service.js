@@ -31,7 +31,7 @@ function pathToTissue(tissue){
 }
 
 export class CafeService {
-  bartender={...cafeHome,radius:.45,rotation:0};
+  bartender={...cafeHome,rotation:0};
   route=[];
   meals=[];
   constructor(chunk,room,venue){

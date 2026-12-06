@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
+import {PUB,BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
 
 import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,facingBlueNoteSink,facingToilet,tapVolume} from './lavatory.js';
 import {TAKEN} from './inventory.js';
@@ -7,6 +7,7 @@ import {drawTill} from './three-till.js';
 
 export const CAFE={
   width:9,depth:8,door:{x:7.25,z:0},spawn:{x:7.25,z:1,angle:-.28},
+  counterHeight:PUB.bar.height,
   tables:[{x:1.74,z:1.12},{x:4.29,z:1.12}],barZ:4.45
 };
 // Full door footprints, including the handles. Movement adds .25 clearance,
@@ -105,7 +106,9 @@ export function cafeOfficeReply(player,venue){
 }
 const staffObstacles=[...staffWalls,desk,officeChair,...cartons,
   ...bathWalls.map(([x,z,w,d])=>footprint({x,z,w,d})),footprint(blueNoteSink),footprint(bath.toilet)];
-export const pastryCase={centerX:2.20,width:1.52};
+// Countertop fixtures were modeled for the original 1.25-high counter.
+export const cafeFixtureScale=CAFE.counterHeight/1.25;
+export const pastryCase={centerX:2.20,centerZ:CAFE.barZ+.435};
 const farPassage=.98;
 const counter={x:farPassage,z:CAFE.barZ-.06,w:CAFE.width-farPassage,d:1};
 const staff=['cafe-puffs','cafe-bob','cafe-oxford'];
@@ -122,9 +125,8 @@ export function cafeBartender(venue){
 const backbar={x:.35,z:CAFE.depth-.7,w:5.65,d:.7};
 export const coffees=['AN ESPRESSO','AN AMERICANO','A CAPPUCCINO'];
 export const pastries=['A PLAIN CROISSANT','AN ALMOND CROISSANT','A PAN AU CHOCOLAT'];
-export const cafeHome={x:4.25,z:CAFE.barZ+1.62};
-const defaultBartender={...cafeHome,radius:.45};
-const till={x:CAFE.width-.22-.38,z:CAFE.barZ+.16+.275,radius:.38};
+export const cafeHome={x:4.25,z:CAFE.barZ+1.62,radius:PUB.bartender.radius};
+const till={x:CAFE.width-.22-.38,z:CAFE.barZ+.16+.275,radius:.38*cafeFixtureScale};
 
 const tissue={id:'tissue',name:'TISSUE',description:'A PAPER TISSUE.'};
 export function takeCafeTissue(player,inventory){
@@ -142,7 +144,7 @@ export function facingCafeBartender(player,bartender){
     (bartender.z>counter.z+counter.d&&facingAcrossCounter(player,counter,bartender));
 }
 
-export function cafeReply(player,bartender=defaultBartender){
+export function cafeReply(player,bartender=cafeHome){
   if(facingCounterObject(player,till))return "DON'T TOUCH IT, PLEASE.";
   if(facingAcrossCounter(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
   if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&facingNearest(player,[bartender]))return BARTENDER_REPLY;
@@ -196,7 +198,7 @@ export function cafeFloorClear(x,z,venue){
   return false;
 }
 
-export function moveInCafe(p,dx,dz,bartender=defaultBartender,venue){
+export function moveInCafe(p,dx,dz,bartender=cafeHome,venue){
   const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>cafeBartenderClearance;
   if(clear(p.x+dx,p.z))p.x+=dx;
   if(clear(p.x,p.z+dz))p.z+=dz;
@@ -284,19 +286,28 @@ export function drawCafeRoom({box,face,quad}){
     box(x-.25,.45,z-.25,.5,.10,.5,'#536e60');
     box(x-Math.sign(angle)*.22-.035,.55,z-.25,.07,.40,.5,'#486253');
   }
-  box(counter.x+.05,0,barZ,counter.w-.05,1.12,.85,'#365449');
-  for(let x=counter.x+.22;x+.62<counter.x+counter.w;x+=.78)box(x,.15,barZ-.018,.62,.81,.02,'#436356');
-  box(counter.x,1.12,counter.z,counter.w,.13,counter.d,'#77583f','#c99868');
-  drawTill(box,till.x-.38,1.25,till.z-.275);
-  const displayZ=barZ+.05,left=pastryCase.centerX-pastryCase.width/2;
-  box(left,1.25,displayZ,pastryCase.width,.09,.77,'#685343','#cfb58a');
-  for(const x of [left+.03,left+pastryCase.width-.07])for(const z of [displayZ+.02,displayZ+.70]){
-    box(x,1.34,z,.045,.48,.045,'#b69870');
+  const scale=cafeFixtureScale;
+  box(counter.x+.05,0,barZ,counter.w-.05,1.12*scale,.85,'#365449');
+  for(let x=counter.x+.22;x+.62<counter.x+counter.w;x+=.78)box(x,.15*scale,barZ-.018,.62,.81*scale,.02,'#436356');
+  box(counter.x,1.12*scale,counter.z,counter.w,.13*scale,counter.d,'#77583f','#c99868');
+
+  // Model each fixture around its own centre on the countertop.
+  const fixtureBox=(cx,cz)=>(x,y,z,w,h,d,...colors)=>
+    box(cx+x*scale,CAFE.counterHeight+y*scale,cz+z*scale,w*scale,h*scale,d*scale,...colors);
+  drawTill(fixtureBox(till.x,till.z),-.38,0,-.275);
+  const caseBox=fixtureBox(pastryCase.centerX,pastryCase.centerZ);
+  const caseFace=(points,color)=>face(points.map(({x,y,z})=>({
+    x:pastryCase.centerX+x*scale,y:CAFE.counterHeight+y*scale,z:pastryCase.centerZ+z*scale
+  })),color);
+  const left=-.76,front=-.385;
+  caseBox(left,0,front,1.52,.09,.77,'#685343','#cfb58a');
+  for(const x of [left+.03,left+1.45])for(const z of [front+.02,front+.70]){
+    caseBox(x,.09,z,.045,.48,.045,'#b69870');
   }
-  for(const z of [displayZ+.02,displayZ+.70])box(left+.03,1.80,z,pastryCase.width-.055,.035,.045,'#d6c6ab');
+  for(const z of [front+.02,front+.70])caseBox(left+.03,.55,z,1.465,.035,.045,'#d6c6ab');
   for(const offset of [.24,.52]){
-    for(const dx of [.21,.48])drawPainAuChocolat(face,box,left+dx,1.34,displayZ+offset);
-    for(const dx of [.84,1.25])drawCroissant(face,left+dx,1.34,displayZ+offset);
+    for(const dx of [.21,.48])drawPainAuChocolat(caseFace,caseBox,left+dx,.09,front+offset);
+    for(const dx of [.84,1.25])drawCroissant(caseFace,left+dx,.09,front+offset);
   }
 
   // Glazed running-bond tile behind the worktop, ending before the door trim.
