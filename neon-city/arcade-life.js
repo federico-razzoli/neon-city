@@ -1,4 +1,4 @@
-import {ARCADE} from './arcade-interior.js?v=bricks-2';
+import {ARCADE,arcadeSpatial} from './arcade-interior.js?v=bricks-2';
 
 export const ARCADE_VISITOR_TYPES=[14,15,4,0];
 const entrance={x:ARCADE.door.x,z:.5};
@@ -7,51 +7,13 @@ const desk={x:ARCADE.attendant.x,z:ARCADE.desk.z-.85};
 const sameMachine=(a,b)=>Boolean(a&&b&&a.x===b.x&&a.z===b.z);
 const machineKey=machine=>`${machine.x},${machine.z}`;
 const cabinetSpot=b=>({x:b.x+b.w/2,z:b.z-.7});
-// Visitors go around cabinet rows instead of squeezing between adjacent games.
-const cabinetRows=[];
-for(const cabinet of ARCADE.cabinets){
-  const row=cabinetRows.find(b=>b.z===cabinet.z);
-  if(row){
-    const right=Math.max(row.x+row.w,cabinet.x+cabinet.w);
-    row.x=Math.min(row.x,cabinet.x);row.w=right-row.x;row.d=Math.max(row.d,cabinet.d);
-  }else cabinetRows.push({...cabinet});
-}
-const obstacles=[ARCADE.bridgeConsole,ARCADE.desk,...cabinetRows,...ARCADE.pinballs];
-// Keep through traffic in the aisle. Only the approach and departure legs
-// enter the space in front of a cabinet.
-const aisleSetback=2.2;
-const aisleObstacles=obstacles.map(b=>cabinetRows.includes(b)?
-  {...b,z:b.z-aisleSetback,d:b.d+aisleSetback}:b);
-function aislePoint(p){
-  const row=cabinetRows.find(b=>p.x>b.x-.3&&p.x<b.x+b.w+.3&&p.z<b.z&&p.z>b.z-aisleSetback-.3);
-  return row?{x:p.x,z:row.z-aisleSetback-.4}:p;
-}
-export function arcadeWalkable(p,people=[],boxes=obstacles){
-  const r=.3;
-  return p.x>=r&&p.x<=ARCADE.width-r&&p.z>=r&&p.z<=ARCADE.depth-r&&
-    !boxes.some(b=>p.x>b.x-r&&p.x<b.x+b.w+r&&p.z>b.z-r&&p.z<b.z+b.d+r)&&
-    [ARCADE.attendant,...ARCADE.bridgeChairs].every(c=>Math.hypot(p.x-c.x,p.z-c.z)>=r+c.radius)&&
-    people.every(c=>Math.hypot(p.x-c.x,p.z-c.z)>=.6);
+const {aislePoint,aisleSetback,segmentClear}=arcadeSpatial;
+export function arcadeWalkable(p,people=[]){
+  return arcadeSpatial.clear(p.x,p.z,people);
 }
 // Grid routes keep visitors out of the furniture and away from other players.
-export function arcadeRoute(start,end,people=[],boxes=obstacles){
-  const segment=(a,b)=>{
-    if(!arcadeWalkable(a,people,boxes)||!arcadeWalkable(b,people,boxes))return false;
-    const dx=b.x-a.x,dz=b.z-a.z,length2=dx*dx+dz*dz;
-    for(const box of boxes){
-      let low=0,high=1;
-      for(const [value,delta,min,max] of [[a.x,dx,box.x-.3,box.x+box.w+.3],[a.z,dz,box.z-.3,box.z+box.d+.3]]){
-        if(Math.abs(delta)<1e-10){if(value<=min||value>=max){high=-1;break;}}
-        else{const t1=(min-value)/delta,t2=(max-value)/delta;low=Math.max(low,Math.min(t1,t2));high=Math.min(high,Math.max(t1,t2));}
-      }
-      if(low<high)return false;
-    }
-    for(const c of [...ARCADE.bridgeChairs,ARCADE.attendant,...people]){
-      const t=length2?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.z-a.z)*dz)/length2)):0;
-      if(Math.hypot(a.x+t*dx-c.x,a.z+t*dz-c.z)<(c.radius===undefined?.6:c.radius+.3))return false;
-    }
-    return true;
-  };
+export function arcadeRoute(start,end,people=[],throughAisle=false){
+  const segment=(a,b)=>segmentClear(a,b,people,throughAisle);
   if(segment(start,end))return [{...end}];
   const step=.25,key=p=>`${p.x},${p.z}`,first={x:Math.round(start.x/step)*step,z:Math.round(start.z/step)*step};
   if(!segment(start,first))return null;
@@ -83,9 +45,9 @@ export class ArcadeLife{
     if(player)blockers.push({x:player.x,z:player.z});
     const from=aislePoint(p),to=aislePoint(target);
     const route=[];
-    for(const [a,b,boxes] of [[p,from,obstacles],[from,to,aisleObstacles],[to,target,obstacles]]){
+    for(const [a,b,throughAisle] of [[p,from,false],[from,to,true],[to,target,false]]){
       if(a===b)continue;
-      const leg=arcadeRoute(a,b,blockers,boxes);
+      const leg=arcadeRoute(a,b,blockers,throughAisle);
       if(!leg)return false;
       route.push(...leg);
     }
@@ -139,14 +101,15 @@ export class ArcadeLife{
       if(p.wait===0)this.play(p,playerMachine,player);
     }else{
       // Stop before the player, keeping the route ready to resume.
+      const blockers=this.people.filter(other=>other!==p);
+      if(player)blockers.push(player);
       let travel=dt*1.4;
       while(travel>0&&p.route.length){
         const target=p.route[0],dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
         if(d<.000001){p.route.shift();continue;}
         const move=Math.min(travel,d,.05),next={x:p.x+dx/d*move,z:p.z+dz/d*move};
         p.facingX=dx/d;p.facingZ=dz/d;
-        const visitorInWay=this.people.some(other=>other!==p&&Math.hypot(next.x-other.x,next.z-other.z)<.6);
-        if(visitorInWay||(player&&Math.hypot(next.x-player.x,next.z-player.z)<.6)){
+        if(!segmentClear(p,next,blockers)){
           // The player may have stepped into the aisle since this trip began.
           p.retryIn=(p.retryIn??0)-dt;
           if(p.retryIn<=0){
@@ -183,9 +146,9 @@ export class ArcadeLife{
     const waiter=this.people.find(p=>p.state==='waiting');
     if(waiter&&!sameMachine(waiter.machine,playerMachine)){
       const controls=cabinetSpot(waiter.machine);
-      if(!player||Math.hypot(player.x-controls.x,player.z-controls.z)>=.6){
-        const blockers=this.people.filter(p=>p!==waiter);
-        if(player)blockers.push({x:player.x,z:player.z});
+      const blockers=this.people.filter(p=>p!==waiter);
+      if(player)blockers.push(player);
+      if(arcadeWalkable(controls,blockers)){
         const route=arcadeRoute(waiter,controls,blockers);
         if(route){
           waiter.route=route;
@@ -203,7 +166,7 @@ export class ArcadeLife{
       return;
     }
     if(this.arrival<=0&&this.people.length<3){
-      if(player&&Math.hypot(player.x-entrance.x,player.z-entrance.z)<.6)return;
+      if(!arcadeWalkable(entrance,player?[...this.people,player]:this.people))return;
       const types=ARCADE_VISITOR_TYPES.filter(type=>type!==this.lastDepartedType&&!this.people.some(p=>p.type===type));
       const p={...entrance,type:types[Math.floor(this.random()*types.length)],variant:this.random(),walkTime:0,facingX:0,facingZ:1};
       if(!this.travel(p,'to-desk',desk,player))return;

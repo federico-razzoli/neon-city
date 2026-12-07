@@ -19,8 +19,9 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {arcadeTokens} from './inventory.js?v=arcade-tokens-2';
 import {facesEntrance} from './entrances.js';
+import {createThreeArcadeSpatial} from './three-arcade-spatial.js';
 import {Till} from './three-till.js';
-import {PUB,facingAcrossCounter,facingDoorway,facingNearest,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
+import {PUB,facingDoorway,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
 
 // Anchor the shallower desk to the original back edge of its countertop.
 const desk={x:11.5,z:15.18-PUB.bar.d,w:6.5,d:PUB.bar.d,height:PUB.bar.height};
@@ -58,11 +59,6 @@ export const KONG_CABINET=ARCADE.cabinets[7];
 export const AMIGOS_CABINET=ARCADE.cabinets[8];
 export const BRICKS_CABINET=ARCADE.cabinets[9];
 export const PINBALL_MACHINE=ARCADE.pinballs[0];
-export function facingArcadeGame(player){
-  const machines=[...ARCADE.cabinets,...ARCADE.pinballs];
-  const targets=machines.filter(b=>player.z<b.z).map(machine=>({x:machine.x+machine.w/2,z:machine.z,radius:.65,machine}));
-  return facingNearest(player,targets)?.machine??null;
-}
 export function tryArcadeGame(machine,inventory,consume=true){
   if(machine===SUPER_CABINET)return 'SUPER';
   const tokens=inventory.items.find(item=>item.id==='arcade-token'&&item.count>0);
@@ -80,16 +76,12 @@ export function buyArcadeTokens(wallet,inventory,count,price){
   wallet.pence-=price;
   return true;
 }
-export const facingArcadeAttendant=player=>facingAcrossCounter(player,ARCADE.desk,ARCADE.attendant);
-export const facingArcadeExit=player=>player.z>0&&facingDoorway(player,ARCADE.door,.85);
-export const facingArcadeSeat=player=>facingNearest(player,ARCADE.bridgeChairs);
 export const DESK_THING_REPLY="DON'T TOUCH IT, PLEASE.";
 // The attendant only answers from her own side of the desk, sending the player
 // back round; the things on the desk are off limits from either side.
 export function arcadeReply(player){
-  const {desk,attendant,deskThings}=ARCADE,behind=player.z>desk.z+desk.d;
-  const thing=facingNearest(player,behind?[attendant,...deskThings]:deskThings);
-  return thing===attendant?BARTENDER_REPLY:thing?DESK_THING_REPLY:null;
+  const thing=arcadeSpatial.counterObject(player);
+  return thing===ARCADE.attendant?BARTENDER_REPLY:thing?DESK_THING_REPLY:null;
 }
 export const arcadeMovement={
   playerRadius:.3,visitorClearance:.6,
@@ -97,15 +89,12 @@ export const arcadeMovement={
   circles:[ARCADE.attendant,...ARCADE.bridgeChairs]
 };
 const noVisitors=[];
-function arcadeFloorClear(x,z,people){
-  const r=arcadeMovement.playerRadius;
-  if(x<r||x>ARCADE.width-r||z<r||z>ARCADE.depth-r)return false;
-  for(const b of arcadeMovement.boxes)if(x>b.x-r&&x<b.x+b.w+r&&z>b.z-r&&z<b.z+b.d+r)return false;
-  for(const c of arcadeMovement.circles)if(Math.hypot(x-c.x,z-c.z)<r+c.radius)return false;
-  for(const p of people)if(Math.hypot(x-p.x,z-p.z)<arcadeMovement.visitorClearance)return false;
-  return true;
-}
-export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeFloorClear){
+export const arcadeSpatial=createThreeArcadeSpatial(ARCADE,arcadeMovement);
+export const facingArcadeGame=arcadeSpatial.game;
+export const facingArcadeSeat=arcadeSpatial.seat;
+export const facingArcadeAttendant=arcadeSpatial.facingAttendant;
+export const facingArcadeExit=arcadeSpatial.facingExit;
+export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeSpatial.clear){
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
   for(let i=0;i<count;i++){
     if(dx&&clear(player.x+dx/count,player.z,people))player.x+=dx/count;

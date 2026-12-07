@@ -2,7 +2,6 @@
 
 | Where | What should be fixed |
 |---|---|
-| Arcade | Use Three.js targets for cabinets, pinball, seats, the attendant, counter objects, and the exit. Use the venue’s collision bounds when visitors choose and follow routes. |
 | Café | Use Three.js targets for the clerk, till, seats, doors, sign, switches, and pickup items. Use the venue’s collision bounds for the clerk’s service routes. |
 | BLUE NOTE | Extend Three.js targeting to the clerks, counter objects, cat, exit, and toilet entrance. Preserve each interaction’s floor and reach requirements. |
 | Hotel lobby, corridors, stairwell, and storage | Convert the remaining facing and proximity checks for doors, staff, seats, and fixtures to Three.js interaction targets. |

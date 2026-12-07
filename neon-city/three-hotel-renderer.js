@@ -3,7 +3,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {carriedIceCreamStage} from './carried-ice-cream.js';
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {createThreeLavatorySpatial} from './three-lavatory-spatial.js';
-import {createThreeArcadeSpatial} from './three-arcade-spatial.js';
+import {arcadeSpatial} from './arcade-interior.js?v=bricks-2';
 import {createThreeCafeSpatial} from './three-cafe-spatial.js';
 import {createThreeBookshopSpatial} from './three-bookshop-spatial.js';
 import {createThreePubSpatial} from './three-pub-spatial.js';
@@ -70,7 +70,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     const autoClear=renderer.autoClear;renderer.autoClear=false;
     try{renderer.render(scene,camera);}finally{renderer.autoClear=autoClear;}
   }
-  let arcadeSpatial=null,cafeSpatial=null,bookshopSpatial=null,pubSpatial=null,lavatorySpatial=null,cubicleSpatial=null;
+  let cafeSpatial=null,bookshopSpatial=null,pubSpatial=null,lavatorySpatial=null,cubicleSpatial=null;
   let horns=null;
   let room=null,hotel=null,destination=null,floor=null;
   function leave(){horns?.dispose();horns=null;bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();lavatorySpatial?.dispose();cubicleSpatial?.dispose();pubSpatial=lavatorySpatial=cubicleSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
@@ -80,7 +80,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     get wineShopSpatial(){return destination==='wines'?room.spatial:undefined;},
     playBlueNoteChuckle(context){if(destination==='blue-note')room.playChuckle(context);},
     get blueNoteSpatial(){return destination==='blue-note'?room.spatial:undefined;},
-    get arcadeSpatial(){return arcadeSpatial??=createThreeArcadeSpatial();},
+    arcadeSpatial,
     get cafeSpatial(){return cafeSpatial??=createThreeCafeSpatial();},
     get bookshopSpatial(){return bookshopSpatial??=createThreeBookshopSpatial();},
     get pubSpatial(){return pubSpatial??=createThreePubSpatial();},
