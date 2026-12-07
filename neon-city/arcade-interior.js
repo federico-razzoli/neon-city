@@ -104,8 +104,17 @@ export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeSpatial.
 // The black shell catches more light where it curves away at the sides.
 const SHELL_SHADES=['#121318','#14151b','#18191f','#1e1f26','#25272f','#2d2f38'];
 const FONT={B:['110','101','110','101','110'],U:['101','101','101','101','111'],M:['101','111','111','101','101'],Y:['101','101','010','010','010'],F:['111','100','110','100','100'],R:['110','101','110','101','101'],P:['110','101','110','100','100'],A:['010','101','111','101','101'],C:['111','100','100','100','111'],H:['101','101','111','101','101'],N:['1001','1101','1011','1001','1001'],G:['111','100','101','101','111'],E:['111','100','110','100','111'],K:['101','101','110','101','101'],O:['111','101','101','101','111'],S:['111','100','111','001','111'],X:['101','101','010','101','101'],I:['111','010','010','010','111'],T:['111','010','010','010','010']};
-export function drawArcadeInterior({face,quad,box}){
-  const panel=(x,y,z,w,h,color)=>face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
+function drawArcadeRing(face,x,y,z,color){
+  for(let i=20;i<40;i++){
+    const point=(t,r)=>({x:x+Math.cos(t)*r,y:y+Math.sin(t)*r*.21,z});
+    const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
+    face([point(a,.75),point(a,.98),point(b,.98),point(b,.75)],color);
+  }
+}
+export function drawArcadeInterior({face,quad,box,cylinder=(...args)=>drawCylinder(face,...args),
+  rod=(...args)=>drawRod(face,...args),panel=(x,y,z,w,h,color)=>face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color),
+  ellipse=(x,y,rx,ry,z,color)=>face(Array.from({length:40},(_,i)=>({x:x+Math.cos(i*Math.PI/20)*rx,y:y+Math.sin(i*Math.PI/20)*ry,z})),color),
+  planetBand=face,frontRing=(...args)=>drawArcadeRing(face,...args)}){
   const label=(word,x,y,z,s,color,direction=1)=>{
     // Glyphs are 3 columns wide unless drawn wider (N needs 4 for its diagonal).
     let start=0;
@@ -214,8 +223,8 @@ export function drawArcadeInterior({face,quad,box}){
       panel(x+.7,1.53,z+.34,.14,.27,c);
       for(let j=0;j<3;j++)panel(x+.72,1.87+j*.1,z+.35,.025,.06,'#fff5ce');
     }
-    drawCylinder(face,x+.4,1.22,z+.18,.035,.16,'#c7ced8');drawCylinder(face,x+.4,1.38,z+.18,.075,.08,'#ed677e');
-    for(let j=0;j<3;j++)drawCylinder(face,x+.85+j*.17,1.22,z+.18,.055,.035,colors[(i+j)%4]);
+    cylinder(x+.4,1.22,z+.18,.035,.16,'#c7ced8');cylinder(x+.4,1.38,z+.18,.075,.08,'#ed677e');
+    for(let j=0;j<3;j++)cylinder(x+.85+j*.17,1.22,z+.18,.055,.035,colors[(i+j)%4]);
     panel(x+.65,.57,z-.035,.2,.25,'#a7a5b3');panel(x+.72,.67,z-.04,.055,.12,'#111827');
     // Side art and a rear accent make the freestanding row finished on all sides.
     box(x+.04,.3,z+1.5,w-.08,1.7,.015,'#302840');box(x+.15,1.9,z+1.52,w-.3,.08,.015,c);
@@ -227,9 +236,9 @@ export function drawArcadeInterior({face,quad,box}){
     const slope=(px,pz)=>({x:px,y:1.17+(pz-z)*.14,z:pz});
     face([slope(x+.08,z),slope(x+w-.08,z),slope(x+w-.08,z+d),slope(x+.08,z+d)],'#164354');
     for(const side of [0,w-.07]){const a=slope(x+side,z),b=slope(x+side,z+d);face([a,{...a,x:a.x+.07},{...b,x:b.x+.07},b],c);}
-    for(const [a,t] of [[.4,1],[1,1.5],[.65,2]])drawCylinder(face,x+a,1.17+t*.14,z+t,.14,.1,c,'#ffe39a');
+    for(const [a,t] of [[.4,1],[1,1.5],[.65,2]])cylinder(x+a,1.17+t*.14,z+t,.14,.1,c,'#ffe39a');
     for(const a of [.4,.85])box(x+a,1.23,z+.4,.27,.05,.08,'#fff0c3');
-    drawCylinder(face,x+1.13,1.23,z+.45,.055,.07,'#ecf8ff');
+    cylinder(x+1.13,1.23,z+.45,.055,.07,'#ecf8ff');
     box(x,1.5,z+d-.22,w,.95,.22,c);panel(x+.09,1.64,z+d-.23,w-.18,.63,'#131c30');
     for(let j=0;j<5;j++)panel(x+.2+j*.23,1.87,z+d-.24,.12,.19,'#ffdf80');
     box(x+w-.12,1.01,z-.12,.08,.08,.16,'#d5d7dc');
@@ -240,14 +249,14 @@ export function drawArcadeInterior({face,quad,box}){
   const signHeight=bodyHeight*.6,pixel=bodyHeight*.1;
   panel(b.x+.2,(bodyHeight-signHeight)/2,front-.02,b.w-.4,signHeight,'#20263b');
   label('TOKENS',b.x+(b.w-24*pixel)/2,(bodyHeight-5*pixel)/2,front-.03,pixel,'#ffdf89');
-  drawCounterClerk({face,box},ARCADE.attendant,BLONDE_RECEPTIONIST);
+  drawCounterClerk({face,box,cylinder},ARCADE.attendant,BLONDE_RECEPTIONIST);
   const [till,tray]=ARCADE.deskThings;
   till.draw(box,b.height);
   const trayHeight=.06*trayScale;
   box(tray.x-tray.radius,b.height,tray.z-.25*trayScale,2*tray.radius,trayHeight,.5*trayScale,'#242437');
   for(let i=0;i<4;i++){
     const coinX=tray.x+(i-1.5)*.17*trayScale;
-    drawCylinder(face,coinX,b.height+trayHeight,tray.z,.065*trayScale,.035*(i+1)*trayScale,'#d6b975');
+    cylinder(coinX,b.height+trayHeight,tray.z,.065*trayScale,.035*(i+1)*trayScale,'#d6b975');
   }
   // A decorative original-series bridge station faces the pinball aisle.
   // Raised grey surround, red fascia and black sloping control surfaces.
@@ -258,21 +267,16 @@ export function drawArcadeInterior({face,quad,box}){
     const x=12.55+(i*37%479)/100,y=2.15+(i*29%173)/100;
     panel(x,y,.195,i%7===0?.025:.013,i%7===0?.025:.013,i%3?'#a4bfd9':'#fbecd3');
   }
-  const ellipse=(x,y,rx,ry,z,color)=>face(Array.from({length:40},(_,i)=>({x:x+Math.cos(i*Math.PI/20)*rx,y:y+Math.sin(i*Math.PI/20)*ry,z})),color);
   // Ringed amber planet and a blue ocean world, with a tiny moon.
   ellipse(13.62,3.12,.92,.19,.20,'#88799a');
   ellipse(13.62,3.12,.66,.66,.205,'#bb7754');
   ellipse(13.55,3.18,.55,.56,.21,'#e3b57b');
   for(const [dy,color] of [[-.3,'#c48c63'],[-.08,'#f1c992'],[.17,'#c9976c']]){
     const radius=.58,low=dy,high=dy+.07;
-    face([{x:13.62-Math.sqrt(radius*radius-low*low),y:3.12+low,z:.215},{x:13.62+Math.sqrt(radius*radius-low*low),y:3.12+low,z:.215},{x:13.62+Math.sqrt(radius*radius-high*high),y:3.12+high,z:.215},{x:13.62-Math.sqrt(radius*radius-high*high),y:3.12+high,z:.215}],color);
+    planetBand([{x:13.62-Math.sqrt(radius*radius-low*low),y:3.12+low,z:.215},{x:13.62+Math.sqrt(radius*radius-low*low),y:3.12+low,z:.215},{x:13.62+Math.sqrt(radius*radius-high*high),y:3.12+high,z:.215},{x:13.62-Math.sqrt(radius*radius-high*high),y:3.12+high,z:.215}],color);
   }
   // Near half of the rings passes across the planet's lower hemisphere.
-  for(let i=20;i<40;i++){
-    const point=(t,r)=>({x:13.62+Math.cos(t)*r,y:3.12+Math.sin(t)*r*.21,z:.22});
-    const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
-    face([point(a,.75),point(a,.98),point(b,.98),point(b,.75)],'#d1b8b4');
-  }
+  frontRing(13.62,3.12,.22,'#d1b8b4');
   ellipse(16.01,2.94,.52,.52,.205,'#25436d');
   ellipse(15.93,3,.42,.44,.21,'#4f96b8');
   ellipse(15.79,3.15,.17,.12,.215,'#93c4a3');ellipse(16.07,2.85,.13,.22,.215,'#7da894');
@@ -306,14 +310,14 @@ export function drawArcadeInterior({face,quad,box}){
   for(const {x,z} of ARCADE.bridgeChairs){
     for(let i=0;i<4;i++){
       const t=Math.PI/4+i*Math.PI/2,fx=x+Math.cos(t)*.36,fz=z+Math.sin(t)*.36;
-      drawRod(face,{x,y:.08,z},{x:fx,y:.04,z:fz},.03,'#24262d');
+      rod({x,y:.08,z},{x:fx,y:.04,z:fz},.03,'#24262d');
       box(fx-.04,0,fz-.04,.08,.04,.08,'#9aa1ad');
     }
-    drawCylinder(face,x,0,z,.09,.1,'#24262d');
-    drawCylinder(face,x,.1,z,.055,.36,'#24262d');
-    drawCylinder(face,x,.44,z,.08,.05,'#9aa1ad');
-    drawCylinder(face,x,.49,z,.2,.13,'#121318','#121318',.36);
-    drawCylinder(face,x,.62,z,.33,.07,'#8ea7ba','#b3c6d4');
+    cylinder(x,0,z,.09,.1,'#24262d');
+    cylinder(x,.1,z,.055,.36,'#24262d');
+    cylinder(x,.44,z,.08,.05,'#9aa1ad');
+    cylinder(x,.49,z,.2,.13,'#121318','#121318',.36);
+    cylinder(x,.62,z,.33,.07,'#8ea7ba','#b3c6d4');
     // The shell's arc is centred on +z, away from the console; each level
     // gives its height, how far it wraps round, and its radius.
     const levels=[[.6,1.45,.37],[.72,1.3,.36],[.9,1,.34],[1.1,1,.34],[1.28,1,.35],[1.4,.85,.35],[1.47,.5,.35]];

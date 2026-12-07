@@ -51,7 +51,18 @@ export function createInteriorGeometryBuilder(){
         }
       }
     };
-    draw({face,quad,box});
+    // Native primitives use the same gameplay coordinates and room vertex batch.
+    const vertex=new THREE.Vector3();
+    function primitive(shape,transform,color,top=color){
+      const {position,normal}=shape.attributes;
+      const count=shape.index?.count??position.count;
+      for(let i=0;i<count;i++){
+        const index=shape.index?shape.index.getX(i):i;
+        vertex.fromBufferAttribute(position,index).applyMatrix4(transform);
+        append(vertex,top!==color&&normal.getY(index)>.99?top:color);
+      }
+    }
+    draw({face,quad,box,primitive});
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));

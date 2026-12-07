@@ -309,10 +309,10 @@ export function drawCounterClerk(helpers,at,type){
   const modelHeight=type===NURSE_JOY?2.08:type===2?1.98:standardStaffHeight;
   drawStaff(helpers,at,type,CLERK_HEIGHT/modelHeight);
 }
-export function drawStaff({face,box},at,type,staffScale=originalStaffScale){
+export function drawStaff({face,box,cylinder=(...args)=>drawCylinder(face,...args)},at,type,staffScale=originalStaffScale){
   const {x,z}=at;
   const staffBox=(px,py,pz,w,h,d,...colors)=>box(x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,w*staffScale,h*staffScale,d*staffScale,...colors);
-  const staffCylinder=(px,py,pz,r,h,color,top=color,rTop=r)=>drawCylinder(face,x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,r*staffScale,h*staffScale,color,top,rTop*staffScale);
+  const staffCylinder=(px,py,pz,r,h,color,top=color,rTop=r)=>cylinder(x+(px-x)*staffScale,py*staffScale,z+(pz-z)*staffScale,r*staffScale,h*staffScale,color,top,rTop*staffScale);
   const staffFace=(points,...args)=>face(points.map(p=>({x:x+(p.x-x)*staffScale,y:p.y*staffScale,z:z+(p.z-z)*staffScale})),...args);
   const rocker=type==='rocker';
   const nurse=type===NURSE_JOY,large=type===2,blonde=type===BLONDE_RECEPTIONIST;
