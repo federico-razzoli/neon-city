@@ -9,11 +9,14 @@ const EDGE_GAP=40;
 export const floorSpan=floor=>floor===6?[460,590]:floor===0?[LEFT,RIGHT]:floor%2?[LEFT,RIGHT-EDGE_GAP]:[LEFT+EDGE_GAP,RIGHT];
 const onGirder=(floor,x)=>{const [start,end]=floorSpan(floor);return x>=start&&x<=end;};
 export const girderY=(floor,x)=>floor===6?62:320-floor*42+(floor%2?1:-1)*(x-320)*.025;
+const hammerHandleY=item=>girderY(item.floor,item.x)-22;
 export const KONG_LADDERS=[
-  {floor:0,x:540},{floor:0,x:240},{floor:1,x:100},{floor:1,x:390},
-  {floor:2,x:530},{floor:2,x:270},{floor:3,x:110},{floor:3,x:410},
+  {floor:0,x:540},{floor:0,x:240,broken:true},{floor:1,x:100},{floor:1,x:390,broken:true},
+  {floor:2,x:530},{floor:2,x:270},{floor:3,x:110},{floor:3,x:410,broken:true},
   {floor:4,x:320},{floor:4,x:200},{floor:5,x:520}
 ];
+// Both ends survive the break, with a missing section in the middle.
+const LADDER_STUB=12;
 const rivetY=floor=>320-floor*53;
 const rivetSpan=floor=>[116+floor*15,524-floor*15];
 const FLAME_HEIGHT=32;
@@ -48,7 +51,7 @@ export class KongyKong{
   get rivetStage(){return this.level%2===0;}
   ordinaryBarrelsDue=0;
   kind='kong';lives=3;score=0;over=false;won=false;victoryTime=0;time=90;barrels=[];spawnIn=0;clock=0;stomp=0;hammer=0;delay=0;jumpHeld=false;
-  hammers=[{floor:1,x:185,taken:false},{floor:3,x:335,taken:false}];
+  hammers=[{floor:1,x:505,taken:false},{floor:3,x:538,taken:false}];
   constructor(){this.resetPlayer();}
   resetPlayer(){this.player={x:this.rivetStage?rivetSpan(0)[0]+14:58,y:this.rivetStage?rivetY(0):girderY(0,58),floor:0,vy:0,air:false,climb:null,facing:1};this.hammer=0;
     this.laughAt=this.clock+7+Math.random()*8;
@@ -152,7 +155,9 @@ export class KongyKong{
     if(p.climb){
       if(vertical){
         const floor=p.climb.floor+(vertical<0?1:0),target=surfaceY(floor,p.climb.x);
-        const distance=target-p.y;
+        const limit=p.climb.limit;
+        const stop=limit!==undefined&&floor!==p.floor?limit:target;
+        const distance=stop-p.y;
         p.y+=Math.sign(distance)*Math.min(Math.abs(distance),52*dt);
         if(p.y===target){p.floor=floor;p.climb=null;}
       }
@@ -166,7 +171,12 @@ export class KongyKong{
         // then climb it up or back down from where she caught it.
         const ladder=ladders.find(l=>Math.abs(l.x-p.x)<=7.5&&(p.air||want<0?l.floor===p.floor:l.floor+1===p.floor));
         if(ladder){
-          p.x=ladder.x;p.air=false;p.vy=0;p.ladderWish=0;p.climb={x:ladder.x,floor:ladder.floor};return;
+          const limit=ladder.broken
+            ?surfaceY(p.floor,ladder.x)+(p.floor===ladder.floor?-LADDER_STUB:LADDER_STUB)
+            :undefined;
+          if(!p.air||limit===undefined||p.y>=limit){
+            p.x=ladder.x;p.air=false;p.vy=0;p.ladderWish=0;p.climb={x:ladder.x,floor:ladder.floor,limit};return;
+          }
         }
       }
       const movement=p.air?(p.jumpDirection??0):horizontal;
@@ -190,7 +200,14 @@ export class KongyKong{
     if(p.x>=48&&p.x<=134&&p.floor===5&&p.y<=girderY(5,p.x)+8){
       this.stomp=dt;return;
     }
-    for(const item of this.hammers)if(!item.taken&&!p.climb&&!p.dropped&&item.floor===p.floor&&Math.abs(item.x-p.x)<14){item.taken=true;this.hammer=8;}
+    if(p.air&&!p.dropped){
+      for(const item of this.hammers){
+        if(!item.taken&&item.floor===p.floor&&Math.abs(item.x-p.x)<=8&&p.y-10<=hammerHandleY(item)){
+          item.taken=true;
+          this.hammer=8;
+        }
+      }
+    }
     if(p.floor===6&&p.x>=500){this.finishLevel();return;}
     this.spawnIn-=dt;
     if(this.spawnIn<=0){
@@ -349,8 +366,13 @@ export class KongyKong{
       const top=surfaceY(l.floor+1,l.x)+drop;
       const bottom=surfaceY(l.floor,l.x)+(this.rivetStage?this.platformDrop(l.floor,l.x):0);
       if(top>=bottom)continue;
-      rect(l.x-6,top,2,Math.ceil(bottom-top),'#00dfff');rect(l.x+5,top,2,Math.ceil(bottom-top),'#00dfff');
-      for(let y=top+4;y<bottom;y+=6)rect(l.x-4,y,9,2,'#00dfff');
+      const sections=l.broken
+        ?[[top,top+LADDER_STUB],[bottom-LADDER_STUB,bottom]]
+        :[[top,bottom]];
+      for(const [start,end] of sections){
+        rect(l.x-6,start,2,Math.ceil(end-start),'#00dfff');rect(l.x+5,start,2,Math.ceil(end-start),'#00dfff');
+        for(let y=start+4;y<end;y+=6)rect(l.x-4,y,9,2,'#00dfff');
+      }
     }
     if(this.rivetStage){
       for(const item of this.bonuses){
@@ -383,7 +405,7 @@ export class KongyKong{
       }
       rect(46,91,10,14,'#b86b18');rect(34,91,10,14,'#b86b18');
       const hammer=(x,y,side=1)=>{rect(x,y-14,3,14,'#ffbd80');rect(x+(side<0?-9:-3),y-19,12,7,'#00dfff');};
-      for(const h of this.hammers)if(!h.taken)hammer(h.x,girderY(h.floor,h.x)-7);
+      for(const h of this.hammers)if(!h.taken)hammer(h.x,hammerHandleY(h));
       for(const b of this.barrels){
         if(b.burning){
           const sway=Math.floor(this.clock*8)%2?2:-2;
