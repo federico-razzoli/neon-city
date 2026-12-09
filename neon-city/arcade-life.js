@@ -14,10 +14,18 @@ export function arcadeWalkable(p,people=[]){
 // Grid routes keep visitors out of the furniture and away from other players.
 export function arcadeRoute(start,end,people=[],throughAisle=false){
   const segment=(a,b)=>segmentClear(a,b,people,throughAisle);
+  if(!arcadeWalkable(end,people))return null;
   if(segment(start,end))return [{...end}];
-  const step=.25,key=p=>`${p.x},${p.z}`,first={x:Math.round(start.x/step)*step,z:Math.round(start.z/step)*step};
-  if(!segment(start,first))return null;
-  const queue=[first],previous=new Map([[key(first),null]]);let goal;
+  const step=.25,key=p=>`${p.x},${p.z}`;
+  // The nearest grid point can be on the far side of a padded cabinet
+  // edge. Start with the actual position and every reachable nearby node.
+  const x0=Math.round(start.x/step)*step,z0=Math.round(start.z/step)*step;
+  const queue=[],previous=new Map();
+  for(const dx of [-step,0,step])for(const dz of [-step,0,step]){
+    const node={x:x0+dx,z:z0+dz};
+    if(segment(start,node)){previous.set(key(node),null);queue.push(node);}
+  }
+  let goal;
   for(let i=0;i<queue.length;i++){
     const p=queue[i];
     if(Math.hypot(p.x-end.x,p.z-end.z)<.5&&segment(p,end)){goal=p;break;}
@@ -44,11 +52,16 @@ export class ArcadeLife{
     const blockers=this.people.filter(other=>other!==p);
     if(player)blockers.push({x:player.x,z:player.z});
     const from=aislePoint(p),to=aislePoint(target);
-    const route=[];
+    let route=[];
     for(const [a,b,throughAisle] of [[p,from,false],[from,to,true],[to,target,false]]){
       if(a===b)continue;
       const leg=arcadeRoute(a,b,blockers,throughAisle);
-      if(!leg)return false;
+      if(!leg){
+        // An occupied approach point need not block the whole row.
+        route=arcadeRoute(p,target,blockers);
+        if(!route)return false;
+        break;
+      }
       route.push(...leg);
     }
     p.state=state;p.route=route;p.machine=null;return true;
@@ -107,7 +120,8 @@ export class ArcadeLife{
       while(travel>0&&p.route.length){
         const target=p.route[0],dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
         if(d<.000001){p.route.shift();continue;}
-        const move=Math.min(travel,d,.05),next={x:p.x+dx/d*move,z:p.z+dz/d*move};
+        const move=Math.min(travel,d,.05);
+        const next=move===d?target:{x:p.x+dx/d*move,z:p.z+dz/d*move};
         p.facingX=dx/d;p.facingZ=dz/d;
         if(!segmentClear(p,next,blockers)){
           // The player may have stepped into the aisle since this trip began.
@@ -115,8 +129,8 @@ export class ArcadeLife{
           if(p.retryIn<=0){
             const machine=p.machine;
             if(p.state==='to-controls')p.state='waiting';
-            else this.travel(p,p.state,p.route[p.route.length-1],player);
-            p.machine=machine;
+            else if(this.travel(p,p.state,p.route[p.route.length-1],player))p.machine=machine;
+            else this.play(p,playerMachine,player);
             p.retryIn=.5;
           }
           break;
@@ -125,7 +139,7 @@ export class ArcadeLife{
         // The player's own desk conversation takes priority.
         if(p.state==='to-desk'&&deskTalking&&Math.hypot(next.x-desk.x,next.z-desk.z)<1)break;
         p.x=next.x;p.z=next.z;p.walkTime+=move/1.4;travel-=move;
-        if(d<=move+.000001)p.route.shift();
+        if(move===d)p.route.shift();
       }
       if(!p.route.length){
         p.walkTime=1/6;
@@ -165,21 +179,20 @@ export class ArcadeLife{
       this.advanceVisitor(active,dt,player,playerMachine,deskTalking);
       return;
     }
-    if(this.arrival<=0&&this.people.length<3){
-      if(!arcadeWalkable(entrance,player?[...this.people,player]:this.people))return;
+    if(this.arrival<=0&&this.people.length<3&&arcadeWalkable(entrance,player?[...this.people,player]:this.people)){
       const types=ARCADE_VISITOR_TYPES.filter(type=>type!==this.lastDepartedType&&!this.people.some(p=>p.type===type));
       const p={...entrance,type:types[Math.floor(this.random()*types.length)],variant:this.random(),walkTime:0,facingX:0,facingZ:1};
-      if(!this.travel(p,'to-desk',desk,player))return;
-      this.people.push(p);this.arrival=this.delay();return;
+      if(this.travel(p,'to-desk',desk,player)){
+        this.people.push(p);this.arrival=this.delay();return;
+      }
     }
     // Only one visitor can leave their game or enter on the same update.
-    const finished=this.people.find(p=>p.state==='playing'&&p.wait===0);
-    if(finished){
+    for(const finished of this.people){
+      if(finished.state!=='playing'||finished.wait>0)continue;
       const choice=this.random();
-      if(choice<.35)this.travel(finished,'to-exit',entrance,player);
-      else if(choice<.5)this.travel(finished,'to-desk',desk,player);
-      else this.play(finished,playerMachine,player);
-      return;
+      if(choice<.35&&this.travel(finished,'to-exit',entrance,player))return;
+      if(choice>=.35&&choice<.5&&this.travel(finished,'to-desk',desk,player))return;
+      if(this.play(finished,playerMachine,player))return;
     }
 
   }

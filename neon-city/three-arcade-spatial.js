@@ -58,13 +58,23 @@ export function createThreeArcadeSpatial(room,movement){
   }
   function segmentClear(a,b,people=[],throughAisle=false){
     segment.start.set(a.x,0,a.z);segment.end.set(b.x,0,b.z);
+    if(segment.start.equals(segment.end))
+      return clear(a.x,a.z,people)&&!(throughAisle&&aisles.some(box=>insideBox(segment.start,box)));
     if(!floor.containsPoint(segment.start)||!floor.containsPoint(segment.end))return false;
     sweep.makeEmpty().expandByPoint(segment.start).expandByPoint(segment.end);
     forward.origin.copy(segment.start);segment.delta(forward.direction).normalize();
     backward.origin.copy(segment.end);backward.direction.copy(forward.direction).negate();
     if(boxes.some(crossesBox)||(throughAisle&&aisles.some(crossesBox)))return false;
     for(const circle of circles)if(distanceSqToSegment(circle.center)<circle.radiusSq)return false;
-    for(const p of people)if(distanceSqToSegment(other.set(p.x,0,p.z))<visitorRadiusSq)return false;
+    for(const p of people){
+      other.set(p.x,0,p.z);
+      if(distanceSqToSegment(other)>=visitorRadiusSq)continue;
+      // If another character has appeared inside the clearance radius,
+      // permit a step that increases separation for the entire segment.
+      if(segment.start.distanceToSquared(other)<visitorRadiusSq&&
+        segment.closestPointToPointParameter(other,false)<=0)continue;
+      return false;
+    }
     return true;
   }
 
