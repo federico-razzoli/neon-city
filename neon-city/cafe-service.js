@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeFloorClear,cafeBartenderClearance,cafeBartender,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
+import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeBartender,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
 
 import {cafeSignClosed,reopenCafeSign,turnCafeSign,signOffset} from './cafe-door-sign.js';
 
+import {cafeSpatial} from './three-cafe-spatial.js';
 import {register} from './register.js';
 
 export const consumptionTime=30;
@@ -12,28 +13,11 @@ const insideGap={x:.49,z:cafeHome.z},outsideGap={x:.49,z:3.45};
 const names={'cafe-bob':'NIAMH','cafe-puffs':'NAOMI','cafe-oxford':'EDGAR'};
 const afterOffice=['WOW...','IT WAS... GREAT.','I GUESS I SHOULD OPEN THE CAFE AGAIN.'];
 
-// Search the walkable floor for a spot within arm's reach of the tissue.
-function pathToTissue(tissue){
-  const start={x:4.25,z:6},queue=[start],visited=new Set(['4.25,6']);
-  for(let i=0;i<queue.length;i++){
-    const point=queue[i];
-    if(Math.hypot(point.x-tissue.x,point.z-tissue.z)<=.55){
-      const path=[];
-      for(let step=point;step;step=step.previous)path.push({x:step.x,z:step.z});
-      return path.reverse();
-    }
-    for(const [dx,dz] of [[.25,0],[-.25,0],[0,.25],[0,-.25]]){
-      const x=point.x+dx,z=point.z+dz,key=x+','+z;
-      if(visited.has(key)||!cafeFloorClear(x,z))continue;
-      visited.add(key);queue.push({x,z,previous:point});
-    }
-  }
-}
-
 export class CafeService {
   bartender={...cafeHome,rotation:0};
   route=[];
   meals=[];
+  unreachableTissues=new WeakMap();
   constructor(chunk,room,venue){
     this.venue=venue;
     this.name=venue?names[cafeBartender(venue)]:null;
@@ -45,14 +29,21 @@ export class CafeService {
     this.room=room;
   }
   collectTissue(tissue){
-    const path=pathToTissue(tissue);
-    if(!path)return;
-    const last=path[path.length-1];
-    this.route.push(...path.slice(0,-1),{...last,arrive:()=>{
+    const closed=!!this.venue?.cafeBathClosed;
+    const previous=this.unreachableTissues.get(tissue);
+    if(previous&&previous.x===this.bartender.x&&previous.z===this.bartender.z&&previous.closed===closed)return false;
+    const path=cafeSpatial.routeTo(this.bartender,tissue,this.venue,.55);
+    if(!path){
+      this.unreachableTissues.set(tissue,{x:this.bartender.x,z:this.bartender.z,closed});
+      return false;
+    }
+    const last=path.pop()??{x:this.bartender.x,z:this.bartender.z};
+    this.route.push(...path,{...last,arrive:()=>{
       const drops=this.chunk.droppedItems,index=drops.indexOf(tissue);
       if(index>=0)drops.splice(index,1);
-      this.route.push(...path.slice(0,-1).reverse(),{...cafeHome,rotation:0});
+      this.route.push(...path.reverse(),{...cafeHome,rotation:0});
     }});
+    return true;
   }
   sit(seat){
     this.seat=seat;
@@ -179,22 +170,27 @@ export class CafeService {
       }});
     }
     if(!this.route.length&&!this.talking){
-      const tissue=this.chunk?.droppedItems?.find(drop=>drop.room===this.room&&drop.item.id==='tissue');
-      if(tissue)this.collectTissue(tissue);
-    }
-    const target=this.route[0];
-    if(!target)return;
-    const b=this.bartender,dx=target.x-b.x,dz=target.z-b.z,distance=Math.hypot(dx,dz);
-    if(distance>.001)b.rotation=Math.atan2(dx,-dz);
-    if(player&&distance>0){
-      // Check the closest point on this step, including steps that reach a waypoint.
-      const towardPlayer=((player.x-b.x)*dx+(player.z-b.z)*dz)/distance;
-      if(towardPlayer>0){
-        const fraction=Math.min(towardPlayer,dt*1.8,distance)/distance;
-        if(Math.hypot(b.x+dx*fraction-player.x,b.z+dz*fraction-player.z)<=cafeBartenderClearance)return;
+      for(const drop of this.chunk?.droppedItems??[]){
+        if(drop.room===this.room&&drop.item.id==='tissue'&&this.collectTissue(drop))break;
       }
     }
-    if(distance>dt*1.8){b.x+=dx/distance*dt*1.8;b.z+=dz/distance*dt*1.8;return;}
+    let target=this.route[0];
+    if(!target)return;
+    const b=this.bartender;
+    if(!cafeSpatial.segmentClear(b,target,this.venue)){
+      const detour=cafeSpatial.routeTo(b,target,this.venue);
+      if(!detour?.length)return;
+      this.route.unshift(...detour);
+      target=this.route[0];
+    }
+    const dx=target.x-b.x,dz=target.z-b.z,distance=Math.hypot(dx,dz);
+    if(distance>.001)b.rotation=Math.atan2(dx,-dz);
+    if(distance>0){
+      const fraction=Math.min(1,dt*1.8/distance);
+      const next={x:b.x+dx*fraction,z:b.z+dz*fraction};
+      if(player&&cafeSpatial.blockedByPerson(b,next,player))return;
+      if(fraction<1){b.x=next.x;b.z=next.z;return;}
+    }
     b.x=target.x;b.z=target.z;
     if(target.rotation!=null)b.rotation=target.rotation;
     if(target.wait>0){target.wait-=dt;return;}

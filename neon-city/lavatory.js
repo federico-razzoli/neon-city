@@ -386,9 +386,8 @@ export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
   box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
 }
 
-export function drawCubicleFixtures({face,quad,box},{withSink=false,tapOn=false,time=0}){
+export function drawCubicleFixtures({face,quad,box,cylinder=(...args)=>drawCylinder(face,...args),rod=(...args)=>drawRod(face,...args)},{withSink=false,tapOn=false,time=0}){
   const {depth:D,seat,paper}=withSink?BLUE_NOTE_CUBICLE:CUBICLE,x=seat.x;
-  const cylinder=(...args)=>drawCylinder(face,...args);
   const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
   if(withSink){
     const s=blueNoteSink,flow=tapStream(s);
@@ -399,16 +398,15 @@ export function drawCubicleFixtures({face,quad,box},{withSink=false,tapOn=false,
     cylinder(.06,1.1,flow.z,.035,.035,chrome);
     if(tapOn)drawLavatoryWater({face,quad},s,time);
   }
-  drawToiletFixture({face,box},x,seat.z,D);
+  drawToiletFixture({box,cylinder},x,seat.z,D);
   // A paper roll on its holder.
   box(.02,paper.y+.04,paper.z-.1,.04,.03,.2,chrome);
-  drawRod(face,{x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
+  rod({x:.13,y:paper.y,z:paper.z-.08},{x:.13,y:paper.y,z:paper.z+.08},.06,white);
 }
 
-export function drawToiletFixture({face,box},x,z,D){
+export function drawToiletFixture({face,box,cylinder=(...args)=>drawCylinder(face,...args)},x,z,D){
   // The toilet: pedestal, bowl, a white seat round the water, the lid raised
   // against a low cistern with a chrome flush button on top.
-  const cylinder=(...args)=>drawCylinder(face,...args);
   const china='#eceae2',white='#f5f4ee',chrome='#c6ccd0';
   cylinder(x,0,z+.08,.13,.26,china,china,.16);
   cylinder(x,.26,z+.04,.17,.14,china,china,.21);

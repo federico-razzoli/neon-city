@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {PUB,BARTENDER_REPLY,drawCylinder,facingAcrossCounter,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js';
+import {PUB,BARTENDER_REPLY} from './pub-interior.js';
 
-import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,facingBlueNoteSink,facingToilet,tapVolume} from './lavatory.js';
+import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,tapStream,tapVolume} from './lavatory.js';
+import {acrossCounterTarget,nearestFloorTarget,doorwayTarget,dispenserTarget,tillTarget} from './three-floor-targets.js';
 import {TAKEN} from './inventory.js';
 import {Till} from './three-till.js';
 
@@ -55,7 +56,7 @@ function clearOfLeaf(x,z,closed){
 export function toggleCafeBathDoor(player,venue,companion){
   const closed=!!venue.cafeBathClosed;
   const target={x:bathX+(closed?.03:.82),z:bathZ-doorEdge-(closed?.82:.03),radius:.18};
-  if(player.z<bathZ-bath.width||player.z>bathZ||!facingNearest(player,[target]))return false;
+  if(player.z<bathZ-bath.width||player.z>bathZ||!nearestFloorTarget(player,[target]))return false;
   if(clearOfLeaf(player.x,player.z,!closed)&&
     !(companion?.room==='cafe'&&!clearOfLeaf(companion.x,companion.z,!closed)))
     venue.cafeBathClosed=!closed;
@@ -64,11 +65,12 @@ export function toggleCafeBathDoor(player,venue,companion){
 function bathPlayer(player){
   return {x:bathZ-player.z,z:player.x-bathX,angle:player.angle-Math.PI/2};
 }
+const sinkTarget={...tapStream(blueNoteSink),radius:.22};
 export function facingCafeSink(player){
-  return player.x>bathX&&facingBlueNoteSink(bathPlayer(player));
+  return player.x>bathX&&nearestFloorTarget(bathPlayer(player),[sinkTarget]);
 }
 export function facingCafeToilet(player){
-  if(player.x<=bathX||!facingToilet(bathPlayer(player),true))return null;
+  if(player.x<=bathX||!nearestFloorTarget(bathPlayer(player),[bath.seat]))return null;
   return {...bath.seat,x:bathX+bath.seat.z,z:bathZ-bath.seat.x,angle:bath.seat.angle+Math.PI/2};
 }
 export function cafeTapVolume(player,venue){
@@ -81,7 +83,7 @@ export const cafeLights=[
 ];
 export function toggleCafeLight(player,venue){
   const light=cafeLights.find(l=>(l.id==='office'?player.x<6.4:player.x>=bathX)&&
-    facingNearest(player,[{...l,radius:.09,reach:.95}]));
+    nearestFloorTarget(player,[{...l,radius:.09,reach:.95}]));
   if(!light)return false;
   venue.cafeLights??={};
   venue.cafeLights[light.id]=venue.cafeLights[light.id]===false;
@@ -97,7 +99,7 @@ const officeObjects=[officeBook,...cartons.map(([x,z,w,d])=>({
 }))];
 export function cafeOfficeReply(player,venue){
   if(player.z<=CAFE.depth||player.x>=6.4)return null;
-  const target=facingNearest(player,officeObjects);
+  const target=nearestFloorTarget(player,officeObjects);
   if(!target)return null;
   if(target===officeBook)return 'BOOKKEEPING IS IMPORTANT FOR ANY BUSINESS.';
   const reply=venue.cafeBoxesExamined?"REALLY, I SHOULDN'T.":"I SHOULDN'T OPEN THESE BOXES.";
@@ -128,10 +130,10 @@ export const pastries=['A PLAIN CROISSANT','AN ALMOND CROISSANT','A PAN AU CHOCO
 export const cafeHome={x:4.25,z:CAFE.barZ+1.62,radius:PUB.bartender.radius};
 const till=new Till(CAFE.width-.60,CAFE.barZ+.435);
 
+const tillBounds=till.floorBounds();
 const tissue={id:'tissue',name:'TISSUE',description:'A PAPER TISSUE.'};
 export function takeCafeTissue(player,inventory){
-  const inReach=CAFE.tables.some(t=>Math.hypot(player.x-t.x,player.z-t.z)<=1.35&&
-    facingCounterObject(player,{x:t.x,z:t.z,radius:.16}));
+  const inReach=CAFE.tables.some(t=>dispenserTarget(player,t));
   if(!inReach)return null;
   const reply=inventory.take(tissue);
   return reply===TAKEN?'TAKEN.':reply;
@@ -140,14 +142,14 @@ export function takeCafeTissue(player,inventory){
 export const officeDeskSide={x:desk[0]+desk[2]+.48,z:desk[1]+desk[3]/2};
 export function facingCafeBartender(player,bartender){
   if((player.z>CAFE.depth)!==(bartender.z>CAFE.depth))return false;
-  return !!facingNearest(player,[bartender])||
-    (bartender.z>counter.z+counter.d&&facingAcrossCounter(player,counter,bartender));
+  return !!nearestFloorTarget(player,[bartender])||
+    (bartender.z>counter.z+counter.d&&acrossCounterTarget(player,counter,bartender));
 }
 
 export function cafeReply(player,bartender=cafeHome){
-  if(facingCounterObject(player,till))return "DON'T TOUCH IT, PLEASE.";
-  if(facingAcrossCounter(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
-  if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&facingNearest(player,[bartender]))return BARTENDER_REPLY;
+  if(tillTarget(player,tillBounds,till.radius+2))return "DON'T TOUCH IT, PLEASE.";
+  if(acrossCounterTarget(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
+  if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&nearestFloorTarget(player,[bartender]))return BARTENDER_REPLY;
   return null;
 }
 CAFE.chairs=CAFE.tables.flatMap(({x,z})=>[-1,1].map(side=>({
@@ -162,13 +164,13 @@ export function facingCafeDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='CAFE')return false;
     const door=cafeEntrance(b);
-    return (player.z-door.z)*door.nz>0&&facingDoorway(player,door,b.w*10.5/160);
+    return (player.z-door.z)*door.nz>0&&doorwayTarget(player,door,b.w*10.5/160);
   });
 }
 export function useCafeStaffDoor(player){
   const door={x:staffDoor.x+staffDoor.w/2,z:CAFE.depth};
   if(Math.abs(player.x-door.x)>staffDoor.w/2||
-    !facingDoorway(player,door,staffDoor.w/2,1.4))return false;
+    !doorwayTarget(player,door,staffDoor.w/2,1.4))return false;
   player.x=door.x;
   player.z=door.z+(player.z<door.z?.8:-.8);
   return true;
@@ -186,23 +188,7 @@ export const cafeMovement={
 };
 export const cafeBartenderClearance=.64;
 
-export function cafeFloorClear(x,z,venue){
-  for(const [left,near,right,far] of cafeMovement.floors){
-    if(x<left||x>right||z<near||z>far)continue;
-    if(!clearOfLeaf(x,z,venue?.cafeBathClosed))return false;
-    for(const bounds of cafeMovement.obstacles)if(!outsideBounds(x,z,bounds))return false;
-    for(const t of CAFE.tables)if(Math.hypot(x-t.x,z-t.z)<=cafeMovement.tableClearance)return false;
-    for(const c of CAFE.chairs)if(Math.abs(x-c.x)<=cafeMovement.chairHalfWidth&&Math.abs(z-c.z)<=cafeMovement.chairHalfDepth)return false;
-    return true;
-  }
-  return false;
-}
-
-export function moveInCafe(p,dx,dz,bartender=cafeHome,venue){
-  const clear=(x,z)=>cafeFloorClear(x,z,venue)&&Math.hypot(x-bartender.x,z-bartender.z)>cafeBartenderClearance;
-  if(clear(p.x+dx,p.z))p.x+=dx;
-  if(clear(p.x,p.z+dz))p.z+=dz;
-}
+const pastryScale=.52;
 
 // Fluted rings taper toward both tips of the crescent.
 function drawCroissant(face,x,y,z,bites=0){
@@ -215,9 +201,9 @@ function drawCroissant(face,x,y,z,bites=0){
     const ring=Array.from({length:sides},(_,j)=>{
       const phi=j*2*Math.PI/sides;
       const edge=angle+(bites&&i===first?.14*Math.sin(phi)**2:0);
-      return {x:x+.76*Math.sin(edge)*(.205+radius*Math.cos(phi)),
-        y:y+.065+radius*.78*Math.sin(phi),
-        z:z+Math.cos(edge)*(.18+radius*Math.cos(phi))-.07};
+      return {x:x+pastryScale*.76*Math.sin(edge)*(.205+radius*Math.cos(phi)),
+        y:y+pastryScale*(.065+radius*.78*Math.sin(phi)),
+        z:z+pastryScale*(Math.cos(edge)*(.18+radius*Math.cos(phi))-.07)};
     });
     if(!previous&&bites)face(ring,'#ead09a');
     if(previous)for(let j=0;j<sides;j++){
@@ -229,7 +215,7 @@ function drawCroissant(face,x,y,z,bites=0){
 }
 
 function drawPainAuChocolat(face,box,x,y,z,bites=0){
-  const scale=.6;
+  const scale=.6*pastryScale;
   const profile=[[-.16,0],[-.17,.065],[-.12,.13],[-.055,.15],[.07,.145],[.14,.12],[.17,.06],[.16,0]];
   const end=offset=>profile.map(([dx,dy])=>({x:x+dx*scale,y:y+dy*scale,z:z+offset*scale}));
   const cut=dx=>-.115+bites*.073+(bites?.035*Math.cos(dx*27)**2:0);
@@ -243,7 +229,7 @@ function drawPainAuChocolat(face,box,x,y,z,bites=0){
   }
 }
 
-export function drawCafeRoom({box,face,quad}){
+export function drawCafeRoom({box,face,quad,cylinder}){
   const {width:w,depth:d,barZ}=CAFE,h=3.65;
   quad(0,0,0,w,d,'#80624e');
   for(let x=0;x<w;x+=.75)quad(x,.003,0,.018,d,'#594638');
@@ -269,17 +255,17 @@ export function drawCafeRoom({box,face,quad}){
   box(CAFE.door.x+.73,.94,entryDoor.d-.10,.08,.32,.10,'#dcb777');
 
   for(const {x,z} of CAFE.tables){
-    drawCylinder(face,x,.05,z,.36,.08,'#403933');
-    drawCylinder(face,x,.13,z,.085,.72,'#51473b');
-    drawCylinder(face,x,.85,z,.63,.09,'#835d42','#cd9b69');
+    cylinder(x,.05,z,.36,.08,'#403933');
+    cylinder(x,.13,z,.085,.72,'#51473b');
+    cylinder(x,.85,z,.63,.09,'#835d42','#cd9b69');
     box(x-.16,.94,z-.085,.32,.12,.17,'#45695e','#688a79');
     box(x-.10,1.06,z-.018,.20,.005,.036,'#31483f');
     // Two folded faces give the tissue a visible crease from either seat.
     const fold={x,y:1.19,z:z-.025},base={x,y:1.065,z};
     face([{x:x-.075,y:1.065,z},base,fold,{x:x-.10,y:1.16,z:z+.02}],'#f5efdf');
     face([base,{x:x+.075,y:1.065,z},{x:x+.085,y:1.15,z:z+.03},fold],'#dad9cb');
-    drawCylinder(face,x,2.75,z,.34,.20,'#a8774d','#dbc59b',.15);
-    drawCylinder(face,x,2.95,z,.022,h-2.95,'#493d36');
+    cylinder(x,2.75,z,.34,.20,'#a8774d','#dbc59b',.15);
+    cylinder(x,2.95,z,.022,h-2.95,'#493d36');
   }
   for(const {x,z,angle} of CAFE.chairs){
     for(const dx of [-.19,.14])for(const dz of [-.19,.14])box(x+dx,0,z+dz,.055,.48,.055,'#584232');
@@ -305,9 +291,9 @@ export function drawCafeRoom({box,face,quad}){
     caseBox(x,.09,z,.045,.48,.045,'#b69870');
   }
   for(const z of [front+.02,front+.70])caseBox(left+.03,.55,z,1.465,.035,.045,'#d6c6ab');
-  for(const offset of [.24,.52]){
-    for(const dx of [.21,.48])drawPainAuChocolat(caseFace,caseBox,left+dx,.09,front+offset);
-    for(const dx of [.84,1.25])drawCroissant(caseFace,left+dx,.09,front+offset);
+  for(const offset of [.14,.36,.58]){
+    for(const dx of [.15,.31,.47,.63])drawPainAuChocolat(caseFace,caseBox,left+dx,.09,front+offset);
+    for(const dx of [.85,1.10,1.35])drawCroissant(caseFace,left+dx,.09,front+offset);
   }
 
   // Glazed running-bond tile behind the worktop, ending before the door trim.
@@ -330,19 +316,20 @@ export function drawCafeRoom({box,face,quad}){
     box(x+.29,1.06,worktopZ+.006,.2,.032,.035,'#c1ab82');
   }
   box(backbar.x,1.32,worktopZ,backbar.w,.07,backbar.d,'#a99c84','#d7cbb5');
-  box(.88,worktopY,worktopZ+.04,1.44,.08,.55,'#676962');
-  box(.88,1.47,worktopZ+.42,1.44,.43,.17,'#963f38');
-  box(.88,1.90,worktopZ+.04,1.44,.20,.55,'#ad5446','#b5a48e');
-  for(const x of [1.24,1.91]){
-    drawCylinder(face,x,1.81,worktopZ+.19,.07,.09,'#484847');
-    drawCylinder(face,x,2.10,worktopZ+.29,.10,.13,'#eee1c9');
+  const machineX=1.60,machineZ=worktopZ+.13;
+  box(machineX-.42,worktopY,machineZ,.84,.05,.40,'#676962');
+  box(machineX-.42,worktopY+.05,machineZ+.28,.84,.26,.12,'#963f38');
+  box(machineX-.42,worktopY+.31,machineZ,.84,.12,.40,'#ad5446','#b5a48e');
+  for(const x of [machineX-.20,machineX+.20]){
+    cylinder(x,worktopY+.25,machineZ+.11,.045,.06,'#484847');
+    cylinder(x,worktopY+.43,machineZ+.20,.064,.085,'#eee1c9');
   }
   for(const [i,color] of ['#557855','#95633e','#586e87','#875355','#597561','#af8152'].entries()){
     const x=3.18+i*.44,z=d-.20;
-    drawCylinder(face,x,worktopY,z,.11,.32,color);
-    drawCylinder(face,x,worktopY+.32,z,.11,.07,color,color,.045);
-    drawCylinder(face,x,worktopY+.39,z,.045,.14,color);
-    drawCylinder(face,x,worktopY+.11,z,.112,.10,'#ddcfaa');
+    cylinder(x,worktopY,z,.11,.32,color);
+    cylinder(x,worktopY+.32,z,.11,.07,color,color,.045);
+    cylinder(x,worktopY+.39,z,.045,.14,color);
+    cylinder(x,worktopY+.11,z,.112,.10,'#ddcfaa');
   }
   box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.12,'#71573f');
   box(6.54,.02,d-.15,1.46,2.73,.04,'#3f5950');
@@ -369,32 +356,26 @@ export function drawCafeRoom({box,face,quad}){
     {x:.062,y:1.44,z:4.69,u:640,v:440},{x:.062,y:1.44,z:2.33,u:0,v:440}],'#ffffff',menu);
 }
 
-export function drawCafeItem({face,box},item,stage){
+export function drawCafeItem({face,box,cylinder,lathe},item,stage){
   if(coffees.includes(item)){
     const small=item===coffees[0],radius=small?.068:.095,height=small?.09:.13;
-    drawCylinder(face,0,0,0,radius,.015,'#ded2b9');
-    const ring=(r,y)=>Array.from({length:16},(_,i)=>({
-      x:r*Math.cos(i*Math.PI/8),y,z:r*Math.sin(i*Math.PI/8)
-    }));
-    const outer=ring(radius,height+.015),rim=ring(radius*.89,height+.015);
-    const base=ring(radius*.72,.015),floor=ring(radius*.62,.024);
-    for(let i=0;i<16;i++){
-      const j=(i+1)%16;
-      face([base[i],base[j],outer[j],outer[i]],'#f4e7d2');
-      face([outer[i],outer[j],rim[j],rim[i]],'#fff4e2');
-      face([rim[i],rim[j],floor[j],floor[i]],'#cfc1ac');
-    }
-    face(floor,'#ddcfbb');
+    cylinder(0,0,0,radius,.015,'#ded2b9');
+    const top=height+.015;
+    lathe([[radius*.72,.015],[radius,top]],'#f4e7d2');
+    lathe([[radius,top],[radius*.89,top]],'#fff4e2');
+    lathe([[radius*.89,top],[radius*.62,.024]],'#cfc1ac');
+    lathe([[radius*.62,.024],[0,.024]],'#ddcfbb');
     if(stage<3){
-      const fill=(3-stage)*.31;
-      face(ring(radius*(.62+.27*fill),.024+(height-.009)*fill),item===coffees[2]?'#d4b085':'#492f22');
+      const fill=(3-stage)*.31,y=.024+(height-.009)*fill;
+      lathe([[radius*(.62+.27*fill),y],[0,y]],item===coffees[2]?'#d4b085':'#492f22');
     }
     box(radius*.88,height*.42,-.025,.045,.045,.05,'#e5d8c2');
   }else if(item===pastries[2])drawPainAuChocolat(face,box,0,0,0,stage);
   else{
     drawCroissant(face,0,0,0,stage);
     if(item===pastries[1])for(const dx of [-.08,-.025,.045,.09])
-      if(!stage||stage===1&&dx>-.065)box(dx,.113,.084,.031,.009,.05,'#e8c99a');
+      if(!stage||stage===1&&dx>-.065)box(dx*pastryScale,.113*pastryScale,.084*pastryScale,
+        .031*pastryScale,.009*pastryScale,.05*pastryScale,'#e8c99a');
   }
 }
 
@@ -455,7 +436,10 @@ function bathDrawing(world){
   const box=(x,y,z,w,h,d,...colors)=>world.box(bathX+z,y,bathZ-x-w,d,h,w,...colors);
   const quad=(x,y,z,w,d,color)=>world.quad(bathX+z,y,bathZ-x-w,d,w,color);
   const face=(points,color)=>world.face(points.map(({x,y,z})=>({x:bathX+z,y,z:bathZ-x})),color);
-  return {box,quad,face};
+  const cylinder=(x,y,z,...args)=>world.cylinder(bathX+z,y,bathZ-x,...args);
+  const rotate=p=>({x:bathX+p.z,y:p.y,z:bathZ-p.x});
+  const rod=(a,b,...args)=>world.rod(rotate(a),rotate(b),...args);
+  return {box,quad,face,cylinder,rod};
 }
 export function drawCafeBathDoor(world,closed){
   const {box}=bathDrawing(world);
@@ -470,7 +454,8 @@ export function drawCafeBathDoor(world,closed){
   }
 }
 export function drawCafeToilet(world){
-  const {box,quad,face}=bathDrawing(world);
+  const fixtures=bathDrawing(world);
+  const {box,quad}=fixtures;
   quad(0,0,0,bath.width,bath.depth,'#c6ccc5');
   for(let x=0;x<bath.width;x+=.5)quad(x,.002,0,.015,bath.depth,'#969e98');
   for(let z=0;z<bath.depth;z+=.5)quad(0,.002,z,bath.width,.015,'#969e98');
@@ -482,5 +467,5 @@ export function drawCafeToilet(world){
   box(bath.seat.x-.24,2.06,bath.depth-.035,.48,.34,.035,'#535f60');
   for(let i=0;i<6;i++)
     box(bath.seat.x-.21,2.09+i*.046,bath.depth-.052,.42,.022,.02,'#94a3a1');
-  drawCubicleFixtures({box,quad,face},{withSink:true});
+  drawCubicleFixtures(fixtures,{withSink:true});
 }

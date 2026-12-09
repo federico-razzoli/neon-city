@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {Box3,Vector3} from './vendor/three/three.module.js';
+
 // WINES model, measured from the centre of the base on the countertop.
 const parts=[
   [-.38,0,-.275,.76,.17,.55,'#485154'],
@@ -12,6 +14,14 @@ export class Till{
     this.z=z;
     this.facing=facing;
     this.radius=.38;
+  }
+  floorBounds(){
+    const bounds=new Box3();
+    this.draw((x,y,z,w,h,d)=>{
+      bounds.expandByPoint(new Vector3(x,0,z));
+      bounds.expandByPoint(new Vector3(x+w,0,z+d));
+    },0);
+    return bounds;
   }
   draw(box,counterHeight){
     for(const [dx,dy,dz,w,h,d,color] of parts){

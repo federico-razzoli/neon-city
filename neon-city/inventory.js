@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
+import {droppedTargetDistance} from './three-floor-targets.js';
 
 import {flowersFor} from './flowers.js';
 export const TAKEN='TAKEN';
@@ -137,9 +138,8 @@ export function takeDroppedItem(player,chunks,inventory,room='street',ground=0,u
   let nearest=null,owner=null,distance=3.5;
   for(const chunk of chunks)for(const dropped of chunk.droppedItems??[]){
     if(dropped.room!==room||Math.abs(dropped.ground-ground)>1)continue;
-    const dx=dropped.x-player.x,dz=dropped.z-player.z,gap=Math.hypot(dx,dz);
-    if(gap>distance||(underfoot&&gap>.8))continue;
-    if(!underfoot&&gap>.25&&(dx*Math.sin(player.angle)+dz*Math.cos(player.angle))/gap<Math.cos(.45+Math.asin(Math.min(1,.25/gap))))continue;
+    const gap=droppedTargetDistance(player,dropped,underfoot);
+    if(gap>distance)continue;
     nearest=dropped;owner=chunk;distance=gap;
   }
   if(!nearest)return null;

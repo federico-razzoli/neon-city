@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {facingDoorway} from './pub-interior.js';
+import {doorwayTarget} from './three-floor-targets.js';
 
 export const signOffset=.46,signWidth=.57;
 const closedCafes=new Set();
@@ -11,7 +11,7 @@ export const reopenCafeSign=venue=>closedCafes.delete(locationKey(venue));
 
 export function turnCafeSign(player,venue,door){
   // Resolve the sign before the exit, using the doorway's interaction reach.
-  if(!facingDoorway(player,{x:door.x-signOffset,z:.15},signWidth/2))return false;
+  if(!doorwayTarget(player,{x:door.x-signOffset,z:.15},signWidth/2))return false;
   const key=locationKey(venue);
   if(!closedCafes.delete(key))closedCafes.add(key);
   return true;

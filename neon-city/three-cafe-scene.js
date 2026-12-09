@@ -6,6 +6,7 @@ import {createDialogueHeart,animateDialogueHeart} from './three-dialogue-heart.j
 import {createThreeSinkWater} from './three-sink-water.js';
 import {blueNoteSink} from './lavatory.js';
 import {drawCafeBartender} from './cafe-bartenders.js';
+import {withRoundPrimitives} from './three-round-primitives.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 
 import {createStorefrontStreet} from './three-storefront-street.js';
@@ -22,7 +23,7 @@ const storefront={
 
 export function createThreeCafeScene({venue,streetScene}){
   return createThreeInteriorScene({
-    name:'cafe',drawRoom:drawCafeRoom,actorsFor:()=>[],
+    name:'cafe',drawRoom:withRoundPrimitives(drawCafeRoom),actorsFor:()=>[],
     createExtras({room,scene,builder,material:roomMaterial}){
       const signModel=createCafeSignModel();
       const sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);
@@ -64,7 +65,7 @@ export function createThreeCafeScene({venue,streetScene}){
         const light=new THREE.PointLight(0xffe8c4,8.4,id==='office'?4.7:3.9);
         light.position.set(lampX,height-.135,-lampZ);
         interior.add(light);
-        const geometry=builder.build(id==='office'?drawCafeOffice:drawCafeToilet);
+        const geometry=builder.build(id==='office'?drawCafeOffice:withRoundPrimitives(drawCafeToilet));
         geometry.computeVertexNormals();
         interior.add(new THREE.Mesh(geometry,rearMaterial));
         const plate=new THREE.Mesh(plateGeometry,switchMaterial);
@@ -114,7 +115,7 @@ export function createThreeCafeScene({venue,streetScene}){
       glass.scale.setScalar(cafeFixtureScale);
       glass.position.set(pastryCase.centerX,CAFE.counterHeight+.33*cafeFixtureScale,-pastryCase.centerZ);
       room.add(glass);
-      const staff=new THREE.Mesh(builder.build(h=>drawCafeBartender(h,{x:0,z:0},cafeBartender(venue))),roomMaterial);
+      const staff=new THREE.Mesh(builder.build(withRoundPrimitives(h=>drawCafeBartender(h,{x:0,z:0},cafeBartender(venue)))),roomMaterial);
       staff.geometry.computeBoundingBox();
       const bounds=staff.geometry.boundingBox;
       staff.scale.setScalar(CLERK_HEIGHT/(bounds.max.y-bounds.min.y));
@@ -134,7 +135,7 @@ export function createThreeCafeScene({venue,streetScene}){
         for(const [index,item] of [order.coffee,order.pastry].entries()){
           if(!item||(index===1&&stage===3))continue;
           const key=item+stage;
-          if(!models.has(key))models.set(key,builder.build(h=>drawCafeItem(h,item,stage)));
+          if(!models.has(key))models.set(key,builder.build(withRoundPrimitives(h=>drawCafeItem(h,item,stage))));
           const mesh=new THREE.Mesh(models.get(key),roomMaterial);
           mesh.position.x=index?.17:-.17;
           group.add(mesh);

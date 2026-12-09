@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {drawCylinder,drawRod} from './pub-interior.js';
 
 // Café uniforms and silhouettes, in local coordinates facing the customers (-Z).
 const looks={
@@ -8,14 +7,14 @@ const looks={
   'cafe-oxford':{skin:'#d9a387',hair:'#493632',shirt:'#6587a1',apron:'#655244',shoulder:.31,height:2.07}
 };
 
-export function drawCafeBartender({box,face},at,type){
+export function drawCafeBartender({box,cylinder,rod},at,type){
   const {skin,hair,shirt,apron,shoulder,height}=looks[type];
   const point=(x,y,z)=>({x:at.x+x,y:y*height,z:at.z+z});
   function block(x,y,z,w,h,d,color){box(at.x+x,y*height,at.z+z,w,h*height,d,color);}
   function round(x,y,z,r,h,color,topRadius=r){
-    drawCylinder(face,at.x+x,y*height,at.z+z,r,h*height,color,color,topRadius);
+    cylinder(at.x+x,y*height,at.z+z,r,h*height,color,color,topRadius);
   }
-  function limb(a,b,r,color){drawRod(face,point(...a),point(...b),r,color);}
+  function limb(a,b,r,color){rod(point(...a),point(...b),r,color);}
   for(const side of [-1,1]){
     const x=side*.13;
     if(type==='cafe-bob'){
