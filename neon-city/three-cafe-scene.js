@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {CLERK_HEIGHT} from './counter-dimensions.js';
-import {CAFE,cafeFixtureScale,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
+import {CAFE,cafeFixtureScale,pastryCase,cafePanes,cafeEntrance,cafeBartender,cafeHome,drawCafeItem,drawCafeRoom,drawCafeLobby,drawCafeCourtyard,drawCafeOffice,drawCafeToilet,drawCafeBathDoor,cafeBathOrigin,cafeLights} from './cafe-interior.js';
 import {createDialogueHeart,animateDialogueHeart} from './three-dialogue-heart.js';
 import {createThreeSinkWater} from './three-sink-water.js';
 import {blueNoteSink} from './lavatory.js';
@@ -50,6 +50,8 @@ export function createThreeCafeScene({venue,streetScene}){
       const lobby=builder.build(drawCafeLobby);
       lobby.computeVertexNormals();
       interior.add(new THREE.Mesh(lobby,rearMaterial));
+      const courtyard=builder.build(drawCafeCourtyard);
+      interior.add(new THREE.Mesh(courtyard,roomMaterial));
       const doors=[false,true].map(closed=>{
         const geometry=builder.build(world=>drawCafeBathDoor(world,closed));
         geometry.computeVertexNormals();
@@ -62,7 +64,7 @@ export function createThreeCafeScene({venue,streetScene}){
       water.group.rotation.y=-Math.PI/2;
       interior.add(water.group);
       const fixtures=cafeLights.map(({id,x,z,lampX,lampZ,height})=>{
-        const light=new THREE.PointLight(0xffe8c4,8.4,id==='office'?4.7:3.9);
+        const light=new THREE.PointLight(0xffe8c4,10.08,id==='office'?4.7:3.9);
         light.position.set(lampX,height-.135,-lampZ);
         interior.add(light);
         const geometry=builder.build(id==='office'?drawCafeOffice:withRoundPrimitives(drawCafeToilet));
@@ -183,7 +185,7 @@ export function createThreeCafeScene({venue,streetScene}){
           for(const door of doors)door.geometry.dispose();
           heart.geometry.dispose();heart.material.dispose();
           signModel.dispose();
-          water.dispose();lobby.dispose();rearMaterial.dispose();switchMaterial.dispose();
+          water.dispose();lobby.dispose();courtyard.dispose();rearMaterial.dispose();switchMaterial.dispose();
           plateGeometry.dispose();rockerGeometry.dispose();shadeGeometry.dispose();
           staff.geometry.dispose();for(const model of models.values())model.dispose();
           street.dispose();paneGeometry.dispose();paneMaterial.dispose();geometry.dispose();material.dispose();

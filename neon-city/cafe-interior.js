@@ -25,9 +25,11 @@ export const cafePanes=frontFrames.map(frame=>frame.pane);
 const staffDoor={x:6.45,z:CAFE.depth-.22,w:1.64,d:.46};
 export const cafeStaffDoorFront={x:staffDoor.x+staffDoor.w/2,z:CAFE.depth-.8,angle:0};
 const officeLeft=2.5-(6.4-2.62)*.5;
+const rearWall=[officeLeft,11.5,8.26-officeLeft,.12];
+const lobbyWindow={x:6.82,y:1.22,w:1.02,h:.91};
 const staffWalls=[
   [0,8,6.45,.12],[8.09,8,.91,.12],
-  [officeLeft,8,.12,3.5],[officeLeft,11.5,8.26-officeLeft,.12],
+  [officeLeft,8,.12,3.5],rearWall,
   ...[6.4,8.14].flatMap(x=>[[x,8.12,.12,.7],[x,10.14,.12,1.36]])
 ];
 // Rotate the Blue Note plan so its entrance faces the staff lobby.
@@ -324,12 +326,14 @@ export function drawCafeRoom({box,face,quad,cylinder}){
     cylinder(x,worktopY+.25,machineZ+.11,.045,.06,'#484847');
     cylinder(x,worktopY+.43,machineZ+.20,.064,.085,'#eee1c9');
   }
-  for(const [i,color] of ['#557855','#95633e','#586e87','#875355','#597561','#af8152'].entries()){
-    const x=3.18+i*.44,z=d-.20;
-    cylinder(x,worktopY,z,.11,.32,color);
-    cylinder(x,worktopY+.32,z,.11,.07,color,color,.045);
-    cylinder(x,worktopY+.39,z,.045,.14,color);
-    cylinder(x,worktopY+.11,z,.112,.10,'#ddcfaa');
+  const bottleScale=.70;
+  const bottleColors=['#557855','#95633e','#586e87','#875355','#597561','#af8152','#637858','#82513e','#667889'];
+  for(const [i,color] of bottleColors.entries()){
+    const x=3.18+i*.44*bottleScale,z=d-.20;
+    cylinder(x,worktopY,z,.11*bottleScale,.32*bottleScale,color);
+    cylinder(x,worktopY+.32*bottleScale,z,.11*bottleScale,.07*bottleScale,color,color,.045*bottleScale);
+    cylinder(x,worktopY+.39*bottleScale,z,.045*bottleScale,.14*bottleScale,color);
+    cylinder(x,worktopY+.11*bottleScale,z,.112*bottleScale,.10*bottleScale,'#ddcfaa');
   }
   box(staffDoor.x,0,d-.12,staffDoor.w,2.86,.12,'#71573f');
   box(6.54,.02,d-.15,1.46,2.73,.04,'#3f5950');
@@ -379,9 +383,18 @@ export function drawCafeItem({face,box,cylinder,lathe},item,stage){
   }
 }
 
+function drawWindowWall(box,left,right,z,depth,color){
+  const {x,y,w,h}=lobbyWindow;
+  box(left,0,z,x-left,3.65,depth,color);
+  box(x+w,0,z,right-x-w,3.65,depth,color);
+  box(x,0,z,w,y,depth,color);
+  box(x,y+h,z,w,3.65-y-h,depth,color);
+}
+
 function drawCafeRearWalls({box},left,right,[back,front,west,east]){
   const h=3.65;
-  box(left,0,11.492,right-left,h,.008,back);
+  if(left===6.52)drawWindowWall(box,left,right,11.492,.008,back);
+  else box(left,0,11.492,right-left,h,.008,back);
   if(left!==6.52)box(left,0,8.12,right-left,h,.008,front);
   else box(left,2.86,8.12,right-left,h-2.86,.008,front);
   for(const [edge,paint] of [[left,west],[right-.008,east]]){
@@ -399,13 +412,58 @@ export function drawCafeLobby({box,quad}){
   const d=CAFE.depth,h=3.65;
   quad(6.4,0,d,1.86,3.5,'#867665');
   quad(6.4,h,d,1.86,3.5,'#d4b99a');
-  for(const [x,z,w,depth] of staffWalls)box(x,0,z,w,h,depth,'#d8bb91');
+  for(const wall of staffWalls){
+    const [x,z,w,depth]=wall;
+    if(wall===rearWall)drawWindowWall(box,x,x+w,z,depth,'#d8bb91');
+    else box(x,0,z,w,h,depth,'#d8bb91');
+  }
   box(6.45,2.86,d,1.64,h-2.86,.12,'#d8bb91');
   for(const x of [6.4,8.14])box(x,2.55,8.82,.12,h-2.55,1.32,'#d8bb91');
   drawCafeRearWalls({box},6.52,8.14,['#dedbb5','#f2efce','#e5e2ba','#ebe8c5']);
+  const {x,y,w,h:height}=lobbyWindow,z=rearWall[1]-.025,frame='#53615a';
+  for(const side of [x,x+w-.045])box(side,y,z,.045,height,.17,frame);
+  box(x,y+height-.045,z,w,.045,.17,frame);
+  box(x-.045,y-.045,z-.07,w+.09,.085,.24,'#958d78');
+  for(const offset of [.25,.5,.75])box(x+w*offset-.012,y+.04,z+.06,.024,height-.085,.024,'#38423f');
   box(staffDoor.x,0,d,staffDoor.w,2.86,.12,'#71573f');
   box(6.54,.02,d+.12,1.46,2.73,.04,'#3f5950');
   box(7.76,1.1,d+.16,.14,.07,.08,'#deb574');
+}
+
+export function drawCafeCourtyard({box,quad,face}){
+  const left=4.55,right=10.15,near=rearWall[1]+rearWall[3],back=near+4.3;
+  const width=right-left,depth=back-near;
+  quad(left,0,near,width,depth,'#55575b');
+  for(let row=0;row<8;row++)for(let col=0;col<7;col++){
+    const tint=['#72716c','#696c69','#77756f'][(row+2*col)%3];
+    box(left+col*.8,.001,near+row*depth/8,.785,.012,depth/8-.015,tint);
+  }
+  box(left-.1,0,near,.1,5.2,depth,'#786b65');
+  box(right,0,near,.1,5.2,depth,'#686b6e');
+  box(left,0,back,width,5.2,.12,'#927f70');
+  quad(left,5.2,near,width,depth,'#333748');
+  // Separate homes open onto the same paved yard.
+  for(const [i,x] of [left+.48,left+3.36].entries()){
+    box(x,0,back-.05,.86,2.16,.05,'#544d48');
+    box(x+.055,.025,back-.07,.75,2.07,.025,i?'#455d58':'#63534c');
+    box(x+.65,.94,back-.105,.08,.045,.04,'#bfaa82');
+    for(const y of [1.02,3.08]){
+      const wx=x+1.08;
+      box(wx,y,back-.06,.83,1.02,.06,'#4b4643');
+      box(wx+.06,y+.07,back-.075,.71,.87,.018,i?'#7d898b':'#d5b583');
+      box(wx+.39,y+.06,back-.10,.04,.9,.028,'#57514b');
+      box(wx-.055,y-.055,back-.13,.94,.07,.14,'#ab9b88');
+    }
+  }
+  // Towels hang in front of the far wall, giving the view a second depth plane.
+  const lineZ=back-1.05;
+  box(left,2.37,lineZ,width,.016,.016,'#514c47');
+  for(const [x,color,length] of [[6.5,'#b9c9bf',.69],[7.18,'#c29781',.53],[7.89,'#a2afb9',.78]]){
+    face([{x,y:2.38,z:lineZ},{x:x+.48,y:2.38,z:lineZ},
+      {x:x+.45,y:2.38-length,z:lineZ-.055},{x:x+.025,y:2.36-length,z:lineZ-.08}],color);
+  }
+  for(const x of [6.62,7.78])box(x,0,back-.68,.09,.42,.35,'#514b44');
+  for(const z of [back-.77,back-.58])box(6.48,.42,z,1.54,.065,.16,'#967c62');
 }
 
 export function drawCafeOffice({box,quad}){
