@@ -1,14 +1,19 @@
 // Kongy Kong alternates the barrel and rivet stages.
 const LEFT=32,RIGHT=608;
+const HORIZONTAL_SPEED=70; // pixels per second for the player and rolling barrels
 const LAUGH_DURATION=2.7;
 const LADDER_DROP_CHANCE=.25; // chance a barrel takes a ladder it rolls over
 const FIRE_BARREL_CHANCE=.1;
 const FIRE_BARREL_HEIGHT=28;
+const HAMMER_BURN_SECONDS=2;
 // Middle girders stop short of the wall at their downhill end, leaving an edge to fall from.
 const EDGE_GAP=40;
 export const floorSpan=floor=>floor===6?[460,590]:floor===0?[LEFT,RIGHT]:floor%2?[LEFT,RIGHT-EDGE_GAP]:[LEFT+EDGE_GAP,RIGHT];
 const onGirder=(floor,x)=>{const [start,end]=floorSpan(floor);return x>=start&&x<=end;};
 export const girderY=(floor,x)=>floor===6?62:320-floor*42+(floor%2?1:-1)*(x-320)*.025;
+const OIL_DRUM={x:LEFT,width:17,height:20};
+const drumRight=OIL_DRUM.x+OIL_DRUM.width;
+const drumTop=Math.round(girderY(0,OIL_DRUM.x+OIL_DRUM.width/2))-OIL_DRUM.height;
 const hammerHandleY=item=>girderY(item.floor,item.x)-22;
 export const KONG_LADDERS=[
   {floor:0,x:540},{floor:0,x:240,broken:true},{floor:1,x:100},{floor:1,x:390,broken:true},
@@ -36,8 +41,9 @@ const SPRITES={
   girl:['...yyyy...','..yyyyyy..','..yssss...','..yssss...','...sss....','..ppppp...','.ppppppp..','sspppppss.','..ppppp...','.ppppppp..','ppppppppp.','...s.s....','...s.s....','..ss.ss...']
 };
 const PALETTE={r:'#ff3030',b:'#2448ee',s:'#ffbd80',h:'#702800',p:'#ff70be',y:'#ffe050'};
-function drawCharacter(ctx,name,x,y,scale=1,facing=1,footLift=0,footSide=0){
-  const palette=name==='monkey'?{...PALETTE,b:'#9c4a18',h:'#502000',s:'#d88b45'}:PALETTE;
+const ROASTED_PALETTE={r:'#ff7028',b:'#572c24',s:'#ffc052',h:'#a24a24'};
+const MONKEY_PALETTE={...PALETTE,b:'#9c4a18',h:'#502000',s:'#d88b45'};
+function drawCharacter(ctx,name,x,y,scale=1,facing=1,footLift=0,footSide=0,palette=name==='monkey'?MONKEY_PALETTE:PALETTE){
   SPRITES[name].forEach((row,j)=>[...row].forEach((c,i)=>{
     const movingLeg=j>=14&&Math.sign(i-9.5)===footSide;
     // The hip stays fixed. The knee bends outward as the foot tucks up beneath it.
@@ -51,9 +57,9 @@ export class KongyKong{
   get rivetStage(){return this.level%2===0;}
   ordinaryBarrelsDue=0;
   kind='kong';lives=3;score=0;over=false;won=false;victoryTime=0;time=90;barrels=[];spawnIn=0;clock=0;stomp=0;hammer=0;delay=0;jumpHeld=false;
-  hammers=[{floor:1,x:505,taken:false},{floor:3,x:538,taken:false}];
   constructor(){this.resetPlayer();}
   resetPlayer(){this.player={x:this.rivetStage?rivetSpan(0)[0]+14:58,y:this.rivetStage?rivetY(0):girderY(0,58),floor:0,vy:0,air:false,climb:null,facing:1};this.hammer=0;
+    this.hammers=[{floor:1,x:505,taken:false,burnsOutAt:0},{floor:3,x:538,taken:false,burnsOutAt:0}];
     this.laughAt=this.clock+7+Math.random()*8;
     if(this.rivetStage){
       this.rivets=Array.from({length:4},(_,i)=>RIVET_X.map(x=>({floor:i+1,x,removed:false}))).flat();
@@ -81,13 +87,11 @@ export class KongyKong{
     if(this.over||this.won||this.delay>0)return;
     if(--this.lives===0){this.over=true;return;}
     this.resetPlayer();this.barrels=[];this.spawnIn=0;this.time=90;this.delay=1;
-    for(const hammer of this.hammers)hammer.taken=false;
   }
   restartLevel(){
     this.level++;
     this.won=false;this.victoryTime=0;this.time=90;this.barrels=[];this.spawnIn=0;this.delay=.6;
     this.resetPlayer();this.jumpHeld=false;
-    for(const hammer of this.hammers)hammer.taken=false;
   }
   monkeyPose(){
     const lift=this.stomp?Math.sin(Math.PI*Math.min(1,this.stomp/.3))*14:0;
@@ -135,6 +139,10 @@ export class KongyKong{
   step(dt,vertical,horizontal,jump){
     this.clock+=dt;
     if(this.delay>0){this.delay=Math.max(0,this.delay-dt);return;}
+    if(this.player.roastedUntil){
+      if(this.clock>=this.player.roastedUntil)this.die();
+      return;
+    }
     if(this.stomp){
       this.stomp+=dt;
       if(this.stomp>=.45){this.stomp=0;this.die();}
@@ -144,7 +152,7 @@ export class KongyKong{
     this.time-=dt;if(this.time<=0){this.die();return;}
     this.hammer=Math.max(0,this.hammer-dt);
     const p=this.player;
-    const previousX=p.x,wasWalking=!p.air&&!p.climb;
+    const previousX=p.x,previousY=p.y,wasWalking=!p.air&&!p.climb;
     const surfaceY=this.rivetStage?rivetY:girderY;
     const ladders=this.rivetStage?RIVET_LADDERS:KONG_LADDERS;
     const supported=(floor,x)=>{
@@ -180,8 +188,12 @@ export class KongyKong{
         }
       }
       const movement=p.air?(p.jumpDirection??0):horizontal;
-      if(movement){if(!p.air)p.facing=Math.sign(movement);p.x=Math.max(p.floor===6?460:LEFT+6,Math.min(p.floor===6?590:RIGHT-6,p.x+movement*75.6*dt));}
-      if(jump&&!this.jumpHeld&&!p.air&&!this.hammer){p.air=true;p.jumpDirection=horizontal;p.ladderWish=0;p.vy=-155;this.jumpHeld=true;for(const b of this.barrels)b.jumped=false;}
+      if(movement){if(!p.air)p.facing=Math.sign(movement);p.x=Math.max(p.floor===6?460:LEFT+6,Math.min(p.floor===6?590:RIGHT-6,p.x+movement*HORIZONTAL_SPEED*dt));}
+      if(jump&&!this.jumpHeld&&!p.air&&!this.hammer){
+        p.air=true;p.jumpDirection=horizontal;p.ladderWish=0;p.vy=-155;this.jumpHeld=true;
+        p.jumpPoints=0;
+        for(const b of this.barrels)b.jumped=false;
+      }
       if(!p.air&&!supported(p.floor,p.x)){p.air=true;p.vy=0;p.jumpDirection=Math.sign(movement);p.floor--;p.dropped=true;}
       if(p.air){
         p.vy+=500*dt;p.y+=p.vy*dt;
@@ -197,16 +209,19 @@ export class KongyKong{
       this.stepRivets(dt,previousX,wasWalking);
       return;
     }
+    // The drum is flush with the left edge, so only its right side is accessible.
+    if(p.floor===0&&p.x-6<drumRight&&p.y>=drumTop){
+      if(p.air&&p.vy>0&&previousY<=drumTop){
+        p.y=drumTop;
+        p.roastedUntil=this.clock+2;
+        this.hammer=0;
+        return;
+      }
+      p.x=drumRight+6;
+      if(!p.air)p.y=girderY(0,p.x);
+    }
     if(p.x>=48&&p.x<=134&&p.floor===5&&p.y<=girderY(5,p.x)+8){
       this.stomp=dt;return;
-    }
-    if(p.air&&!p.dropped){
-      for(const item of this.hammers){
-        if(!item.taken&&item.floor===p.floor&&Math.abs(item.x-p.x)<=8&&p.y-10<=hammerHandleY(item)){
-          item.taken=true;
-          this.hammer=8;
-        }
-      }
     }
     if(p.floor===6&&p.x>=500){this.finishLevel();return;}
     this.spawnIn-=dt;
@@ -223,17 +238,39 @@ export class KongyKong{
         if(b.y>=girderY(b.floor,b.x)){b.y=girderY(b.floor,b.x);b.falling=false;b.onLadder=false;}
       }else{
         const from=b.x;
-        b.x+=(b.floor%2?1:-1)*70*dt;b.y=girderY(b.floor,b.x);
+        b.x+=(b.floor%2?1:-1)*HORIZONTAL_SPEED*dt;b.y=girderY(b.floor,b.x);
         // Occasionally a barrel rolling over a ladder top drops down it instead.
         const ladder=KONG_LADDERS.find(l=>l.floor+1===b.floor&&l.x>=Math.min(from,b.x)&&l.x<=Math.max(from,b.x));
         if(ladder&&Math.random()<LADDER_DROP_CHANCE){b.x=ladder.x;b.floor--;b.falling=true;b.onLadder=true;}
         else if(!onGirder(b.floor,b.x)){const [start,end]=floorSpan(b.floor);b.x=Math.max(start,Math.min(end,b.x));b.floor--;b.falling=true;}
       }
+      if(b.burning&&!b.falling){
+        for(const item of this.hammers){
+          if(!item.taken&&!item.burnsOutAt&&item.floor===b.floor&&Math.abs(item.x-b.x)<=6){
+            item.burnsOutAt=this.clock+HAMMER_BURN_SECONDS;
+          }
+        }
+      }
+    }
+    for(const item of this.hammers){
+      if(item.burnsOutAt&&this.clock>=item.burnsOutAt)item.taken=true;
+      if(!item.taken&&p.air&&!p.dropped&&item.floor===p.floor&&Math.abs(item.x-p.x)<=8&&p.y-10<=hammerHandleY(item)){
+        if(item.burnsOutAt){this.die();return;}
+        item.taken=true;
+        this.hammer=8;
+      }
+    }
+    for(const b of this.barrels){
       if(b.floor<0){b.gone=true;continue;}
       if(this.hammerHits(b)){b.gone=true;this.score+=300;continue;}
       const height=b.burning?FIRE_BARREL_HEIGHT:10;
       if(Math.abs(b.x-p.x)<11&&p.y>b.y-height&&p.y-15<b.y){this.die();return;}
-      if(!b.burning&&p.air&&!b.jumped&&Math.abs(b.x-p.x)<10&&p.y<=b.y-10&&p.y>b.y-38){b.jumped=true;this.score+=100;}
+      if(p.air&&!p.dropped&&!b.jumped&&Math.abs(b.x-p.x)<10&&p.y<=b.y-height&&p.y>b.y-38){
+        b.jumped=true;
+        this.score+=100;
+        p.jumpPoints+=100;
+        p.jumpPopup={points:p.jumpPoints,x:p.x,y:p.y-18,at:this.clock};
+      }
     }
     this.barrels=this.barrels.filter(b=>!b.gone);
   }
@@ -404,8 +441,26 @@ export class KongyKong{
         rect(this.player.x-7,this.player.y-4,14,4,'#ff3030');
       }
       rect(46,91,10,14,'#b86b18');rect(34,91,10,14,'#b86b18');
+      const drumX=OIL_DRUM.x,flicker=Math.floor(this.clock*10)%2;
+      rect(drumX,drumTop,OIL_DRUM.width,OIL_DRUM.height,'#2448ee');
+      rect(drumX,drumTop,OIL_DRUM.width,3,'#00dfff');
+      rect(drumX+2,drumTop-6,13,6,'#ff5420');
+      rect(drumX+3,drumTop-12+3*flicker,4,8,'#ff5420');
+      rect(drumX+10,drumTop-9-3*flicker,3,8,'#ff5420');
+      rect(drumX+6,drumTop-6-flicker,5,6+flicker,'#ffde40');
       const hammer=(x,y,side=1)=>{rect(x,y-14,3,14,'#ffbd80');rect(x+(side<0?-9:-3),y-19,12,7,'#00dfff');};
-      for(const h of this.hammers)if(!h.taken)hammer(h.x,hammerHandleY(h));
+      for(const h of this.hammers){
+        if(h.taken)continue;
+        const y=hammerHandleY(h);
+        hammer(h.x,y);
+        if(h.burnsOutAt){
+          const flicker=Math.floor(this.clock*12)%2;
+          rect(h.x-3,y-20-flicker*3,4,10,'#ff5420');
+          rect(h.x+3,y-24+flicker*3,4,13,'#ff5420');
+          rect(h.x-1,y-16,6,6,'#ffde40');
+          rect(h.x,y-10,3,9,'#ff5420');
+        }
+      }
       for(const b of this.barrels){
         if(b.burning){
           const sway=Math.floor(this.clock*8)%2?2:-2;
@@ -420,15 +475,22 @@ export class KongyKong{
       }
     }
     const p=this.player;
-    if(this.stomp<.3&&(!this.delay||Math.floor(this.clock*10)%2))drawCharacter(ctx,'player',p.x-6,p.y-14+(this.rivetStage?this.platformDrop(p.floor,p.x):0),1,p.facing);
+    if(p.roastedUntil)drawCharacter(ctx,'player',p.x-6,p.y-14,1,p.facing,0,0,ROASTED_PALETTE);
+    else if(this.stomp<.3&&(!this.delay||Math.floor(this.clock*10)%2))drawCharacter(ctx,'player',p.x-6,p.y-14+(this.rivetStage?this.platformDrop(p.floor,p.x):0),1,p.facing);
     if(this.hammer){
       const head=this.hammerPose();
       if(head.state==='raised')rect(p.x-1,p.y-26,3,17,'#ffbd80');
       else rect(p.facing>0?p.x+3:p.x-18,p.y-9,15,3,'#ffbd80');
       rect(head.x,head.y,head.w,head.h,'#00dfff');
     }
+    const popup=p.jumpPopup;
+    if(popup&&this.clock-popup.at<.8){
+      const x=Math.round(popup.x),y=Math.round(popup.y-8*(this.clock-popup.at));
+      ctx.font='bold 10px monospace';
+      ctx.fillStyle='#000000';ctx.fillText(String(popup.points),x+1,y+1);
+      ctx.fillStyle='#00dfff';ctx.fillText(String(popup.points),x,y);
+    }
     if(this.rivetStage){ctx.fillStyle='#ffff60';ctx.font='12px monospace';ctx.fillText(`PULL RIVETS · ${this.rivets.filter(r=>r.removed).length}/8`,105,39);}
-    else {rect(32,303,17,20,'#2448ee');rect(32,303,17,3,'#00dfff');}
     ctx.fillStyle='#ffffff';ctx.font='10px monospace';ctx.fillText(`TIME ${Math.ceil(this.time)} · ← → / A D MOVE · ↑ ↓ / W S CLIMB · SPACE JUMP · ESC LEAVE`,320,352);
     if(this.hammer){ctx.fillStyle='#ffff00';ctx.fillText(`HAMMER ${Math.ceil(this.hammer)}`,320,39);}
     ctx.textAlign='start';
