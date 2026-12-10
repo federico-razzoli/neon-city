@@ -2,7 +2,6 @@
 const LEFT=32,RIGHT=608;
 const HORIZONTAL_SPEED=70; // pixels per second for the player and rolling barrels
 const LAUGH_DURATION=2.7;
-const LADDER_DROP_CHANCE=.25; // chance a barrel takes a ladder it rolls over
 const FIRE_BARREL_CHANCE=.1;
 const FIRE_BARREL_HEIGHT=28;
 const HAMMER_BURN_SECONDS=2;
@@ -239,9 +238,12 @@ export class KongyKong{
       }else{
         const from=b.x;
         b.x+=(b.floor%2?1:-1)*HORIZONTAL_SPEED*dt;b.y=girderY(b.floor,b.x);
-        // Occasionally a barrel rolling over a ladder top drops down it instead.
-        const ladder=KONG_LADDERS.find(l=>l.floor+1===b.floor&&l.x>=Math.min(from,b.x)&&l.x<=Math.max(from,b.x));
-        if(ladder&&Math.random()<LADDER_DROP_CHANCE){b.x=ladder.x;b.floor--;b.falling=true;b.onLadder=true;}
+        // Exclude the starting point so each crossing gets exactly one roll.
+        const ladder=KONG_LADDERS.find(l=>l.floor+1===b.floor&&l.x!==from&&l.x>=Math.min(from,b.x)&&l.x<=Math.max(from,b.x));
+        const facingLadder=ladder&&Math.sign(ladder.x-p.x)===p.facing;
+        if(ladder&&Math.random()<(facingLadder ? .75 : .25)){
+          b.x=ladder.x;b.floor--;b.falling=true;b.onLadder=true;
+        }
         else if(!onGirder(b.floor,b.x)){const [start,end]=floorSpan(b.floor);b.x=Math.max(start,Math.min(end,b.x));b.floor--;b.falling=true;}
       }
       if(b.burning&&!b.falling){
