@@ -1223,15 +1223,25 @@ function detourPosition(detour,distance){
   const length=Math.hypot(b.x-a.x,b.z-a.z)||1;
   return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,facingX:(b.x-a.x)/length,facingZ:(b.z-a.z)/length};
 }
+// The route walks the sides width, length, width, length in turn. routeSide
+// returns the side and leaves the distance along it in routeT, so the hot
+// pedestrian() path allocates nothing but its result.
+let routeT=0;
+function routeSide(width,length,p,time){
+  let t=mod(p.phase+time*p.speed*(p.reverse?-1:1),2*(width+length)),side=0;
+  if(t>=width){t-=width;side=1;
+    if(t>=length){t-=length;side=2;
+      if(t>=width){t-=width;side=3;}}}
+  routeT=t;
+  return side;
+}
 function pedestrianRoute(chunk,p,time){
   const length=chunk.river?106:42;
   const width=chunk.river?170:42;
-  let t=mod(p.phase+time*p.speed*(p.reverse?-1:1),2*(width+length));
-  const lengths=[width,length,width,length];
-  let side=0;
-  while(side<3&&t>=lengths[side])t-=lengths[side++];
-  return {side,t,length,width};
+  const side=routeSide(width,length,p,time);
+  return {side,t:routeT,length,width};
 }
+const ROUTE_FACING_X=[1,0,-1,0],ROUTE_FACING_Z=[0,1,0,-1];
 export function pedestrian(chunk,p,time) {
   time=p.walkTime??time;
   if(p.riverMotion)return riverPerson(chunk,p);
@@ -1243,8 +1253,11 @@ export function pedestrian(chunk,p,time) {
     const at=detourPosition(p.detour,(time-p.detour.start)*p.speed);
     return {...at,type:p.type,frame:Math.floor(time*p.speed*5+p.phase)%4,variant:p.variant};
   }
-  const {side,t,length,width}=pedestrianRoute(chunk,p,time);
-  return {x:chunk.x*64+[11+t,11+width,11+width-t,11][side]+(p.yielding?p.yielding.dx*p.yielding.offset:0),z:(chunk.river?chunk.riverStart:chunk.z)*64+[11,11+t,11+length,11+length-t][side]+(p.yielding?p.yielding.dz*p.yielding.offset:0),facingX:[1,0,-1,0][side]*(p.reverse?-1:1),facingZ:[0,1,0,-1][side]*(p.reverse?-1:1),type:p.type,frame:Math.floor(time*p.speed*5+p.phase)%4,variant:p.variant};
+  const length=chunk.river?106:42,width=chunk.river?170:42;
+  const side=routeSide(width,length,p,time),t=routeT;
+  const along=side===0?11+t:side===1?11+width:side===2?11+width-t:11;
+  const across=side===0?11:side===1?11+t:side===2?11+length:11+length-t;
+  return {x:chunk.x*64+along+(p.yielding?p.yielding.dx*p.yielding.offset:0),z:(chunk.river?chunk.riverStart:chunk.z)*64+across+(p.yielding?p.yielding.dz*p.yielding.offset:0),facingX:ROUTE_FACING_X[side]*(p.reverse?-1:1),facingZ:ROUTE_FACING_Z[side]*(p.reverse?-1:1),type:p.type,frame:Math.floor(time*p.speed*5+p.phase)%4,variant:p.variant};
 }
 export function pedestrianShowsBack(person,viewer) {
   return (viewer.x-person.x)*person.facingX+(viewer.z-person.z)*person.facingZ<0;
