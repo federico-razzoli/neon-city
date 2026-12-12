@@ -88,7 +88,7 @@ export class LavatoryLife{
     if(progress===1)this.mirrorChild=null;
   }
   delay(){return 20+this.random()*10;}
-  update(dt,occupied,player,blocksPerson=pubPersonBlocks){
+  update(dt,occupied,player,blocksPerson=pubPersonBlocks,pointClear){
     this.updateMirrorChild(dt);
     this.held=false;
     if(this.walker){
@@ -99,6 +99,7 @@ export class LavatoryLife{
         w.facingX=dx/d;w.facingZ=dz/d;
         const move=Math.min(d,travel,.05),next={x:w.x+dx/d*move,z:w.z+dz/d*move};
         if(blocksPerson(w,next,player)){this.held=true;return;}
+        if(pointClear&&!pointClear(next))return;
         w.x=next.x;w.z=next.z;w.walkTime+=move/ROBOT_SPEED;travel-=move;
       }
       return;
@@ -293,9 +294,8 @@ export function drawLavatoryIndicator(face,c,color){
   face([{x,y:1.22,z},{x:x+.14,y:1.22,z},{x:x+.14,y:1.28,z},{x,y:1.28,z}],color,null,true);
 }
 
-export function drawLavatory({face,quad,box,occupied=[],viewer=null,taps=[],time=0,drawIndicators=true,drawMirrorGlass=true,mirrorChild=null}){
+export function drawLavatory({face,quad,box,cylinder=(...args)=>drawCylinder(face,...args),occupied=[],viewer=null,taps=[],time=0,drawIndicators=true,drawMirrorGlass=true,mirrorChild=null}){
   const {width:W,depth:D,height:H}=LAVATORY;
-  const cylinder=(...args)=>drawCylinder(face,...args);
   const door=(...args)=>drawDoor({face,box},...args);
   drawTiledRoom({face,quad},W,D,H,[LAVATORY.door,...LAVATORY.cubicles.map(c=>({...c,z:D}))]);
   // Doors back to the pub and into the three cubicles.
@@ -376,12 +376,12 @@ export const facingToilet=(player,withSink=false)=>facingNearest(player,[(withSi
 // Back in the lavatory, just in front of the cubicle's door.
 export const outsideCubicle=cubicle=>({x:cubicle.x,z:LAVATORY.depth-.9,angle:Math.PI});
 
-export function drawCubicle({face,quad,box,withSink=false,tapOn=false,time=0}){
+export function drawCubicle({face,quad,box,cylinder,rod,withSink=false,tapOn=false,time=0}){
   const {width:W,depth:D,height:H}=withSink?BLUE_NOTE_CUBICLE:CUBICLE;
   drawTiledRoom({face,quad},W,D,H,[CUBICLE.door]);
   drawDoor({face,box},CUBICLE.door.x,0,CUBICLE.door.halfWidth,true);
   box(CUBICLE.door.x-.03,1.85,.06,.06,.06,.08,'#c6ccd0');
-  drawCubicleFixtures({face,quad,box},{withSink,tapOn,time});
+  drawCubicleFixtures({face,quad,box,cylinder,rod},{withSink,tapOn,time});
   // A small ceiling light.
   box(W/2-.2,H-.06,D-CUBICLE.depth/2-.2,.4,.06,.4,'#f4f2e6');
 }
@@ -396,7 +396,7 @@ export function drawCubicleFixtures({face,quad,box,cylinder=(...args)=>drawCylin
     cylinder(.06,.94,flow.z,.026,.16,chrome);
     box(.04,1.08,flow.z-.02,flow.x-.02,.035,.04,chrome);
     cylinder(.06,1.1,flow.z,.035,.035,chrome);
-    if(tapOn)drawLavatoryWater({face,quad},s,time);
+    if(tapOn)drawRunningWater({quad,cylinder},s,time);
   }
   drawToiletFixture({box,cylinder},x,seat.z,D);
   // A paper roll on its holder.

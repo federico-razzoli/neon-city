@@ -75,7 +75,8 @@ import {previewBackpack,previewBook} from './bookshop-preview.js';
 import {drawPastisBottle,drawMarijuanaPlant} from './backpack-contents.js';
 import {pubName} from './pub.js?v=park-entrances-1';
 import {PUB,PUB_SEATING_SCALE,facingNearest,BOTTLES_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,behindBar,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
-import {LAVATORY,CUBICLE,blueNoteSink,facingBlueNoteSink,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,facingLavatoryExit,facingSink,tapVolume,facingVacantCubicle,facingCubicle,facingCubicleExit,facingToilet,outsideCubicle,rollOccupancy,lavatoryReply,moveInLavatory,moveInCubicle} from './lavatory.js?v=staff-room-1';
+import {LAVATORY,CUBICLE,blueNoteSink,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,tapVolume,outsideCubicle,rollOccupancy} from './lavatory.js?v=staff-room-1';
+import {createThreeLavatorySpatial} from './three-lavatory-spatial.js';
 import {playFlush} from './flush.js?v=toilet-2';
 import {TapWater} from './water.js?v=taps-1';
 import {LobbyMusic,LOBBY_MUSIC,LOBBY_PIECES} from './lobby-music.js?v=visit-buffer-1';
@@ -154,8 +155,14 @@ function bookshopTarget(){return bookshopSpatial()?.target(player,bookshopLife);
 function pubSpatial(){return threeRenderer?.pubSpatial;}
 function pubTarget(){return pubSpatial()?.target(player,pubPatrons,pubLife?.walker,currentVenue.barBeer??PUB.barBeer);}
 function pubFacing(type,legacy){return pubSpatial()?pubTarget()?.type===type:legacy(player);}
-function washroomSpatial(){const id=insideCubicle?'cubicle':'lavatory';return threeRenderer?.[`${id}Spatial`];}
-function washroomTarget(){return washroomSpatial()?.target(player,insideLavatory?lavatoryLife?.walker:null);}
+const washroomQueries=new Map();
+function washroomSpatial(room=insideCubicle?'cubicle':'lavatory'){
+  const withSink=room==='cubicle'&&currentVenue?.sign==='BLUE NOTE';
+  const key=withSink?'blue-note-cubicle':room;
+  if(!washroomQueries.has(key))washroomQueries.set(key,createThreeLavatorySpatial(room,withSink));
+  return washroomQueries.get(key);
+}
+function washroomTarget(){return washroomSpatial().target(player,insideLavatory?lavatoryLife?.walker:null);}
 let blackoutStartedAt=0;
 function remindPlayerToFinishDrink(){
   notice=4.5;noticeText='I SHOULD FINISH MY DRINK FIRST.';
@@ -191,8 +198,8 @@ function useDoor(forceCubicleExit=false){
     if(player.pubDrink){remindPlayerToFinishDrink();return true;}
     Object.assign(player,LAVATORY.spawn);insidePub=false;insideLavatory=true;lavatoryOccupied=rollOccupancy();lavatoryLife=new LavatoryLife();lavatoryTaps=LAVATORY.sinks.map(()=>false);}
   else if(insideLavatory){
-    const target=washroomSpatial()?washroomTarget():null;
-    const door=washroomSpatial()?(target?.type==='cubicle'?target.data:null):facingCubicle(player);
+    const target=washroomTarget();
+    const door=target?.type==='cubicle'?target.data:null;
     const doorIndex=LAVATORY.cubicles.indexOf(door);
     if(door?.icon==='ladies'&&lavatoryOccupied[doorIndex]!==false){
       enableSound();ladiesDoorEvent??=new LadiesDoorEvent();
@@ -201,7 +208,7 @@ function useDoor(forceCubicleExit=false){
         return true;
       }
     }
-    const cubicle=washroomSpatial()?(target?.type==='cubicle'&&lavatoryOccupied[LAVATORY.cubicles.indexOf(target.data)]===false?target.data:null):facingVacantCubicle(player,lavatoryOccupied);
+    const cubicle=door&&lavatoryOccupied[doorIndex]===false?door:null;
     if(cubicle){
       Object.assign(player,CUBICLE.spawn);insideLavatory=false;insideCubicle=cubicle;
       const blackout=lavatoryLife.enterCubicle(cubicle);
@@ -218,10 +225,10 @@ function useDoor(forceCubicleExit=false){
         }
       }
     }
-    else if(washroomSpatial()?target?.type==='exit':facingLavatoryExit(player)){Object.assign(player,{x:PUB.toiletDoor.x,z:PUB.toiletDoor.z-.9,angle:Math.PI});insideLavatory=false;insidePub=true;lavatoryLife.leaveRoom();}
+    else if(target?.type==='exit'){Object.assign(player,{x:PUB.toiletDoor.x,z:PUB.toiletDoor.z-.9,angle:Math.PI});insideLavatory=false;insidePub=true;lavatoryLife.leaveRoom();}
     else return false;
   }else if(insideCubicle){
-    if(!forceCubicleExit&&!(washroomSpatial()?washroomTarget()?.type==='exit':facingCubicleExit(player)))return false;
+    if(!forceCubicleExit&&washroomTarget()?.type!=='exit')return false;
     if(insideCubicle===blueNoteToiletDoor){
       Object.assign(player,{x:blueNoteToiletDoor.x-.9,z:blueNoteToiletDoor.z,angle:-Math.PI/2,blueLevel:2});
       insideBlueNote=true;
@@ -283,7 +290,7 @@ function enterVenue(venue,wineShop=false){
   delete streetPosition.iceCream;
   if(pub){
     pubBarBeer(pub);
-    pubLife=pub.pubLife??=new PubLife();currentPubName=pubName(pub);
+    pubLife=pub.pubLife??=new PubLife(Math.random,pubSpatial);currentPubName=pubName(pub);
     bartenderType=pub.bartenderType??=Math.floor(Math.random()*4);
     pubPatrons=pub.pubPatrons??=createPubPatrons();
     const row=Math.floor((pub.z+pub.d/2)/BLOCK);
@@ -433,8 +440,8 @@ function useSeat(cabSeat=null){
     seatReply='USE A AND D TO MOVE AND SPACE TO INTERACT.';
   }else if(insideCubicle||cafeToiletSeat){
     if(insideCubicle&&lavatoryLife?.cubicleBlackout)return false;
-    const target=insideCubicle&&washroomSpatial()?washroomTarget():null;
-    const seat=cafeToiletSeat??(washroomSpatial()?(target?.type==='toilet'?target.data:null):facingToilet(player,insideCubicle===blueNoteToiletDoor));
+    const target=insideCubicle?washroomTarget():null;
+    const seat=cafeToiletSeat??(target?.type==='toilet'?target.data:null);
     if(!seat)return false;
     playerSeat={toilet:true,standing:{x:player.x,z:player.z},angle:seat.angle,pitch:0};
     player.x=seat.x;player.z=seat.z;player.angle=seat.angle;eye=seat.eye;
@@ -806,8 +813,8 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'stairs': moveInHotelStairwell(actor,dx,dz,actor.stairs,hotelGuests());actor.y=stairwellHeight(actor,actor.stairs);break;
     case 'corridor': moveInHotelCorridor(actor,dx,dz,hotelGuests());break;
     case 'storage': moveInHotelStorage(actor,dx,dz);break;
-    case 'lavatory': moveInLavatory(actor,dx,dz,lavatoryLife?.walker);break;
-    case 'cubicle': moveInCubicle(actor,dx,dz,currentVenue?.sign==='BLUE NOTE');break;
+    case 'lavatory': washroomSpatial('lavatory').move(actor,dx,dz,lavatoryLife?.walker);break;
+    case 'cubicle': washroomSpatial('cubicle').move(actor,dx,dz);break;
     case 'cafe': cafeSpatial.move(actor,dx,dz,cafeService?.bartender,currentVenue);break;
     case 'blue-note': moveInBlueNote(actor,dx,dz,currentVenue,undefined,false);break;
     case 'bookshop': moveInBookshop(actor,dx,dz,bookshopLife.seller,bookshopLife.people);break;
@@ -1158,13 +1165,13 @@ function handleWorldInput(k,e){
     if(reply==='PURR PURR'&&audioContext?.state!=='running')enableSound();
     if(reply){notice=2.5;noticeText=reply;}
     return;
-  }if(insideBookshop){const target=bookshopSpatial()?bookshopTarget():undefined;const reply=bookshopLife.interact(player,inventory,target)??(target===undefined?bookshopReply(player,bookshopLife):target?.type==='reply'?target.data:null);if(reply){notice=4;noticeText=reply;}else if(bookshopLife.atDesk&&(target===undefined?facingBookseller(player):target?.type==='seller'))talkToStaff(booksellerTalk(bookshopLife.backpack),'Talk to the bookseller',bookshopLife.booksellerGifts(inventory));return;}if(insideArcade){const reply=arcadeReply(player);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToArcadeAttendant())talkToVenueCharacter('attendant',canTalkToArcadeAttendant,null);return;}if(insideHotel){if(facingHotelLamp(player,currentHotel)){const complaint=switchHotelLamp(currentHotel,inventory);if(complaint){notice=2.5;noticeText=complaint;}return;}if(facingHotelBell(player)){playDeskBell(audioContext);notice=2.5;noticeText=BELL_ANSWER;return;}const reply=hotelReply(player,hotelLife.guest()?.receptionWait>0,currentHotel);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToHotelReceptionist())talkToVenueCharacter('receptionist',canTalkToHotelReceptionist);return;}if(insideLavatory){if(washroomSpatial()){
+  }if(insideBookshop){const target=bookshopSpatial()?bookshopTarget():undefined;const reply=bookshopLife.interact(player,inventory,target)??(target===undefined?bookshopReply(player,bookshopLife):target?.type==='reply'?target.data:null);if(reply){notice=4;noticeText=reply;}else if(bookshopLife.atDesk&&(target===undefined?facingBookseller(player):target?.type==='seller'))talkToStaff(booksellerTalk(bookshopLife.backpack),'Talk to the bookseller',bookshopLife.booksellerGifts(inventory));return;}if(insideArcade){const reply=arcadeReply(player);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToArcadeAttendant())talkToVenueCharacter('attendant',canTalkToArcadeAttendant,null);return;}if(insideHotel){if(facingHotelLamp(player,currentHotel)){const complaint=switchHotelLamp(currentHotel,inventory);if(complaint){notice=2.5;noticeText=complaint;}return;}if(facingHotelBell(player)){playDeskBell(audioContext);notice=2.5;noticeText=BELL_ANSWER;return;}const reply=hotelReply(player,hotelLife.guest()?.receptionWait>0,currentHotel);if(reply){notice=2.5;noticeText=reply;}else if(canTalkToHotelReceptionist())talkToVenueCharacter('receptionist',canTalkToHotelReceptionist);return;}if(insideLavatory){
       const target=washroomTarget();
       if(target?.type==='cubicle'&&lavatoryOccupied[LAVATORY.cubicles.indexOf(target.data)]!==false){notice=2.5;noticeText=randomReply(CUBICLE_REPLIES);}
       else if(target?.type==='sink'){enableSound();lavatoryTaps[target.data]=!lavatoryTaps[target.data];lavatoryLife.triggerMirrorChild(register);}
       return;
-    }const reply=lavatoryReply(player,lavatoryOccupied);if(reply){notice=2.5;noticeText=reply;return;}const sink=facingSink(player);if(sink!=null){enableSound();lavatoryTaps[sink]=!lavatoryTaps[sink];lavatoryLife.triggerMirrorChild(register);}return;}if(insideCubicle){
-      if(insideCubicle===blueNoteToiletDoor&&(washroomSpatial()?washroomTarget()?.type==='sink':facingBlueNoteSink(player))){
+    }if(insideCubicle){
+      if(insideCubicle===blueNoteToiletDoor&&washroomTarget()?.type==='sink'){
         enableSound();currentVenue.toiletTapOn=!currentVenue.toiletTapOn;
       }
       return;
@@ -1353,20 +1360,19 @@ function tick(now){
       document.querySelector('#location').textContent=`${currentPubName} / ${player.x<18?'BAR ROOM':'LOUNGE'}`;
     }else if(insideLavatory){
       // The pub waits, as it was, for the player to come back through.
-      lavatoryLife.update(dt,lavatoryOccupied,player,washroomSpatial()?.blocksPerson);
+      const spatial=washroomSpatial();
+      lavatoryLife.update(dt,lavatoryOccupied,player,spatial.blocksPerson,spatial.robotPointClear);
       // A robot the player keeps waiting talks, as walkers outside do.
       const line=lavatoryTalk.update(dt,lavatoryLife.held?[{walker:lavatoryLife.walker,place:'lavatory'}]:[]);
       if(line){notice=2.5;noticeText=line;}
-      (washroomSpatial()?.move??moveInLavatory)(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,lavatoryLife.walker);
+      spatial.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,lavatoryLife.walker);
       document.querySelector('#message').textContent=ladiesDoorEvent?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=`${currentPubName} / LAVATORY`;
     }else if(insideCubicle){
       if(!playerSeat){
         const dx=(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed;
         const dz=(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed;
-        const spatial=washroomSpatial();
-        if(spatial)spatial.move(player,dx,dz);
-        else moveInCubicle(player,dx,dz,insideCubicle===blueNoteToiletDoor);
+        washroomSpatial().move(player,dx,dz);
       }
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;

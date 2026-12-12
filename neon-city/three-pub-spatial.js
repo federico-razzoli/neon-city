@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box3,Vector3,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide,Sphere} from './vendor/three/three.module.js';
+import {Box3,Vector3,Line3,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide,Sphere} from './vendor/three/three.module.js';
 import {characterHeight,characterGirth} from './world.js?v=start-pub-1';
 import {PUB,pubLegScale,PUB_SEATED_BASE,PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,pubChairs} from './pub-interior.js?v=bar-taps-1';
 
@@ -34,6 +34,7 @@ export function createThreePubSpatial(){
     return nearest;
   }
   const ray=new Raycaster(),sphere=new Sphere(),personSphere=new Sphere(),position=new Vector3();
+  const bartender=round([],PUB.bartender.x,PUB.bartender.z,PUB.bartender.radius,PUB.bartender.height,'bartender');
   function sync(patrons,walker,beer=PUB.barBeer){
     dynamic.length=0;
     function person(key,x,z,r,height,type,data,y=height/2){
@@ -42,7 +43,7 @@ export function createThreePubSpatial(){
       entry.radius=r;entry.mesh.scale.set(r,height,r);
       entry.data=data;entry.center.set(x,0,-z);entry.mesh.position.set(x,y,-z);entry.mesh.updateMatrixWorld(true);dynamic.push(entry);
     }
-    person('bartender',PUB.bartender.x,PUB.bartender.z,PUB.bartender.radius,PUB.bartender.height,'bartender');
+    dynamic.push(bartender);
     const radius=type=>.32*pubLegScale(type)*characterGirth(type);
     for(const chair of chairs){
       const type=patrons[chair.tableIndex]?.[chair.seat];
@@ -56,6 +57,41 @@ export function createThreePubSpatial(){
     // These are targeting proxies only; movement colliders stay unchanged.
     person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,PUB.bar.height+.16);
     PUB.taps.forEach((tap,i)=>person(`tap-${i}`,tap.x,tap.z,tap.radius+.2,tap.targetHeight,'tap',null,PUB.bar.height+tap.targetHeight/2));
+  }
+  // Use the same furniture footprints with the patron planner's original padding.
+  const routeRadius=.18;
+  const floor=new Box3(new Vector3(routeRadius,0,-PUB.depth+routeRadius),
+    new Vector3(PUB.width-routeRadius,0,-routeRadius));
+  const routeBoxes=fixed.filter(e=>e.bounds).map(e=>({
+    chair:e.type==='chair'?e.data:null,bounds:e.bounds.clone().expandByScalar(routeRadius)
+  }));
+  const routeTables=fixed.filter(e=>e.type==='table').map(e=>new Sphere(e.center,e.radius+routeRadius));
+  const bartenderClearance=new Sphere(bartender.center,bartender.radius+routeRadius);
+  function routePointCheck(chair){
+    const boxes=routeBoxes.filter(e=>!chair||!e.chair||
+      e.chair.tableIndex!==chair.tableIndex||e.chair.seat!==chair.seat);
+    return p=>{
+      position.set(p.x,0,-p.z);
+      if(!floor.containsPoint(position)||bartenderClearance.containsPoint(position))return false;
+      for(const {bounds} of boxes){
+        if(position.x>bounds.min.x&&position.x<bounds.max.x&&
+          position.z>bounds.min.z&&position.z<bounds.max.z)return false;
+      }
+      return !routeTables.some(table=>table.distanceToPoint(position)<0);
+    };
+  }
+
+  const step=new Line3(),body=new Sphere(new Vector3(),.85),nearest=new Vector3();
+  function blocksPerson(start,end,person){
+    if(Array.isArray(person))return person.some(p=>blocksPerson(start,end,p));
+    if(!person)return false;
+    step.start.set(start.x,0,-start.z);step.end.set(end.x,0,-end.z);
+    body.center.set(person.x,0,-person.z);
+    if(step.start.equals(step.end))return body.distanceToPoint(step.start)<0;
+    // A walker already touching someone can take a step directly away or sideways.
+    if(body.distanceToPoint(step.start)<0&&step.closestPointToPointParameter(body.center,false)<=0&&
+      step.end.distanceToSquared(body.center)>step.start.distanceToSquared(body.center))return false;
+    return body.distanceToPoint(step.closestPointToPoint(body.center,true,nearest))<0;
   }
   function move(player,dx,dz,patrons,walker,bumpedSeats=[],bumpedWalkers=[]){
     sync(patrons,walker);let bumped=false;
@@ -98,5 +134,5 @@ export function createThreePubSpatial(){
     if(hit?.type==='chair'&&(patrons[hit.data.tableIndex]?.[hit.data.seat]!=null||(walker?.chair?.tableIndex===hit.data.tableIndex&&walker?.chair?.seat===hit.data.seat)))return null;
     return hit?{type:hit.type,chair:hit.data}:null;
   }
-  return {move,target,dispose(){geometry.dispose();cylinder.dispose();material.dispose();fixed.length=targets.length=dynamic.length=0;people.clear();}};
+  return {move,target,routePointCheck,blocksPerson,dispose(){geometry.dispose();cylinder.dispose();material.dispose();fixed.length=targets.length=dynamic.length=0;people.clear();}};
 }

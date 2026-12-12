@@ -31,6 +31,13 @@ export function createThreeLavatorySpatial(kind='lavatory',withSink=false){
     segment.set(origin,finish);
     return segment.closestPointToPoint(center,true,new Vector3()).distanceTo(center)<clearance;
   }
+  const robotBody=new Sphere(new Vector3(),walkerMesh.scale.x);
+  function robotPointClear({x,z}){
+    const r=robotBody.radius;
+    if(x<r||z<r||x>layout.width-r||z>layout.depth-r)return false;
+    robotBody.center.set(x,.6,-z);
+    return !solids.some(entry=>entry.bounds.intersectsSphere(robotBody));
+  }
   function move(player,dx,dz,walker){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
     function clear(x,z){
@@ -54,5 +61,5 @@ export function createThreeLavatorySpatial(kind='lavatory',withSink=false){
     hits.sort((a,b)=>a.distance-b.distance);const hit=hits[0];
     return hit?{type:hit.type,data:hit.data}:null;
   }
-  return {move,target,blocksPerson,dispose(){geometry.dispose();cylinder.dispose();material.dispose();entries.length=solids.length=0;}};
+  return {move,target,blocksPerson,robotPointClear,dispose(){geometry.dispose();cylinder.dispose();material.dispose();entries.length=solids.length=0;}};
 }
