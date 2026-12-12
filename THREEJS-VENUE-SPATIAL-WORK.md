@@ -4,9 +4,10 @@ The arcade now uses Three.js targets for cabinet and pinball controls, seats, th
 
 The café uses Three.js interaction targets and WINES till bounds. The clerk plans and follows service routes against the same collision bounds used by the player and companion. The café room, clerk, drinks, and washroom fixtures batch native round geometry. Dropped-item pickups use a shared Three.js query across venues.
 
+BLUE NOTE uses Three.js targets for the ground-floor and basement clerks, both interactive tills, the counter records, the cat, the exit, and the basement toilet entrance.
+
 | Where | What should be fixed |
 |---|---|
-| BLUE NOTE | Extend Three.js targeting to the clerks, counter objects, cat, exit, and toilet entrance. Preserve each interaction’s floor and reach requirements. |
 | Hotel lobby, corridors, stairwell, and storage | Convert the remaining facing and proximity checks for doors, staff, seats, and fixtures to Three.js interaction targets. |
 | Pub and MIDNITE BOOKS | Use the venue’s Three.js obstacle and person bounds when patrons, visitors, and staff choose and follow routes. |
 | Indoor companions and movement fallbacks | Route companion movement and fallback collision checks through the same spatial queries used for the player, with clearance appropriate to each actor. |

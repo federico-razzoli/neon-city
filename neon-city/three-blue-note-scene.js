@@ -6,7 +6,7 @@ import {createStorefrontStreet} from './three-storefront-street.js';
 import {lavatoryDoorPanels} from './lavatory.js?v=staff-room-1';
 import {createThreeBlueNoteSpatial} from './three-blue-note-spatial.js';
 import {CLERK_HEIGHT} from './counter-dimensions.js';
-import {checkoutScale,modelAt,till,records,fakeDoor,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
+import {checkoutScale,modelAt,till,records,fakeDoor,fakeDoorTargetAngle,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
 import {drawCylinder,drawRod,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
 import {drawComputerShop} from './blue-note-computers.js';
@@ -623,7 +623,7 @@ export function createBlueNoteScene({streetScene}={}){
     };
     const hinge=new THREE.Group();
     hinge.position.set(fakeDoor.hingeX,computerFloor,-fakeDoor.hingeZ);
-    hinge.rotation.y=-Math.PI/2;
+    hinge.rotation.y=fakeDoor.closedAngle;
     const doorGeometry=new THREE.BoxGeometry(fakeDoor.w,fakeDoor.h,fakeDoor.depth);
     const doorEdge=new THREE.MeshBasicMaterial({color:'#304650',toneMapped:false});
     const outerFace=doorArtworkMaterial('outside'),innerFace=doorArtworkMaterial('inside');
@@ -678,9 +678,10 @@ export function createBlueNoteScene({streetScene}={}){
     return {
       prepare:(renderer,frame)=>street.prepare(renderer,frame),
       update(frame){
-        const now=performance.now(),target=frame.currentVenue.fakeDoorOpen?(frame.currentVenue.fakeDoorTarget??-Math.PI):-Math.PI/2;
+        const now=performance.now(),target=fakeDoorTargetAngle(frame.currentVenue);
         const step=lastDoorFrame===undefined?Infinity:(now-lastDoorFrame)*.004;
-        hinge.rotation.y+=Math.max(-step,Math.min(step,target-hinge.rotation.y));
+        const remaining=target-hinge.rotation.y;
+        hinge.rotation.y=Math.abs(remaining)<=step?target:hinge.rotation.y+Math.sign(remaining)*step;
         frame.currentVenue.fakeDoorAngle=hinge.rotation.y;
         lastDoorFrame=now;
         doraHead.update();cat.update(frame);street.update(frame);

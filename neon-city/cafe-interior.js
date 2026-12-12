@@ -2,7 +2,7 @@
 import {PUB,BARTENDER_REPLY} from './pub-interior.js';
 
 import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,tapStream,tapVolume} from './lavatory.js';
-import {acrossCounterTarget,nearestFloorTarget,doorwayTarget,dispenserTarget,tillTarget} from './three-floor-targets.js';
+import {acrossCounterTarget,nearestFloorTarget,doorwayTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
 import {TAKEN} from './inventory.js';
 import {Till} from './three-till.js';
 
@@ -135,7 +135,7 @@ const till=new Till(CAFE.width-.60,CAFE.barZ+.435);
 const tillBounds=till.floorBounds();
 const tissue={id:'tissue',name:'TISSUE',description:'A PAPER TISSUE.'};
 export function takeCafeTissue(player,inventory){
-  const inReach=CAFE.tables.some(t=>dispenserTarget(player,t));
+  const inReach=CAFE.tables.some(t=>roundCounterTarget(player,t,1.35,.28));
   if(!inReach)return null;
   const reply=inventory.take(tissue);
   return reply===TAKEN?'TAKEN.':reply;

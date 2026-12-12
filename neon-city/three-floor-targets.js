@@ -54,10 +54,10 @@ export function acrossCounterTarget(player,counter,staff){
   aim(player);
   return Number.isFinite(roundDistance(staff,staff.radius,1.2+staff.z-counter.z));
 }
-export function dispenserTarget(player,table){
+export function roundCounterTarget(player,target,reach,aimRadius){
   aim(player);
-  offset.subVectors(center.set(table.x,0,table.z),ray.origin);
-  return offset.lengthSq()<=1.35**2&&ray.direction.dot(offset)>0&&ray.distanceSqToPoint(center)<=.28**2;
+  offset.subVectors(center.set(target.x,0,target.z),ray.origin);
+  return offset.lengthSq()<=reach**2&&ray.direction.dot(offset)>0&&ray.distanceSqToPoint(center)<=aimRadius**2;
 }
 export function tillTarget(player,tillBounds,reach){
   aim(player);

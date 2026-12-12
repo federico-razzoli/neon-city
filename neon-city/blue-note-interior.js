@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Till} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
-import {PUB,facingCounterObject,facingDoorway,facingNearest} from './pub-interior.js?v=bar-taps-1';
+import {PUB} from './pub-interior.js?v=bar-taps-1';
+import {doorwayTarget,nearestFloorTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
 
 export const blueNoteDoor={x:7.775,z:0,w:1.55};
 export const blueNoteSpawn={x:blueNoteDoor.x,z:1.2,angle:0,blueLevel:0};
@@ -21,17 +22,18 @@ export const counter={x:0,z:counterRear-counterDepth-counterOverhang,w:6.4,d:cou
 export const clerk={x:3.55,z:counter.z+1.5,radius:PUB.bartender.radius};
 export const records={x:counter.x+counter.w-.60,z:counter.z+.495,radius:.35*checkoutScale};
 export const till=new Till(counter.x+.74,counter.z+.425);
+const tillBounds=till.floorBounds();
 export function blueNoteReply(player){
   if(player.blueLevel===2){
-    if(facingCounterObject(player,shopCat))return catState.pet()?'PURR PURR':null;
-    if(facingCounterObject(player,instrumentTill))return "IT'S A BEAUTIFUL TILL.";
-    if(player.z>instrumentDesk.z+instrumentDesk.d&&facingNearest(player,[instrumentClerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
+    if(roundCounterTarget(player,shopCat,shopCat.radius+2,shopCat.radius+.12))return catState.pet()?'PURR PURR':null;
+    if(tillTarget(player,instrumentTillBounds,instrumentTill.radius+2))return "IT'S A BEAUTIFUL TILL.";
+    if(player.z>instrumentDesk.z+instrumentDesk.d&&nearestFloorTarget(player,[instrumentClerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
     return null;
   }
   if(player.blueLevel)return null;
-  if(facingCounterObject(player,records))return 'SOME INDIE MUSIC.';
-  if(facingCounterObject(player,till))return "DON'T TOUCH IT PLEASE.";
-  if(player.z>counter.z+counter.d&&facingNearest(player,[clerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
+  if(roundCounterTarget(player,records,records.radius+2,records.radius+.12))return 'SOME INDIE MUSIC.';
+  if(tillTarget(player,tillBounds,till.radius+2))return "DON'T TOUCH IT PLEASE.";
+  if(player.z>counter.z+counter.d&&nearestFloorTarget(player,[clerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
   return null;
 }
 export const blueNoteStairs=[
@@ -46,9 +48,13 @@ const [upper,lower]=blueNoteStairs;
 export const stairRun=.29*17,flightDrop=.18*17,basementFloor=-2*flightDrop;
 export const computerFloor=2*flightDrop;
 export const fakeDoor={x:upper.x,z:(upper.z+lower.z)/2,w:1.18,h:2.65,depth:.065,
+  closedAngle:-Math.PI/2,openAngle:-Math.PI/2-95*Math.PI/180,
   get hingeX(){return this.x-.06;},get hingeZ(){return this.z+this.w/2;}};
+export function fakeDoorTargetAngle(venue){
+  return venue?.fakeDoorOpen?(venue.fakeDoorTarget??fakeDoor.openAngle):fakeDoor.closedAngle;
+}
 function fakeDoorAngle(venue){
-  return venue?.fakeDoorAngle??(venue?.fakeDoorOpen?-Math.PI:-Math.PI/2);
+  return venue?.fakeDoorAngle??fakeDoorTargetAngle(venue);
 }
 function doorClearance(x,z,venue,angle=fakeDoorAngle(venue)){
   const dx=x-fakeDoor.hingeX,dz=z-fakeDoor.hingeZ;
@@ -94,11 +100,12 @@ export function facingBlueNoteToilet(player){
   const door=blueNoteToiletDoor;
   if(player.blueLevel!==2||player.x>=door.x)return false;
   const view={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
-  return facingDoorway(view,{x:door.z,z:door.x},door.halfWidth,2);
+  return doorwayTarget(view,{x:door.z,z:door.x},door.halfWidth,2);
 }
 export const instrumentDesk={x:0,z:counterRear-counterDepth-counterOverhang,w:7,d:counterDepth};
 export const instrumentClerk={x:4,z:instrumentDesk.z+1.5,radius:PUB.bartender.radius};
 export const instrumentTill=new Till(instrumentDesk.x+.74,instrumentDesk.z+.475);
+const instrumentTillBounds=instrumentTill.floorBounds();
 export const shopCat={x:instrumentDesk.x+instrumentDesk.w-.48,z:instrumentDesk.z+.45,radius:.38};
 export const catState=createCatState();
 export const keyboardTables=[3,8].map(x=>({x,z:4,w:2.7,d:.85}));
@@ -182,7 +189,8 @@ function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush){
       }
     }
   }
-  if(level===4){
+  // Let the opening swing pass through actors until the leaf reaches its target.
+  if(level===4&&(!venue?.fakeDoorOpen||fakeDoorAngle(venue)===fakeDoorTargetAngle(venue))){
     const clearance=spatial.doorClearance(x,z,venue);
     // A swinging leaf can reach a stationary player. Allow movement out of it.
     if(clearance<radius&&clearance<=spatial.doorClearance(actor.x,actor.z,venue)){
@@ -195,4 +203,4 @@ export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial,canPush=tr
   moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial,canPush);
   moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial,canPush);
 }
-export const facingBlueNoteExit=player=>!player.blueLevel&&facingDoorway(player,blueNoteDoor,blueNoteDoor.w/2-.12);
+export const facingBlueNoteExit=player=>!player.blueLevel&&doorwayTarget(player,blueNoteDoor,blueNoteDoor.w/2-.12);
