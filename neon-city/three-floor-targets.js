@@ -43,6 +43,22 @@ export function doorwayTarget(player,door,halfWidth,reach=3){
   bounds.min.x-=.15;bounds.max.x+=.15;
   return ray.intersectsBox(bounds);
 }
+// Flat fixture faces use floor-plan bounds. The first hit within reach wins.
+export function nearestSurfaceTarget(player,targets,reach){
+  aim(player);
+  let nearest=null,distance=reach;
+  for(const target of targets){
+    const {minX,maxX,minZ,maxZ}=target;
+    if((minX===maxX&&player.x===minX)||(minZ===maxZ&&player.z===minZ))continue;
+    bounds.min.set(minX,-1,minZ);
+    bounds.max.set(maxX,1,maxZ);
+    if(!ray.intersectBox(bounds,hit))continue;
+    if(target.openEnd&&hit.z>=maxZ)continue;
+    const gap=hit.distanceTo(ray.origin);
+    if(gap>0&&gap<distance){nearest=target;distance=gap;}
+  }
+  return nearest;
+}
 // Most counters face -Z. The van hatch faces +Z in van-local coordinates.
 export function crossesCounterFront(player,counter,staff,customerSide=-1){
   if((player.z-counter.z)*customerSide<=0||(staff.z-counter.z)*customerSide>0)return false;

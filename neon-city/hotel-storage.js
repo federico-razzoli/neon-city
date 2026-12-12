@@ -18,8 +18,9 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {Vector2} from './vendor/three/three.module.js';
+import {doorwayTarget,nearestSurfaceTarget} from './three-floor-targets.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
-import {facingDoorway,drawCylinder,drawRod} from './pub-interior.js?v=taps-turned-1';
+import {drawCylinder,drawRod} from './pub-interior.js?v=taps-turned-1';
 import {HOTEL_NOTE,TAKEN} from './inventory.js?v=hotel-note-1';
 
 // A small storeroom behind the second-floor STORAGE door. Its door is on the
@@ -41,26 +42,25 @@ const GOODS_REPLY={cleaning:'CLEANING PRODUCTS.',blankets:'BLANKETS.',sheets:'SH
 export const CRATE_REPLY="I CAN'T OPEN IT.",BROOMS_REPLY='BROOMS.';
 const REACH=2;
 
-export const facingStorageExit=player=>player.z>0&&facingDoorway(player,HOTEL_STORAGE.door,HOTEL_STORAGE.door.halfWidth);
+export const facingStorageExit=player=>player.z>0&&doorwayTarget(player,HOTEL_STORAGE.door,HOTEL_STORAGE.door.halfWidth);
 
 // What the player's line of sight reaches first: a shelf section, the brooms,
 // the note (until it is taken), the box, or nothing. Things to look at carry a
 // reply; the note carries the item it becomes.
+const {width,depth,shelf,shelves,broomReach,crate,note}=HOTEL_STORAGE;
+const sideFace=(x,from,to)=>({minX:x,maxX:x,minZ:from,maxZ:to,openEnd:true});
+const storageFixtures=shelves.flatMap(({side,sections})=>sections.map(({from,to,goods})=>({
+  ...sideFace(side==='left'?shelf.depth:width-shelf.depth,from,to),reply:GOODS_REPLY[goods]
+})));
+storageFixtures.push(
+  {...sideFace(broomReach.x,broomReach.from,broomReach.to),reply:BROOMS_REPLY},
+  {minX:crate.x-.1,maxX:crate.x+crate.w+.1,minZ:crate.z,maxZ:crate.z,reply:CRATE_REPLY}
+);
+const fixturesWithNote=[...storageFixtures,{
+  ...sideFace(width,note.z-note.w/2-.1,note.z+note.w/2+.1),item:HOTEL_NOTE
+}];
 export function storageTarget(player,noteTaken=false){
-  const {width:W,shelf,crate,shelves,broomReach,note}=HOTEL_STORAGE,fx=Math.sin(player.angle),fz=Math.cos(player.angle);
-  const walls=[...shelves.map(({side,sections})=>({x:side==='left'?shelf.depth:W-shelf.depth,spans:sections.map(s=>({...s,reply:GOODS_REPLY[s.goods]}))})),
-    {x:broomReach.x,spans:[{...broomReach,reply:BROOMS_REPLY}]},
-    {x:W,spans:noteTaken?[]:[{from:note.z-note.w/2-.1,to:note.z+note.w/2+.1,item:HOTEL_NOTE}]}];
-  let nearest=null,distance=REACH;
-  for(const {x,spans} of walls){
-    const t=(x-player.x)/fx;
-    if(!(t>0&&t<distance))continue;
-    const z=player.z+fz*t,span=spans.find(s=>z>=s.from&&z<s.to);
-    if(span){nearest=span;distance=t;}
-  }
-  const t=(crate.z-player.z)/fz,x=player.x+fx*t;
-  if(t>0&&t<distance&&x>=crate.x-.1&&x<=crate.x+crate.w+.1)nearest={reply:CRATE_REPLY};
-  return nearest;
+  return nearestSurfaceTarget(player,noteTaken?storageFixtures:fixturesWithNote,REACH);
 }
 // Space names what is in sight, or takes the note like any other item. Each
 // hotel keeps its own note, which stays gone once taken.
@@ -72,7 +72,6 @@ export function interactStorage(player,hotel,inventory){
   return taken;
 }
 
-const {width,depth,shelf,crate}=HOTEL_STORAGE;
 const storageAisle=floorBounds(shelf.depth,0,width-2*shelf.depth,depth).expandByScalar(-.3);
 const crateBounds=floorBounds(crate.x,crate.z,crate.w,crate.d);
 export function moveInHotelStorage(player,dx,dz){

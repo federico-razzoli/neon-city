@@ -18,10 +18,10 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {Vector2} from './vendor/three/three.module.js';
+import {doorwayTarget} from './three-floor-targets.js';
 import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {corridorPainting} from './hotel-pictures.js';
 import {HOTEL_STAIRWELL} from './hotel-layout.js';
-import {facingDoorway} from './pub-interior.js?v=taps-turned-1';
 import {hotelInteriorLook,drawHotelDoubleDoor,hotelWallClearance} from './hotel-interior.js?v=street-lights-1';
 
 export const HOTEL_CORRIDOR={width:4.8,depth:24,height:HOTEL_STAIRWELL.rise,spawn:{x:2.4,z:1.2,angle:0},window:{x:.5,y:.65,w:3.8,h:2.4}};
@@ -30,7 +30,7 @@ export const corridorRooms=floor=>Array.from({length:10},(_,i)=>({
   number:String(floor*100+i+1).padStart(3,'0'),side:i%2?'right':'left',
   x:i%2?HOTEL_CORRIDOR.width:0,z:4+Math.floor(i/2)*4
 }));
-export const facingCorridorExit=player=>facingDoorway(player,{x:HOTEL_CORRIDOR.width/2,z:0},1.2);
+export const facingCorridorExit=player=>doorwayTarget(player,{x:HOTEL_CORRIDOR.width/2,z:0},1.2);
 const pictures=[[0,10],[1,14]];
 const pictureTitles=[
   ['NIGHT SEA, BY FREDERIC','MONTAINS WHITE, BY FREDERIC'],
@@ -41,10 +41,10 @@ export function corridorReply(player,floor,hotel={}){
   const wallView={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
   for(const [side,z] of pictures){
     const faceX=side?HOTEL_CORRIDOR.width-.11:.11;
-    if(facingDoorway(wallView,{x:z,z:faceX},.62))return pictureTitles[floor-1][side];
+    if(doorwayTarget(wallView,{x:z,z:faceX},.62))return pictureTitles[floor-1][side];
   }
   for(const room of corridorRooms(floor)){
-    if(facingDoorway(wallView,{x:room.z,z:room.x},.55)){
+    if(doorwayTarget(wallView,{x:room.z,z:room.x},.55)){
       if(room.number==='310'&&hotel.businessmanInside)return hotel.businessmanCompanionInside
         ?"I HEAR THAT SOMEONE'S HAVING FUN INSIDE!"
         :"I HEAR THAT SOMEONE'S PLAYING VIDEOGAMES INSIDE.";
@@ -81,12 +81,12 @@ export function moveInHotelCorridor(player,dx,dz,guest){
 export const corridorWindowState=(hotel,floor)=>(hotel.corridorWindows??={})[floor]??={progress:0,open:false};
 export function corridorWindowView(player,state){
   const {depth,window:{x,w}}=HOTEL_CORRIDOR;
-  if(!state.open||state.progress<1||!facingDoorway(player,{x:x+w/2,z:depth},w/2))return null;
+  if(!state.open||state.progress<1||!doorwayTarget(player,{x:x+w/2,z:depth},w/2))return null;
   return {standing:{...player},x:x+w/2,z:depth+.16,angle:0,pitch:0};
 }
 export function interactCorridorWindow(player,state){
   const {depth,window:{x,w}}=HOTEL_CORRIDOR;
-  if(!facingDoorway(player,{x:x+w/2,z:depth},w/2))return false;
+  if(!doorwayTarget(player,{x:x+w/2,z:depth},w/2))return false;
   state.open=!state.open;
   return true;
 }

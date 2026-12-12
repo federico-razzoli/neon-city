@@ -17,8 +17,9 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
-import {CLERK_SIDE_REPLY,facingClerkBehindDesk,behindClerkDesk} from './clerk-interaction.js';
-import {Vector2,Vector3} from './vendor/three/three.module.js';
+import {CLERK_SIDE_REPLY,crossesCounterFront,behindClerkDesk} from './clerk-interaction.js';
+import {BoxGeometry,CylinderGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector2,Vector3} from './vendor/three/three.module.js';
+import {doorwayTarget,nearestFloorTarget} from './three-floor-targets.js';
 import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {LAMP,TAKEN} from './inventory.js';
@@ -26,7 +27,7 @@ import {register} from './register.js';
 import {HOTEL_CORRIDOR,corridorWindowState} from './hotel-corridor.js';
 import {businessmanRoute,robotRoute} from './hotel-guest-route.js';
 import {facesEntrance} from './entrances.js';
-import {drawCylinder,drawRod,drawCounterClerk as drawHotelReceptionist,facingAcrossCounter,facingDoorway,facingNearest,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
+import {drawCylinder,drawRod,drawCounterClerk as drawHotelReceptionist,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
 
 // Interior coordinates are local: the street entrance is centred on the south
 // wall. The staircase climbs the east wall to a landing; the receptionist
@@ -46,7 +47,7 @@ export const HOTEL={width:20,depth:16,height:7,
   vase:{x:2.6,z:deskFront+.5,radius:.2},
   chandelier:{x:10,z:7}};
 export const HOTEL_STAIR_DOOR={x:18.2,z:16,halfWidth:1.2};
-export const facingHotelStairDoor=player=>hotelFloorHeight(player.x,player.z)===HOTEL.landing.y&&facingDoorway(player,HOTEL_STAIR_DOOR,HOTEL_STAIR_DOOR.halfWidth);
+export const facingHotelStairDoor=player=>hotelFloorHeight(player.x,player.z)===HOTEL.landing.y&&doorwayTarget(player,HOTEL_STAIR_DOOR,HOTEL_STAIR_DOOR.halfWidth);
 export const RECEPTIONISTS=[NURSE_JOY,BLONDE_RECEPTIONIST];
 export {drawHotelReceptionist};
 // Lobby walls are lit up from their dark facade colours, as if by the chandelier.
@@ -91,7 +92,7 @@ export function moveInHotel(player,dx,dz,walker,hotel={}){
   const clear=(x,z)=>{
     point.set(x,z);
     const end={x,z},clerk=hotelReceptionistPosition(hotel);
-    if(!lobbyBounds.containsPoint(point)||lobbyFurniture.some(box=>box.distanceToPoint(point)<radius)||
+    if(lobbyFurniture.some(box=>box.distanceToPoint(point)<radius)||
       HOTEL.palms.some(p=>hotelPersonBlocks(player,end,p,p.radius+radius))||
       (z>s.z-.02&&Math.abs(x-s.x)<radius))return false;
     if(hotelPersonBlocks(player,end,clerk,HOTEL.receptionist.radius+radius)){
@@ -101,11 +102,12 @@ export function moveInHotel(player,dx,dz,walker,hotel={}){
     return !hotelPersonBlocks(player,end,walker);
   };
   stepHotelMovement(dx,dz,.15,(stepX,stepZ)=>{
-    const x=player.x+stepX;
+    const x=lobbyBounds.clampPoint(point.set(player.x+stepX,player.z),point).x;
     const limit=x=>HOTEL.depth-hotelWallClearance(x,HOTEL_STAIR_DOOR.x,1.3,.23);
     const slideZ=Math.min(player.z,limit(x));
     if(stepX&&clear(x,slideZ)){player.x=x;player.z=slideZ;}
-    const z=Math.min(player.z+stepZ,limit(player.x));
+    const nextZ=lobbyBounds.clampPoint(point.set(player.x,player.z+stepZ),point).y;
+    const z=Math.min(nextZ,limit(player.x));
     if(stepZ&&clear(player.x,z))player.z=z;
   });
   return bumpedClerk;
@@ -115,29 +117,62 @@ export function moveInHotel(player,dx,dz,walker,hotel={}){
 export function facingHotelDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='HOTEL')return false;
-    return facesEntrance(player,b,facingDoorway);
+    return facesEntrance(player,b,doorwayTarget);
   });
 }
-export const facingHotelExit=player=>player.z>HOTEL.door.z&&facingDoorway(player,HOTEL.door,HOTEL.door.halfWidth);
+export const facingHotelExit=player=>player.z>HOTEL.door.z&&doorwayTarget(player,HOTEL.door,HOTEL.door.halfWidth);
 export const HOTEL_PLANT_REPLY="IT'S JUST A PLANT.";
-export const facingHotelPlant=player=>facingNearest(player,HOTEL.palms);
+export const facingHotelPlant=player=>nearestFloorTarget(player,HOTEL.palms);
 // The vase of roses on the reception desk, reached across the counter.
 export const VASE_REPLY='A ROSE, IS A ROSE, IS A ROSE';
-export const facingHotelVase=player=>facingNearest(player,[HOTEL.vase])!=null;
 // One place to sit per sofa cushion; seated players face the hall.
 export const sofaSeats=()=>[0,1,2].map(i=>({x:HOTEL.sofa.x+.62,z:HOTEL.sofa.z+.75+i*.95,radius:.3,angle:Math.PI/2}));
-export const facingHotelSeat=player=>facingNearest(player,sofaSeats());
-// The lamp on the reception desk, reached across the counter.
-export const facingHotelLamp=(player,hotel={})=>!hotel.lampTaken&&facingNearest(player,[HOTEL.lamp])!=null;
-// The service bell on the reception desk; ringing it brings an answer.
-export const facingHotelBell=player=>facingNearest(player,[HOTEL.bell])!=null;
+export const facingHotelSeat=player=>nearestFloorTarget(player,sofaSeats());
 export const BELL_ANSWER="I'M HERE...";
-// Behind the desk the receptionist sends the player back to the lobby side,
-// and the key cabinet on the wall there is in reach.
-export const behindDesk=player=>behindClerkDesk(player,HOTEL.desk);
-export const facingReceptionist=(player,hotel={})=>facingClerkBehindDesk(player,HOTEL.desk,hotelReceptionistPosition(hotel));
-// From the lobby, across the desk, the receptionist has a chat (see StaffTalk).
-export const facingReceptionistAcrossDesk=(player,hotel={})=>facingAcrossCounter(player,HOTEL.desk,hotelReceptionistPosition(hotel));
+// Standing interactions use yaw. Give each fixture a selectable footprint
+// using its layout coordinates, including the low bell on the countertop.
+const deskPicker=new Raycaster(),deskMaterial=new MeshBasicMaterial({side:DoubleSide});
+const roundFootprint=new CylinderGeometry(1,1,1,32);
+function roundDeskTarget(name,fixture){
+  const mesh=new Mesh(roundFootprint,deskMaterial);
+  mesh.name=name;
+  mesh.scale.set(fixture.radius,1,fixture.radius);
+  mesh.position.set(fixture.x,0,-fixture.z);
+  mesh.updateMatrixWorld();
+  return mesh;
+}
+const lampTarget=roundDeskTarget('lamp',HOTEL.lamp);
+const clerkTarget=roundDeskTarget('receptionist',HOTEL.receptionist);
+const deskFixtures=[roundDeskTarget('bell',HOTEL.bell),roundDeskTarget('vase',HOTEL.vase)];
+const cabinet=HOTEL.keys;
+const keyTarget=new Mesh(new BoxGeometry(cabinet.w,1,cabinet.d),deskMaterial);
+keyTarget.name='keys';
+keyTarget.position.set(cabinet.x+cabinet.w/2,0,-cabinet.z-cabinet.d/2);
+keyTarget.updateMatrixWorld();
+
+export function hotelDeskTarget(player,hotel){
+  if(hotelFloorHeight(player.x,player.z)>0)return null;
+  const desk=HOTEL.desk,clerk=hotelReceptionistPosition(hotel);
+  const staffSide=behindClerkDesk(player,desk);
+  const targets=[...deskFixtures];
+  if(!hotel.lampTaken)targets.push(lampTarget);
+  if(staffSide&&player.z<cabinet.z)targets.push(keyTarget);
+  if(staffSide||crossesCounterFront(player,desk,clerk)){
+    clerkTarget.position.set(clerk.x,0,-clerk.z);
+    clerkTarget.updateMatrixWorld();
+    targets.push(clerkTarget);
+  }
+  const clerkReach=staffSide?1.2:1.2+clerk.z-desk.z;
+  deskPicker.ray.origin.set(player.x,0,-player.z);
+  deskPicker.ray.direction.set(Math.sin(player.angle),0,-Math.cos(player.angle));
+  deskPicker.far=Math.max(3,clerkReach);
+  for(const {object,distance} of deskPicker.intersectObjects(targets,false)){
+    if(object===clerkTarget&&distance<=clerkReach)return staffSide?'staff-side':'receptionist';
+    if(object===keyTarget&&distance<=3)return 'keys';
+    if(distance<=1.2)return object.name;
+  }
+  return null;
+}
 // After a 5–12 second idle interval, a guest starts their route.
 // A robot guest leaves a random first-floor room, crosses the stairwell,
 // walks down the lobby stairs and
@@ -273,12 +308,12 @@ export class HotelLife{
   }
 }
 // A robot kept waiting by the player has a chat with them (see StaffTalk).
-export const facingHotelRobot=(player,walker)=>!!walker&&!(walker.receptionWait>0)&&facingNearest(player,[{x:walker.x,z:walker.z,radius:.4}])!=null;
+export function nearestHotelGuest(player,guests,ground){
+  const targets=guests.filter(g=>Math.abs(g.y-ground)<1.5&&!(g.receptionWait>0))
+    .map(guest=>({x:guest.x,z:guest.z,radius:.4,guest}));
+  return nearestFloorTarget(player,targets)?.guest;
+}
 export const KEYS_REPLY="I CAN'T TAKE A KEY FOR FREE...";
-export const facingKeys=player=>{
-  const {keys}=HOTEL;
-  return behindDesk(player)&&player.z<keys.z&&facingDoorway(player,{x:keys.x+keys.w/2,z:keys.z},keys.w/2);
-};
 // Switches a hotel's reception lamp. After a couple of goes, the
 // receptionist asks the player to stop, every time from then on.
 export const LAMP_PATIENCE=2;
@@ -332,14 +367,14 @@ export function advanceHotelReceptionist(hotel,dt,people){
   }
 }
 // What Space says in the lobby, or null where there is nothing to try.
-export function hotelReply(player,receptionBusy=false,hotel={}){
+export function hotelReply(player,deskTarget){
   const {lift,liftButton}=HOTEL;
   if(hotelFloorHeight(player.x,player.z)>0)return null;
-  if(player.z<liftButton.z&&facingDoorway(player,liftButton,liftButton.halfWidth))return "IT'S OUT OF SERVICE";
-  if(player.z<lift.z&&facingDoorway(player,lift,lift.halfWidth))return 'TRY PRESSING THE BUTTON...';
-  if(facingReceptionist(player,hotel))return CLERK_SIDE_REPLY;
-  if(facingKeys(player))return KEYS_REPLY;
-  if(facingHotelVase(player))return VASE_REPLY;
+  if(player.z<liftButton.z&&doorwayTarget(player,liftButton,liftButton.halfWidth))return "IT'S OUT OF SERVICE";
+  if(player.z<lift.z&&doorwayTarget(player,lift,lift.halfWidth))return 'TRY PRESSING THE BUTTON...';
+  if(deskTarget==='staff-side')return CLERK_SIDE_REPLY;
+  if(deskTarget==='keys')return KEYS_REPLY;
+  if(deskTarget==='vase')return VASE_REPLY;
   if(facingHotelPlant(player))return HOTEL_PLANT_REPLY;
   return null;
 }
