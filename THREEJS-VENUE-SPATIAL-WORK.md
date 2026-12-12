@@ -19,3 +19,10 @@ The hotel, BLUE NOTE, and pub staff batch native Three.js cylinders and rods. Th
 | Indoor companions and movement fallbacks | Route companion movement and fallback collision checks through the same spatial queries used for the player, with clearance appropriate to each actor. |
 
 WINES already uses native Three.js geometry and ray-tests the clerk’s model bounds for the behind-counter reply. Its clerk interaction and room geometry need no changes for these items.
+
+## Hotel analysis
+
+The hotel already uses Three.js for most of its 3D work. I found two places worth addressing, in priority order.
+
+1. The lobby’s lit meshes are missing surface normals. The hall uses MeshLambertMaterial and a SpotLight for the desk lamp. The shared geometry builder emits positions and colors but drops the normals from the source primitives. That leaves the spotlight without the surface directions it needs to shade the desk correctly. The café already calls computeVertexNormals() on its lit geometry. I’d apply the same pattern to the hall’s lit meshes first. Hall lighting · Geometry builder · Café implementation
+2. The corridor maintains a second camera just to check whether the window is visible. It feeds the player pose into a custom camera that calculates five clipping planes by hand. The room already has a Three.js PerspectiveCamera. A THREE.Frustum derived from that camera can check the window bounds with intersectsBox(). That would preserve the shortcut that skips rendering the street when the window is offscreen, while keeping visibility tied to the camera that draws the room. Corridor window check · Custom plane calculations
