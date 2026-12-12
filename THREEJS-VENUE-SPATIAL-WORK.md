@@ -4,7 +4,7 @@ The arcade now uses Three.js targets for cabinet and pinball controls, seats, th
 
 The café uses Three.js interaction targets and WINES till bounds. The clerk plans and follows service routes against the same collision bounds used by the player and companion. The café room, clerk, drinks, and washroom fixtures batch native round geometry. Dropped-item pickups use a shared Three.js query across venues.
 
-BLUE NOTE uses Three.js targets for the ground-floor and basement clerks, both interactive tills, the counter records, the cat, the exit, and the basement toilet entrance.
+BLUE NOTE uses Three.js targets for the ground-floor and basement clerks, both interactive tills, the counter records, the cat, the exit, and the basement toilet entrance. Both till targets use the shared WINES model’s bounds. On the computer floor, the fake door swings open 95° even when the player stands in its path. At the end of the opening swing, the door becomes solid and the player can push it.
 
 | Where | What should be fixed |
 |---|---|
