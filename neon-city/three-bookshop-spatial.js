@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Box3,Vector3,Sphere,Line3,Ray,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide} from './vendor/three/three.module.js';
+import {TILL_REPLY} from './three-till.js';
 import {BARTENDER_REPLY} from './pub-interior.js';
 import {BOOKSHOP as B,BOOKSHOP_BOOKS,BOOK_CATEGORIES} from './midnite-interior.js';
 
@@ -63,7 +64,7 @@ export function createThreeBookshopSpatial(){
   B.chairs.forEach(b=>round(fixed,b,1.42,'chair',b));
   B.readingTables.forEach(b=>round(fixed,b,.68,undefined,b));
   box(fixed,{x:B.door.x-.85,z:0,w:1.7,d:.04},3,'exit');
-  round(fixed,B.till,.65,'reply',"DON'T PLAY WITH THE TILL, PLEASE.",B.counter.height+.37);
+  B.till.draw((x,y,z,w,h,d)=>box(fixed,{x,z,w,d},h,'reply',TILL_REPLY,y+h/2),B.counter.height);
   round(fixed,B.deskBook,.2,'reply',"A BOOK I'VE ALREADY READ.",B.counter.height+.12);
   function sync(life){
     dynamic.length=0;

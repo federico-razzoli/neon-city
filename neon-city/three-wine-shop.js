@@ -121,7 +121,7 @@ export function createThreeWineShopScene(){
     const till=new Till(5.935,3.45,'-x');
     const tillBounds=new THREE.Box3();
     till.draw((...args)=>tillBounds.union(box(...args)),1.08);
-    target(tillBounds,'desk',.045);
+    target(tillBounds,'till',.045);
     target(bottle(5.91,1.08,.48,0),'desk',.11);
     const glassX=5.85,glassZ=.10;
     place(cylinder,glassX,1.088,glassZ,.11,.016,.11,'#d0dfdb');

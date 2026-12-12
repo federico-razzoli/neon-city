@@ -61,6 +61,7 @@ import {facingBench,pineCone,treeReply,bushReply,signReply} from './parks.js?v=r
 import {WalkerTalk,talksHere} from './walker-talk.js?v=punk-girl-1';
 import {ParkBirds,parkVolume} from './park-birds.js?v=parks-4';
 import {arcadeName,arcadeVolume,ArcadeAmbience} from './arcade.js?v=park-entrances-1';
+import {TILL_REPLY} from './three-till.js';
 import {blueNoteToiletDoor,facingFakeDoor,facingBlueNoteToilet,blueNoteSpawn,blueNoteFloor,moveInBlueNote,facingBlueNoteExit,blueNoteReply} from './blue-note-interior.js';
 import {drawDroppedObject} from './dropped-object.js';
 import {cafeSpatial} from './three-cafe-spatial.js';
@@ -1137,7 +1138,7 @@ function handleWorldInput(k,e){
     if(insideWineShop){
       const target=threeRenderer?.wineShopSpatial?.target(player);
       if(target==='exit'){useDoor();return;}
-      const reply=target==='shelf'?randomReply(wineShelfReplies):target==='clerk'?'CLIENTS ON THE OTHER SIDE, PAL.':target==='desk'?'DO NOT TOUCH, PLEASE.':null;
+      const reply=target==='shelf'?randomReply(wineShelfReplies):target==='clerk'?'CLIENTS ON THE OTHER SIDE, PAL.':target==='till'?TILL_REPLY:target==='desk'?'DO NOT TOUCH, PLEASE.':null;
       if(reply){notice=2.5;noticeText=reply;}
       return;
     }

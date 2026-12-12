@@ -4,7 +4,7 @@ import {PUB,BARTENDER_REPLY} from './pub-interior.js';
 import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,tapStream,tapVolume} from './lavatory.js';
 import {acrossCounterTarget,nearestFloorTarget,doorwayTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
 import {TAKEN} from './inventory.js';
-import {Till} from './three-till.js';
+import {Till,TILL_REPLY} from './three-till.js';
 
 export const CAFE={
   width:9,depth:8,door:{x:7.25,z:0},spawn:{x:7.25,z:1,angle:-.28},
@@ -149,7 +149,7 @@ export function facingCafeBartender(player,bartender){
 }
 
 export function cafeReply(player,bartender=cafeHome){
-  if(tillTarget(player,tillBounds,till.radius+2))return "DON'T TOUCH IT, PLEASE.";
+  if(tillTarget(player,tillBounds,till.radius+2))return TILL_REPLY;
   if(acrossCounterTarget(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
   if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&nearestFloorTarget(player,[bartender]))return BARTENDER_REPLY;
   return null;

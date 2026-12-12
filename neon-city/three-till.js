@@ -8,6 +8,8 @@ const parts=[
   [-.26,.29,-.045,.52,.12,.025,'#a1c3a1']
 ];
 
+export const TILL_REPLY="DON'T TOUCH IT, PLEASE.";
+
 export class Till{
   constructor(x,z,facing='-z'){
     this.x=x;

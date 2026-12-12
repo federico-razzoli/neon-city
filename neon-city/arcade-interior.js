@@ -20,7 +20,7 @@ If not, see <https://www.gnu.org/licenses/>.
 import {arcadeTokens} from './inventory.js?v=arcade-tokens-2';
 import {facesEntrance} from './entrances.js';
 import {createThreeArcadeSpatial} from './three-arcade-spatial.js';
-import {Till} from './three-till.js';
+import {Till,TILL_REPLY} from './three-till.js';
 import {PUB,facingDoorway,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
 
 // Anchor the shallower desk to the original back edge of its countertop.
@@ -76,7 +76,7 @@ export function buyArcadeTokens(wallet,inventory,count,price){
   wallet.pence-=price;
   return true;
 }
-export const DESK_THING_REPLY="DON'T TOUCH IT, PLEASE.";
+export const DESK_THING_REPLY=TILL_REPLY;
 // The attendant only answers from her own side of the desk, sending the player
 // back round; the things on the desk are off limits from either side.
 export function arcadeReply(player){

@@ -17,7 +17,8 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
-import {Till} from './three-till.js';
+import {tillTarget} from './three-floor-targets.js';
+import {Till,TILL_REPLY} from './three-till.js';
 import {COUNTER_DEPTH,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
 import {facingDoorway,facingNearest,facingAcrossCounter,BARTENDER_REPLY} from './pub-interior.js';
@@ -73,6 +74,7 @@ export const booksellerTalk=({seen,taken,returned})=>[[
   {ask:'I REALLY NEED THAT TICKET...',answer:[{say:'I NEED IT, TOO. SORRY PAL.',sets:'BOOKSELLER_TICKET_NEEDED'}],needs:'BOOKSELLER_TICKET_REFUSED',next:0},
   {ask:'NEVER MIND.',answer:[],next:0}
 ],{giveAfter:'BOOKSELLER_TICKET_NEEDED'})];
+const tillBounds=BOOKSHOP.till.floorBounds();
 export function bookshopReply(player,life=null){
   // A clear aim at the bookseller opens his conversation, even though the
   // register is closer to the customer on the counter in front of him.
@@ -80,9 +82,9 @@ export function bookshopReply(player,life=null){
     const dx=BOOKSHOP.bookseller.x-player.x,dz=BOOKSHOP.bookseller.z-player.z;
     if(Math.abs(dx*Math.cos(player.angle)-dz*Math.sin(player.angle))<=BOOKSHOP.bookseller.radius)return null;
   }
-  const deskTarget=facingNearest(player,[BOOKSHOP.till,BOOKSHOP.deskBook,...(!life||life.atDesk?[BOOKSHOP.bookseller]:[])]);
+  if(tillTarget(player,tillBounds,BOOKSHOP.till.radius+BOOKSHOP.till.reach))return TILL_REPLY;
+  const deskTarget=facingNearest(player,[BOOKSHOP.deskBook,...(!life||life.atDesk?[BOOKSHOP.bookseller]:[])]);
   if(deskTarget===BOOKSHOP.deskBook)return "A BOOK I'VE ALREADY READ.";
-  if(deskTarget===BOOKSHOP.till)return "DON'T PLAY WITH THE TILL, PLEASE.";
   if((!life||life.atDesk)&&player.z>BOOKSHOP.counter.z+BOOKSHOP.counter.d&&facingNearest(player,[BOOKSHOP.bookseller]))return BARTENDER_REPLY;
   const targets=[...BOOKSHOP.shelves.map((b,i)=>({x:b.x+b.w/2,z:b.z+b.d/2,radius:.7,reach:1.7,text:BOOK_CATEGORIES[i]})),
     ...BOOKSHOP.windowShelves.map(b=>({x:Math.max(b.x,Math.min(player.x,b.x+b.w)),z:b.z+b.d,radius:.3,reach:1.7,text:"I SHOULDN'T TAKE THESE."}))];

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {tillTarget} from './three-floor-targets.js';
 import {Box3,Line3,Ray,Sphere,Vector3} from './vendor/three/three.module.js';
 
 // All queries use gameplay coordinates, with +Z facing into the arcade.
@@ -81,7 +82,8 @@ export function createThreeArcadeSpatial(room,movement){
   const target=(data,x,z,radius)=>({data,bounds:new Sphere(new Vector3(x,0,z),radius)});
   const round=data=>target(data,data.x,data.z,data.radius);
   const games=[...room.cabinets,...room.pinballs].map(b=>target(b,b.x+b.w/2,b.z,.65));
-  const seats=room.bridgeChairs.map(round),staff=round(room.attendant),things=room.deskThings.map(round);
+  const seats=room.bridgeChairs.map(round),staff=round(room.attendant),things=[round(room.deskThings[1])];
+  const till=room.deskThings[0],tillBounds=till.floorBounds();
   const behindDesk=[staff,...things],acrossDesk=[staff];
   const {desk,door}=room;
   const doorway=new Box3(new Vector3(door.x-.85,0,door.z),new Vector3(door.x+.85,3,door.z));
@@ -116,5 +118,5 @@ export function createThreeArcadeSpatial(room,movement){
   return {clear,segmentClear,aislePoint,aisleSetback,facingAttendant,facingExit,
     game:player=>nearestTarget(player,games,1.2,true),
     seat:player=>nearestTarget(player,seats),
-    counterObject:player=>nearestTarget(player,player.z>desk.z+desk.d?behindDesk:things)};
+    counterObject:player=>tillTarget(player,tillBounds,1.2+till.radius)?till:nearestTarget(player,player.z>desk.z+desk.d?behindDesk:things)};
 }

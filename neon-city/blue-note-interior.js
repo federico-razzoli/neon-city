@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Till} from './three-till.js';
+import {Till,TILL_REPLY} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
 import {PUB} from './pub-interior.js?v=bar-taps-1';
 import {doorwayTarget,nearestFloorTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
@@ -26,13 +26,14 @@ const tillBounds=till.floorBounds();
 export function blueNoteReply(player){
   if(player.blueLevel===2){
     if(roundCounterTarget(player,shopCat,shopCat.radius+2,shopCat.radius+.12))return catState.pet()?'PURR PURR':null;
-    if(tillTarget(player,instrumentTillBounds,instrumentTill.radius+2))return "IT'S A BEAUTIFUL TILL.";
+    if(tillTarget(player,instrumentTillBounds,instrumentTill.radius+2))return TILL_REPLY;
     if(player.z>instrumentDesk.z+instrumentDesk.d&&nearestFloorTarget(player,[instrumentClerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
     return null;
   }
+  if(player.blueLevel===4&&tillTarget(player,computerTillBounds,computerTill.radius+2))return TILL_REPLY;
   if(player.blueLevel)return null;
   if(roundCounterTarget(player,records,records.radius+2,records.radius+.12))return 'SOME INDIE MUSIC.';
-  if(tillTarget(player,tillBounds,till.radius+2))return "DON'T TOUCH IT PLEASE.";
+  if(tillTarget(player,tillBounds,till.radius+2))return TILL_REPLY;
   if(player.z>counter.z+counter.d&&nearestFloorTarget(player,[clerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
   return null;
 }
@@ -88,6 +89,7 @@ export function facingFakeDoor(player,venue,spatial){
 }
 export const computerDesk={x:0,z:counterRear-counterDepth,w:5.5,d:counterDepth};
 export const computerTill=new Till(computerDesk.x+.88,computerDesk.z+.435);
+const computerTillBounds=computerTill.floorBounds();
 export const computerClerk={x:3.3,z:computerDesk.z+1.5};
 export const computerDisplays=[
   {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
