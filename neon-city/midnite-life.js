@@ -1,31 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import {randomReply} from './random-reply.js';
-import {BOOKSHOP,BOOKSHOP_BOOKS,BOOKSELLER_GIFTS,BOOK_READING_REPLY,BACKPACK_WARNING,bookshopWalkable} from './midnite-interior.js';
+import {BOOKSHOP,BOOKSHOP_BOOKS,BOOKSELLER_GIFTS,BOOK_READING_REPLY,BACKPACK_WARNING} from './midnite-interior.js';
 import {BACKPACK} from './backpack.js';
 import {TICKET} from './inventory.js';
-import {facingNearest,pubPersonBlocks} from './pub-interior.js';
+import {facingNearest} from './pub-interior.js';
+import {bookshopSegmentClear} from './three-bookshop-spatial.js';
 
-// Staff use the same furniture footprint as the player, with a little extra
-// clearance. Routes are planned only when a collection or delivery starts.
 export function bookshopRoute(start,end,people=[]){
-  if(people.some(p=>Math.hypot(end.x-p.x,end.z-p.z)<.85))return null;
-  const segment=(a,b)=>{
-    if(!bookshopWalkable(a.x,a.z,.35,null)||!bookshopWalkable(b.x,b.z,.35,null))return false;
-    const dx=b.x-a.x,dz=b.z-a.z,length=dx*dx+dz*dz;
-    for(const box of [...BOOKSHOP.shelves,...BOOKSHOP.windowShelves,...BOOKSHOP.tables,BOOKSHOP.counter]){
-      let low=0,high=1;
-      for(const [at,delta,min,max] of [[a.x,dx,box.x-.35,box.x+box.w+.35],[a.z,dz,box.z-.35,box.z+box.d+.35]]){
-        if(Math.abs(delta)<1e-10){if(at<=min||at>=max){high=-1;break;}}
-        else{const t1=(min-at)/delta,t2=(max-at)/delta;low=Math.max(low,Math.min(t1,t2));high=Math.min(high,Math.max(t1,t2));}
-      }
-      if(low<high)return false;
-    }
-    for(const circle of [...BOOKSHOP.chairs,...BOOKSHOP.readingTables,...people.map(p=>({...p,radius:Math.max(.5,p.radius??.3)}))]){
-      const t=length?Math.max(0,Math.min(1,((circle.x-a.x)*dx+(circle.z-a.z)*dz)/length)):0;
-      if(Math.hypot(a.x+t*dx-circle.x,a.z+t*dz-circle.z)<.35+circle.radius)return false;
-    }
-    return true;
-  };
+  const segment=(a,b)=>bookshopSegmentClear(a,b,people);
+  if(!segment(end,end))return null;
   if(segment(start,end))return [{...end}];
   const first={x:Math.round(start.x*4)/4,z:Math.round(start.z*4)/4},key=p=>`${p.x},${p.z}`;
   if(!segment(start,first))return null;
@@ -91,8 +74,14 @@ export class BookshopLife{
   freeReadingSeats(){
     return BOOKSHOP.chairs.map((_,i)=>i).filter(i=>i!==this.playerSeat&&!this.occupied(i)&&!this.books.some(b=>b.seat===i&&b.state==='reading'));
   }
+  routeBlockers(actor){
+    const people=this.people.filter(other=>other!==actor);
+    if(actor!==this.seller)people.push(this.seller);
+    if(this.player)people.push(this.player);
+    return people;
+  }
   visitorTravel(p,state,target){
-    const route=bookshopRoute(p,target,[this.seller,...this.people.filter(other=>other!==p&&other.state!=='reading')]);
+    const route=bookshopRoute(p,target,this.routeBlockers(p));
     if(!route)return false;
     p.state=state;p.route=route;return true;
   }
@@ -101,7 +90,7 @@ export class BookshopLife{
     if(!p){
       const shelf=definition.shelf??Math.floor(this.random()*shelfSpots.length),spot=shelfSpots[shelf];
       const newcomer={...definition,...entrance,shelf,radius:.3,angle:0,walkTime:0,variant:this.random()};
-      if(!this.visitorTravel(newcomer,'entering',spot))return false;
+      if(!bookshopSegmentClear(entrance,entrance,this.routeBlockers(newcomer))||!this.visitorTravel(newcomer,'entering',spot))return false;
       this.people.push(newcomer);
     }else if(p.state==='reading'){
       const approach=readingApproach(p.seat);
@@ -129,15 +118,15 @@ export class BookshopLife{
     this.eventActive=true;return true;
   }
   updateVisitors(dt,player){
+    this.player=player;
     const moving=this.people.find(p=>p.route?.length);
     if(moving){
       const p=moving;let distance=dt*1.2;
       while(p.route.length&&distance>0){
         const target=p.route[0],dx=target.x-p.x,dz=target.z-p.z,length=Math.hypot(dx,dz),step=Math.min(distance,length);
         const next=length?{x:p.x+dx/length*step,z:p.z+dz/length*step}:target;
-        if(player&&pubPersonBlocks(p,next,player))break;
-        const others=[this.seller,...this.people.filter(other=>other!==p&&other.state!=='reading')];
-        if(pubPersonBlocks(p,next,others)){
+        const others=this.routeBlockers(p);
+        if(!bookshopSegmentClear(p,next,others)){
           p.route=bookshopRoute(p,p.route.at(-1),others)??p.route;break;
         }
         if(length)p.angle=Math.atan2(dx,dz);
@@ -148,7 +137,8 @@ export class BookshopLife{
       if(!p.route.length){
         if(p.state==='leaving')this.people.splice(this.people.indexOf(p),1);
         else if(p.state==='to-table'){
-          Object.assign(p,BOOKSHOP.chairs[p.seat]);p.side=Math.cos(p.angle);p.state='reading';
+          const {x,z,angle}=BOOKSHOP.chairs[p.seat];
+          Object.assign(p,{x,z,angle});p.side=Math.cos(p.angle);p.state='reading';
         }else{p.state='browsing';p.angle=shelfSpots[p.shelf].angle;}
       }
     }
@@ -229,7 +219,7 @@ export class BookshopLife{
     inventory.selected=Math.max(0,Math.min(inventory.selected,inventory.items.length-1));inventory.description=false;
   }
   travel(state,target){
-    const route=bookshopRoute(this.seller,target,this.people.filter(p=>p.state!=='reading'));if(!route)return false;
+    const route=bookshopRoute(this.seller,target,this.routeBlockers(this.seller));if(!route)return false;
     this.state=state;this.route=route;return true;
   }
   get pendingCollections(){return [...this.books,...this.visitorBooks].filter(book=>book.state==='reading');}
@@ -259,9 +249,9 @@ export class BookshopLife{
     while(this.route.length&&travel>0){
       const target=this.route[0],dx=target.x-this.seller.x,dz=target.z-this.seller.z,distance=Math.hypot(dx,dz),step=Math.min(distance,travel);
       const next=distance?{x:this.seller.x+dx/distance*step,z:this.seller.z+dz/distance*step}:target;
-      if(player&&pubPersonBlocks(this.seller,next,player))return;
-      if(pubPersonBlocks(this.seller,next,this.people)){
-        this.route=bookshopRoute(this.seller,this.route.at(-1),this.people.filter(p=>p.state!=='reading'))??this.route;return;
+      const others=this.routeBlockers(this.seller);
+      if(!bookshopSegmentClear(this.seller,next,others)){
+        this.route=bookshopRoute(this.seller,this.route.at(-1),others)??this.route;return;
       }
       if(distance>0)this.sellerAngle=Math.atan2(dx,dz);
       Object.assign(this.seller,next);travel-=step;
