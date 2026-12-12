@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {withRoundPrimitives} from './three-round-primitives.js';
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {HOTEL,RECEPTIONISTS,drawHotelReceptionist,drawHotelInterior,drawHotelLamp,hotelInteriorLook,hotelReceptionistPosition} from './hotel-interior.js?v=receptionist-lamp-2';
@@ -8,10 +9,10 @@ export function createThreeHallScene(hotel,{imageFor}={}){
   const facade=hotelLook(hotel),look=hotelInteriorLook(facade);
   return createThreeInteriorScene({name:'hall',imageFor,
     createMaterial:()=>new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}),
-    drawRoom:helpers=>drawHotelInterior({...helpers,look:facade,lampTaken:true,drawReceptionist:false}),
+    drawRoom:withRoundPrimitives(helpers=>drawHotelInterior({...helpers,look:facade,lampTaken:true,drawReceptionist:false})),
     createExtras({scene,builder,material}){
       let receptionistType=hotel.receptionist??RECEPTIONISTS[0];
-      const staffGeometry=()=>builder.build(helpers=>drawHotelReceptionist(helpers,{x:0,z:0},receptionistType));
+      const staffGeometry=()=>builder.build(withRoundPrimitives(helpers=>drawHotelReceptionist(helpers,{x:0,z:0},receptionistType)));
       const receptionist=new THREE.Mesh(staffGeometry(),material);receptionist.name='hall-receptionist';
       const {lamp,desk}=HOTEL;
       const lampMeshes=[false,true].map(on=>{

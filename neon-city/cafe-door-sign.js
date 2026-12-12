@@ -11,7 +11,7 @@ export const reopenCafeSign=venue=>closedCafes.delete(locationKey(venue));
 
 export function turnCafeSign(player,venue,door){
   // Resolve the sign before the exit, using the doorway's interaction reach.
-  if(!doorwayTarget(player,{x:door.x-signOffset,z:.15},signWidth/2))return false;
+  if(!doorwayTarget(player,{x:door.x-signOffset,z:door.z},signWidth/2))return false;
   const key=locationKey(venue);
   if(!closedCafes.delete(key))closedCafes.add(key);
   return true;

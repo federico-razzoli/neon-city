@@ -27,7 +27,7 @@ export function createThreeCafeScene({venue,streetScene}){
     createExtras({room,scene,builder,material:roomMaterial}){
       const signModel=createCafeSignModel();
       const sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);
-      sign.position.set(CAFE.door.x-signOffset,1.84,-.15);
+      sign.position.set(CAFE.door.x-signOffset,1.84,-CAFE.door.z);
       sign.rotation.y=Math.PI;
       room.add(sign);
       let turn=Number(cafeSignClosed(venue)),lastSignTime=null;

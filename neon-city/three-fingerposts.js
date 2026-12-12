@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {drawFingerpost} from './parks.js';
+import {appendParkCylinder} from './three-park-cylinders.js';
+import {drawFingerpostBoards,SIGN_POST} from './parks.js';
 import {START_SIGN,RIVER_SIGN} from './world.js';
 import {createThreeArtwork} from './three-artwork.js';
 
@@ -12,7 +13,8 @@ export function createThreeFingerposts(scene,{boundsVisible}={}){
     const key=JSON.stringify([s.height??RIVER_SIGN.height,boards.map(b=>[b.text,b.dx,b.dz,b.bottom,b.top])]);
     if(models.has(key))return {key,...models.get(key)};
     const group=new THREE.Group(),positions=[],colors=[];
-    drawFingerpost({...s,x:0,z:0},boards,{complete:true,signTexture,face(points,tint,image){
+    appendParkCylinder(positions,colors,0,RIVER_SIGN.pole,s.height??RIVER_SIGN.height,RIVER_SIGN.pole,6,SIGN_POST,{bottom:false});
+    drawFingerpostBoards({...s,x:0,z:0},boards,{complete:true,signTexture,face(points,tint,image){
       if(image){group.add(artwork.mesh(points,image));return;}
       const color=new THREE.Color(tint);
       for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]]){

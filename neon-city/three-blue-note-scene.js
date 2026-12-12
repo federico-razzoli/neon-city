@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {withRoundPrimitives} from './three-round-primitives.js';
 import * as THREE from './vendor/three/three.module.js';
 import {createCat} from './vendor/three-cats/cat.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
@@ -8,7 +9,7 @@ import {createThreeBlueNoteSpatial} from './three-blue-note-spatial.js';
 import {CLERK_HEIGHT} from './counter-dimensions.js';
 import {checkoutScale,modelAt,till,records,fakeDoor,fakeDoorTargetAngle,blueNoteToiletDoor,blueNoteDoor,blueNoteBins,wallRecordRacks,blueNoteStairs,counter,counterOverhang,stairWallThickness,clerk,stairRun,flightDrop,basementFloor,computerFloor,shopCat,catState,instrumentDesk,instrumentClerk,instrumentTill,keyboardTables,amplifiers,pedalCase} from './blue-note-interior.js';
 
-import {drawCylinder,drawRod,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
+import {drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
 import {drawComputerShop} from './blue-note-computers.js';
 
 
@@ -105,9 +106,9 @@ function recordBay(genre,offset,{width,columns,left}=recordBayLayout(512)){
 const basementSideWall='#375153',basementEndWall='#354849';
 // Neutral head height includes its pivot and the crown of the hair.
 const doraScale=CLERK_HEIGHT/(1.52+.196+.086);
-function drawDora(box,face){
+function drawDora(helpers){
   const {x,z}=instrumentClerk;
-  const {box:block,face:localFace}=modelAt(box,face,x,basementFloor,z,doraScale);
+  const {box:block,face:localFace,rod,cylinder}=modelAt(helpers,x,basementFloor,z,doraScale);
   const skin='#c58d73',tee='#804653',denim='#37383d',creamPrint='#e4d3b0';
   for(const side of [-1,1]){
     const leg=side*.135;
@@ -125,33 +126,33 @@ function drawDora(box,face){
   for(const [i,height] of [.045,.095,.065,.14,.08,.11,.045].entries())
     block(-.137+i*.042,1.12-height/2,-.145,.026,height,.008,creamPrint);
   for(const side of [-1,1])
-    drawRod(localFace,{x:side*.09,y:1.45,z:-.15},{x:0,y:1.30,z:-.156},.008,'#33292b');
+    rod({x:side*.09,y:1.45,z:-.15},{x:0,y:1.30,z:-.156},.008,'#33292b');
   localFace([{x:-.048,y:1.32,z:-.166},{x:.048,y:1.32,z:-.166},
     {x:.037,y:1.277,z:-.166},{x:0,y:1.235,z:-.166},{x:-.037,y:1.277,z:-.166}],'#ffd34a');
-  drawCylinder(localFace,0,1.435,0,.082,.13,skin);
+  cylinder(0,1.435,0,.082,.13,skin);
 }
 
-function drawDoraHead({face:headFace}){
+function drawDoraHead({rod,cylinder}){
   const skin='#c58d73';
-  drawCylinder(headFace,0,0,0,.13,.22,skin,skin,.155);
+  cylinder(0,0,0,.13,.22,skin,skin,.155);
   for(const side of [-1,1]){
-    drawCylinder(headFace,side*.059,.115,-.13,.016,.017,'#34292b');
+    cylinder(side*.059,.115,-.13,.016,.017,'#34292b');
     const hoop=Array.from({length:10},(_,i)=>{
       const angle=i*Math.PI/5;
       return {x:side*.15+.027*Math.cos(angle),y:.058+.034*Math.sin(angle),z:-.03};
     });
-    hoop.forEach((p,i)=>drawRod(headFace,p,hoop[(i+1)%hoop.length],.006,'#dbdce0'));
+    hoop.forEach((p,i)=>rod(p,hoop[(i+1)%hoop.length],.006,'#dbdce0'));
   }
-  drawRod(headFace,{x:-.028,y:.061,z:-.135},{x:.03,y:.064,z:-.135},.006,'#995e58');
-  drawCylinder(headFace,0,.196,0,.16,.086,'#30282a');
+  rod({x:-.028,y:.061,z:-.135},{x:.03,y:.064,z:-.135},.006,'#995e58');
+  cylinder(0,.196,0,.16,.086,'#30282a');
   for(let i=0;i<14;i++){
     const a=i*Math.PI/7;
-    drawCylinder(headFace,.14*Math.cos(a),.145+.04*Math.max(0,-Math.sin(a))+.012*(i%2),
+    cylinder(.14*Math.cos(a),.145+.04*Math.max(0,-Math.sin(a))+.012*(i%2),
       .14*Math.sin(a),.049,.085,i%3?'#30282a':'#443437','#443437',.038);
   }
 }
 function createDoraHead(scene,builder,material){
-  const head=new THREE.Mesh(builder.build(drawDoraHead),material);
+  const head=new THREE.Mesh(builder.build(withRoundPrimitives(drawDoraHead)),material);
   head.scale.setScalar(doraScale);
   head.position.set(instrumentClerk.x,basementFloor+1.52*doraScale,-instrumentClerk.z);
   scene.add(head);
@@ -174,7 +175,7 @@ function createDoraHead(scene,builder,material){
     dispose(){head.removeFromParent();head.geometry.dispose();}
   };
 }
-function drawPedalCase(box,face){
+function drawPedalCase({box,cylinder}){
   const {x,z,w,d,h}=pedalCase,y=basementFloor,frame='#38464b';
   box(x,y,z,w,.32,d,frame);
   box(x,y+.32,z+d-.04,w,h-.32,.04,'#79736c');
@@ -190,13 +191,14 @@ function drawPedalCase(box,face){
       const variant=(col+row*3)%4,width=.18+.05*variant,depth=.20+.032*variant;
       const cx=x+.28+col*(w-.56)/9,front=z+.09,body=.085+.012*variant;
       box(cx-width/2,top,front,width,body,depth,finishes[(col+row*3)%finishes.length]);
-      drawCylinder(face,cx,top+body,front+.055,.023,.019,'#909799','#d2d3cb');
+      cylinder(cx,top+body,front+.055,.023,.019,'#909799','#d2d3cb');
       for(let knob=0;knob<2+variant%2;knob++)
-        drawCylinder(face,cx-width*.28+knob*.057,top+body,front+depth-.052,.021,.028,'#25282a','#46494a');
+        cylinder(cx-width*.28+knob*.057,top+body,front+depth-.052,.021,.028,'#25282a','#46494a');
     }
   }
 }
-function drawInstrumentShop({box,quad,face}){
+function drawInstrumentShop(helpers){
+  const {box,quad,face,rod,cylinder,primitive}=helpers;
   const floor=basementFloor;
   quad(0,floor,0,16,14,'#706258');
   box(-.1,floor,0,.1,-floor,14,basementSideWall);
@@ -213,6 +215,8 @@ function drawInstrumentShop({box,quad,face}){
     [-.19,.41],[-.17,.37],[-.17,.33],[-.19,.29],[-.245,.23],[-.28,.17],
     [-.29,.10],[-.28,.04],[-.25,-.015],[-.19,-.055],[-.11,-.078]];
   const steelOutline=[[0,.645],...steelSide,[0,-.085],...steelSide.slice().reverse().map(([x,y])=>[-x,y])];
+  const knob=new THREE.CylinderGeometry(.027,.027,.031,10,1,false,Math.PI/2);
+  const placement=new THREE.Matrix4().makeRotationX(Math.PI/2);
   for(let i=0;i<12;i++){
     // Facing this wall from the shop, the lowest x is on the right.
     const x=1+i*1.25,bass=i>=8,steel=i===0,y=floor+(bass?.925:1);
@@ -236,16 +240,8 @@ function drawInstrumentShop({box,quad,face}){
     }else{
       // Negative x is the viewer's right on this display wall.
       for(const [dx,dy] of [[-.166,.17],[-.166,.065]]){
-        const rim=Array.from({length:10},(_,n)=>{
-          const angle=n*Math.PI/5;
-          return {x:x+dx+.027*Math.cos(angle),y:y+dy+.027*Math.sin(angle),z:.312};
-        });
-        const cap=rim.map(p=>({...p,z:.343}));
-        for(let n=0;n<rim.length;n++){
-          const next=(n+1)%rim.length;
-          face([rim[n],rim[next],cap[next],cap[n]],'#393735');
-        }
-        face(cap,'#d4c9ae');
+        placement.setPosition(x+dx,y+dy,.3275);
+        primitive(knob,placement,'#393735','#d4c9ae');
       }
     }
     const neck=bass?1.27:.85;
@@ -255,6 +251,7 @@ function drawInstrumentShop({box,quad,face}){
     for(let n=0;n<(bass?4:6);n++)
       box(x-.04+n*(bass?.027:.016),y+.23,.345,.004,neck+.38,.008,'#c5c1ae');
   }
+  knob.dispose();
   for(const {x,z,w,d,h,style} of amplifiers){
     if(style==='bass'||style==='tower'){
       const gripX=x+w/2-.14,gripY=floor+h*.58;
@@ -287,7 +284,7 @@ function drawInstrumentShop({box,quad,face}){
       // Recessed top controls leave the full front available for the grille.
       box(x+w*.18,floor+h,z+d*.14,w*.30,.008,d*.72,'#37393b');
       for(let knob=0;knob<3;knob++)
-        drawCylinder(face,x+w*.32,floor+h+.008,z+d*(.28+knob*.2),d*.029,.026,'#1b1c1e','#929396');
+        cylinder(x+w*.32,floor+h+.008,z+d*(.28+knob*.2),d*.029,.026,'#1b1c1e','#929396');
       continue;
     }
     const bass=style==='bass';
@@ -321,18 +318,18 @@ function drawInstrumentShop({box,quad,face}){
     const buttonCount=index===0?6:8;
     for(let button=0;button<buttonCount;button++)
       box(x+w/2-.36+button*.12,floor+1.02,panelZ-.035,.095,.025,.07,'#54585c','#92979a');
-    drawCylinder(face,x+w-.16,floor+1.02,panelZ,.034,.014,'#27292b');
-    drawCylinder(face,x+w-.16,floor+1.034,panelZ,.023,.012,'#cc1725','#ff5054');
+    cylinder(x+w-.16,floor+1.02,panelZ,.034,.014,'#27292b');
+    cylinder(x+w-.16,floor+1.034,panelZ,.023,.012,'#cc1725','#ff5054');
     const left=x+w*.23,right=x+w*.77,middle=z+d/2,steel='#474b50';
     for(const [foot,top,offset] of [[left,right,-.026],[right,left,.026]]){
-      drawRod(face,{x:foot,y:floor+.033,z:middle+offset},{x:top,y:floor+.81,z:middle+offset},.026,steel);
+      rod({x:foot,y:floor+.033,z:middle+offset},{x:top,y:floor+.81,z:middle+offset},.026,steel);
       for(const [support,y] of [[foot,floor+.033],[top,floor+.81]]){
-        drawRod(face,{x:support,y,z:z+.06},{x:support,y,z:z+d-.06},.031,steel);
+        rod({x:support,y,z:z+.06},{x:support,y,z:z+d-.06},.031,steel);
         for(const end of [z+.06,z+d-.14])
-          drawRod(face,{x:support,y,z:end},{x:support,y,z:end+.08},.033,'#26282b');
+          rod({x:support,y,z:end},{x:support,y,z:end+.08},.033,'#26282b');
       }
     }
-    drawRod(face,{x:x+w/2,y:floor+.4215,z:middle-.06},{x:x+w/2,y:floor+.4215,z:middle+.06},.047,'#6d7275');
+    rod({x:x+w/2,y:floor+.4215,z:middle-.06},{x:x+w/2,y:floor+.4215,z:middle+.06},.047,'#6d7275');
     const key=(w-.16)/28;
     for(let i=0;i<28;i++){
       const right=x+w-.08-i*key,back=z+d-.2;
@@ -350,9 +347,10 @@ function drawInstrumentShop({box,quad,face}){
   box(x,floor,z,w,counterBaseHeight,d,cabinet);
   box(x,floor+counterBaseHeight,z-counterOverhang,w+counterOverhang,countertopThickness,d+2*counterOverhang,trim,surface);
   instrumentTill.draw(box,floor+fixtureTop);
-  drawDora(box,face);
+  drawDora(helpers);
 }
-function drawRoom({box,quad,face}){
+function drawRoom(helpers){
+  const {box,quad,face,rod}=helpers;
   function hanging(x,y,z,dx,dz,h,image){
     const w=image.width,v=image.height;
     face([{x,y:y+h,z,u:0,v:0},{x:x+dx,y:y+h,z:z+dz,u:w,v:0},
@@ -361,9 +359,9 @@ function drawRoom({box,quad,face}){
   const wood='#684737',oak='#ab805c',wall='#41575a';
   const [upper,lower]=blueNoteStairs;
   const stairOuterWall='#718489',stairDivider='#596e73';
-  drawComputerShop({box,quad,face,hanging,panel,stairOuterWall,stairDivider});
-  drawInstrumentShop({box,quad,face});
-  drawPedalCase(box,face);
+  drawComputerShop({...helpers,hanging,panel,stairOuterWall,stairDivider});
+  drawInstrumentShop(helpers);
+  drawPedalCase(helpers);
   // A separate soffit hides the undersides of the upstairs fixtures.
   // Its two panels meet at the stairwell corner and leave both flights clear.
   const ceiling=-.24,frontOfStairs=upper.z-stairWallThickness;
@@ -467,7 +465,7 @@ function drawRoom({box,quad,face}){
   box(x,counterBaseHeight,z-counterOverhang,w+.06,countertopThickness,d+2*counterOverhang,surface);
   for(let i=0;i<6;i++)box(x+.1+i*w/6,.12,z-.016,w/6-.17,.74,.016,'#39566c');
   till.draw(box,fixtureTop);
-  const stack=modelAt(box,face,records.x,fixtureTop,records.z,checkoutScale);
+  const stack=modelAt(helpers,records.x,fixtureTop,records.z,checkoutScale);
   const recordColors=['#bd404f','#438f98','#9975b0','#dba249'];
   recordColors.forEach((color,i)=>{
     const left=-.34+i*.012,base=i*.013,front=-.315;
@@ -476,7 +474,7 @@ function drawRoom({box,quad,face}){
     stack.face([{x:left,y,z:front+.63,u,v},{x:left+.65,y,z:front+.63,u:u+76,v},
       {x:left+.65,y,z:front,u:u+76,v:v+76},{x:left,y,z:front,u,v:v+76}],color,singlesArtwork);
   });
-  drawCounterClerk({box,face},clerk,'rocker');
+  drawCounterClerk(helpers,clerk,'rocker');
   const metal='#384851',steel='#adb9ba';
   box(upper.x,0,upper.z-stairWallThickness,upper.w,computerFloor,stairWallThickness,stairOuterWall);
   // The lintel sits on the room side of the opening. The floor above
@@ -502,10 +500,10 @@ function drawRoom({box,quad,face}){
     }
     box(end,height-.18,z,x+w-end,.18,d,metal,'#899497');
     const railZ=z+d-.12;
-    drawRod(face,{x:x+.05,y:.93,z:railZ},{x:end,y:height+.93,z:railZ},.036,steel);
+    rod({x:x+.05,y:.93,z:railZ},{x:end,y:height+.93,z:railZ},.036,steel);
     for(let i=1;i<steps;i+=4){
       const y=.93+direction*i*rise,depth=x+i*run;
-      drawRod(face,{x:depth,y,z:railZ},{x:depth,y:y-.07,z:z+d},.022,metal);
+      rod({x:depth,y,z:railZ},{x:depth,y:y-.07,z:z+d},.022,metal);
     }
   }
   const end=upper.x+stairRun;
@@ -516,14 +514,14 @@ function drawRoom({box,quad,face}){
     box(x,top-.21,lower.z,.29,.21,lower.d,'#49575e','#899497');
     box(x+.265,top+.002,lower.z,.025,.008,lower.d,'#c3ccc8');
   }
-  drawRod(face,{x:end,y:flightDrop+.93,z:13.88},{x:lower.x,y:2*flightDrop+.93,z:13.88},.036,steel);
+  rod({x:end,y:flightDrop+.93,z:13.88},{x:lower.x,y:2*flightDrop+.93,z:13.88},.036,steel);
   box(end,-flightDrop-.18,upper.z,16-end,.18,lower.z-upper.z,metal);
   for(let i=0;i<17;i++){
     const x=end-(i+1)*.29,top=-flightDrop-(i+1)*.18;
     box(x,top-.21,upper.z,.29,.21,upper.d,'#49575e','#899497');
     box(x+.265,top+.002,upper.z,.025,.008,upper.d,'#c3ccc8');
   }
-  drawRod(face,{x:end,y:-flightDrop+.93,z:upper.z+.12},
+  rod({x:end,y:-flightDrop+.93,z:upper.z+.12},
     {x:upper.x,y:basementFloor+.93,z:upper.z+.12},.036,steel);
 }
 function fakeDoorArtwork(side){
@@ -590,7 +588,7 @@ function playDoorChuckle(audioContext,output){
 
 export function createBlueNoteScene({streetScene}={}){
   let spatial,playChuckle;
-  const room=createThreeInteriorScene({name:'blue-note',drawRoom,createExtras({scene,camera,builder,material:roomMaterial}){
+  const room=createThreeInteriorScene({name:'blue-note',drawRoom:withRoundPrimitives(drawRoom),createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
     const cat=createCat(THREE,{scene,camera,state:catState,rotationY:.83,
       position:new THREE.Vector3(shopCat.x,basementFloor+fixtureTop,-shopCat.z),refDistance:shopCat.radius+2.2});

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {withRoundPrimitives} from './three-round-primitives.js';
 import {characterHeight,characterGirth} from './world.js?v=start-pub-1';
 import {Mesh,Scene} from './vendor/three/three.module.js';
 import {createThreeSeatedCharacters} from './three-seated-characters.js';
-import {createThreeInteriorScene} from './three-interior-scene.js';
+import {CLOSE_WALL_VIEW,createThreeInteriorScene} from './three-interior-scene.js';
 import {createThreePubObjects} from './three-pub-objects.js';
 import {PUB,pubLegScale,PUB_SEATED_BASE,PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,pubChairs,drawCounterClerk} from './pub-interior.js?v=bar-taps-1';
 
 export function createThreePubScene({imageFor}={}){
   const heldScene=new Scene();
-  const pub=createThreeInteriorScene({name:'pub',imageFor,
+  const pub=createThreeInteriorScene({name:'pub',viewport:CLOSE_WALL_VIEW,imageFor,
     actorsFor:frame=>[frame.pubLife?.walker,frame.activeCompanion?.visible&&frame.activeCompanion.room==='pub'?frame.activeCompanion:null].filter(Boolean),
     actorView:(person,frame)=>({
       height:characterHeight(person.type),seated:person.seated,seatBase:PUB_SEATED_BASE,
@@ -27,7 +28,7 @@ export function createThreePubScene({imageFor}={}){
         update(frame){
           if(bartenderType!==frame.bartenderType){
             bartenderType=frame.bartenderType;bartender.geometry.dispose();
-            bartender.geometry=builder.build(helpers=>drawCounterClerk(helpers,PUB.bartender,bartenderType));
+            bartender.geometry=builder.build(withRoundPrimitives(helpers=>drawCounterClerk(helpers,PUB.bartender,bartenderType)));
           }
           const pint=frame.currentVenue.barBeer??PUB.barBeer;beer.set(pint.x,PUB.bar.height,pint.z,pint.dark);
           const order=frame.player.pubDrink,glass=playerGlass.group;

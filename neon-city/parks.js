@@ -62,7 +62,7 @@ export function drawParkGround(chunk,{quad,face,nativeFlowers=false}){
 const visible=(viewer,p,n)=>!viewer||(viewer.x-p.x)*n.x+(viewer.y-p.y)*n.y+(viewer.z-p.z)*n.z>0;
 // Moonlight from above and the north-east; undersides stay dark.
 const LIGHT=(()=>{const l={x:.45,y:.75,z:-.5},n=Math.hypot(l.x,l.y,l.z);return {x:l.x/n,y:l.y/n,z:l.z/n};})();
-const shade=(n,colors)=>{
+export const parkFacetColor=(n,colors)=>{
   const t=.5*Math.max(0,n.x*LIGHT.x+n.y*LIGHT.y+n.z*LIGHT.z)+.5*(n.y*.5+.5);
   return colors[Math.min(colors.length-1,Math.floor(t*colors.length))];
 };
@@ -76,7 +76,7 @@ export function band(face,viewer,t,y0,r0,y1,r1,colors,{sides=8,bottom=true,top=t
     const p0=ring(y0,r0,a0),p1=ring(y0,r0,a1),p2=ring(y1,r1,a1),p3=ring(y1,r1,a0);
     const n={x:Math.cos(mid)*(y1-y0),y:(r0-r1)*Math.cos(Math.PI/sides),z:Math.sin(mid)*(y1-y0)},length=Math.hypot(n.x,n.y,n.z);
     if(!visible(viewer,p0,n))continue;
-    const points=r1?[p0,p1,p2,p3]:[p0,p1,p2],color=shade({x:n.x/length,y:n.y/length,z:n.z/length},colors);
+    const points=r1?[p0,p1,p2,p3]:[p0,p1,p2],color=parkFacetColor({x:n.x/length,y:n.y/length,z:n.z/length},colors);
     if(viewer)face(points,color);else face(points,color,n);
   }
   const cap=(y,r,color,ny)=>{
@@ -119,7 +119,7 @@ export function drawParkBench(b,face,viewer=null){
 
 export {drawPineConeGeometry as pineCone} from './pine-cone-geometry.js';
 
-const SIGN_POST=['#1d2230','#272d3d','#323a4c','#3e475b'];
+export const SIGN_POST=['#1d2230','#272d3d','#323a4c','#3e475b'];
 const SIGN_BLUE={board:'#1f5bb5',edge:'#123a78',light:'#3d7fd6',dark:'#184a99'};
 const SIGN_GREEN={board:'#278344',edge:'#14502a',light:'#4aaa68',dark:'#1b6033'};
 const signPalette=text=>text==='PARK'?SIGN_GREEN:SIGN_BLUE;
@@ -142,12 +142,16 @@ export function drawFingerpost(s,boards,{face,signTexture,complete=false},viewer
     const colors=[];
     for(let f=0;f<6;f++){
       const k=f*34,x=geometry[k+1],y=geometry[k+2],z=geometry[k+3],length=Math.hypot(x,y,z);
-      colors.push(shade({x:x/length,y:y/length,z:z/length},SIGN_POST));
+      colors.push(parkFacetColor({x:x/length,y:y/length,z:z/length},SIGN_POST));
     }
     colors.push(SIGN_POST.at(-1));
     poleColors.set(geometry,colors);
   }
   drawSignGeometry(geometry,s,viewer,face,{complete,colors:poleColors.get(geometry)});
+  drawFingerpostBoards(s,boards,{face,signTexture,complete},viewer);
+}
+
+export function drawFingerpostBoards(s,boards,{face,signTexture,complete=false},viewer){
   for(const b of boards)signBoard(s,b,face,viewer,signTexture,complete);
 }
 
@@ -231,7 +235,7 @@ function bushMesh(b){
     for(let row=0;row<6;row++)for(let side=0;side<10;side++){
       const next=(side+1)%10,angle=(side+.5)*Math.PI/5,latitude=-Math.PI/2+(row+.5)*Math.PI/6;
       const n={x:Math.cos(latitude)*Math.cos(angle),y:Math.sin(latitude),z:Math.cos(latitude)*Math.sin(angle)};
-      mesh.push({v:[rings[row][side],rings[row][next],rings[row+1][next],rings[row+1][side]],n,color:shade(n,BUSH_COLORS)});
+      mesh.push({v:[rings[row][side],rings[row][next],rings[row+1][next],rings[row+1][side]],n,color:parkFacetColor(n,BUSH_COLORS)});
     }
     // Small pointed leaves break up the surface and the silhouette.
     for(let leaf=0;leaf<22;leaf++){

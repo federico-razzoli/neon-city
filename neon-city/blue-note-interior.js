@@ -11,10 +11,13 @@ export const blueNoteBins=[3.4,6.9].flatMap(z=>[
   {x:2.7,z,w:4.25,d:1.35},{x:9.05,z,w:4.25,d:1.35}
 ]);
 export const checkoutScale=PUB.bar.height/1.13;
-export function modelAt(box,face,x,y,z,scale){
+export function modelAt({box,face,cylinder,rod},x,y,z,scale){
+  const point=p=>({...p,x:x+p.x*scale,y:y+p.y*scale,z:z+p.z*scale});
   return {
     box:(dx,dy,dz,w,h,d,...colors)=>box(x+dx*scale,y+dy*scale,z+dz*scale,w*scale,h*scale,d*scale,...colors),
-    face:(vertices,...args)=>face(vertices.map(p=>({...p,x:x+p.x*scale,y:y+p.y*scale,z:z+p.z*scale})),...args)
+    face:(vertices,...args)=>face(vertices.map(point),...args),
+    cylinder:(dx,dy,dz,r,h,color,top=color,rTop=r)=>cylinder(x+dx*scale,y+dy*scale,z+dz*scale,r*scale,h*scale,color,top,rTop*scale),
+    rod:(a,b,r,color)=>rod(point(a),point(b),r*scale,color)
   };
 }
 const roomDepth=14,counterRear=roomDepth-1.475,counterDepth=1;

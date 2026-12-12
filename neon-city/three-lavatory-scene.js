@@ -3,13 +3,13 @@ import * as THREE from './vendor/three/three.module.js';
 import {createThreeSinkWater} from './three-sink-water.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {Reflector} from './vendor/three/Reflector.js';
-import {createThreeInteriorScene} from './three-interior-scene.js';
+import {CLOSE_WALL_VIEW,createThreeInteriorScene} from './three-interior-scene.js';
 import {LAVATORY,blueNoteSink,drawLavatory,drawCubicle,drawLavatoryIndicator,mirrorOf,playerSilhouetteContours} from './lavatory.js?v=staff-room-1';
 import {bansheeFrame,bansheePortrait} from './banshee.js?v=6';
 import {NATIVE_VIEW} from './render-camera.js';
 
 export function createThreeLavatoryScene({imageFor,now=()=>performance.now()/1000}={}){
-  return createThreeInteriorScene({name:'lavatory',imageFor,
+  return createThreeInteriorScene({name:'lavatory',viewport:CLOSE_WALL_VIEW,imageFor,
     drawRoom:withRoundPrimitives(helpers=>drawLavatory({...helpers,drawIndicators:false,drawMirrorGlass:false})),
     actorsFor:frame=>[frame.lavatoryLife?.walker,frame.lavatoryLife?.mirrorChild].filter(Boolean),
     actorView:guest=>guest.type===16?{height:1.2,reflectionOnly:true}:{},
@@ -67,7 +67,7 @@ export function createThreeLavatoryScene({imageFor,now=()=>performance.now()/100
 }
 
 export function createThreeCubicleScene({now=()=>performance.now(),portraitFor=bansheePortrait,withSink=false}={}){
-  const room=createThreeInteriorScene({name:'cubicle',drawRoom:withRoundPrimitives(helpers=>drawCubicle({...helpers,withSink})),actorsFor:()=>[],
+  const room=createThreeInteriorScene({name:'cubicle',viewport:CLOSE_WALL_VIEW,drawRoom:withRoundPrimitives(helpers=>drawCubicle({...helpers,withSink})),actorsFor:()=>[],
     createExtras:withSink?({scene})=>{
       const water=createThreeSinkWater([blueNoteSink]);
       scene.add(water.group);

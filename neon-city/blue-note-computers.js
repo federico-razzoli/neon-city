@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {CLERK_HEIGHT} from './counter-dimensions.js';
 import {computerTill,modelAt,computerFloor,computerDisplays,gameBins,computerDesk,computerClerk,blueNoteStairs,stairRun} from './blue-note-interior.js';
-import {drawRod,drawCylinder} from './pub-interior.js?v=bar-taps-1';
 
 const cabinet='#253b50',top='#61949b',brass='#d7a268',ink='#262632';
 const jacketColors=['#da7756','#ddaf55','#659da7','#a16d99','#7985b4'];
@@ -98,8 +97,8 @@ function computerBench(block,kind){
   }
 }
 
-function drawClerk(worldBox,worldFace){
-  const {box:part,face}=modelAt(worldBox,worldFace,computerClerk.x,0,computerClerk.z,CLERK_HEIGHT/1.88);
+function drawClerk(helpers){
+  const {box:part,cylinder,rod}=modelAt(helpers,computerClerk.x,0,computerClerk.z,CLERK_HEIGHT/1.88);
   const skin='#c68e73',hair='#50343b',teal='#408486';
   for(const dx of [-.18,.025]){
     part(dx,.08,-.08,.15,.76,.21,'#42405a');
@@ -112,10 +111,10 @@ function drawClerk(worldBox,worldFace){
     part(dx,1.09,-.10,.10,.28,.21,teal);
     part(dx,.90,-.09,.10,.22,.16,skin);
   }
-  drawCylinder(face,0,1.40,0,.105,.14,skin);
-  drawCylinder(face,0,1.51,0,.178,.30,skin);
-  drawCylinder(face,0,1.75,0,.19,.13,hair);
-  drawCylinder(face,0,1.54,.15,.14,.24,hair);
+  cylinder(0,1.40,0,.105,.14,skin);
+  cylinder(0,1.51,0,.178,.30,skin);
+  cylinder(0,1.75,0,.19,.13,hair);
+  cylinder(0,1.54,.15,.14,.24,hair);
   // Eyes sit on the face behind open wire rims; the arms return to the temples.
   for(const side of [-1,1]){
     const cx=side*.069;
@@ -123,8 +122,8 @@ function drawClerk(worldBox,worldFace){
     const rim=[[.050,.020],[.041,.034],[-.041,.034],[-.050,.020],
       [-.046,-.016],[-.032,-.030],[.032,-.030],[.046,-.016]]
       .map(([dx,dy])=>({x:cx+dx,y:1.689+dy,z:-.187}));
-    rim.forEach((pt,i)=>drawRod(face,pt,rim[(i+1)%rim.length],.0045,ink));
-    drawRod(face,{x:side*.118,y:1.709,z:-.187},{x:side*.177,y:1.70,z:.014},.005,ink);
+    rim.forEach((pt,i)=>rod(pt,rim[(i+1)%rim.length],.0045,ink));
+    rod({x:side*.118,y:1.709,z:-.187},{x:side*.177,y:1.70,z:.014},.005,ink);
   }
   part(-.024,1.699,-.190,.048,.008,.008,ink);
   part(-.042,1.57,-.17,.08,.012,.012,'#995c61');
@@ -173,9 +172,10 @@ function cassetteCovers(panel){
   }));
 }
 
-export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel,stairOuterWall,stairDivider}){
-  const box=(x,y,z,...args)=>worldBox(x,y+computerFloor,z,...args);
-  const face=(vertices,...args)=>worldFace(vertices.map(p=>({...p,y:p.y+computerFloor})),...args);
+export function drawComputerShop(helpers){
+  const {quad,hanging,panel,stairOuterWall,stairDivider}=helpers;
+  const floorModel=modelAt(helpers,0,computerFloor,0,1);
+  const {box,face,rod}=floorModel;
   const [upper,lower]=blueNoteStairs;
   quad(0,computerFloor,0,16,upper.z,'#777879');
   quad(0,computerFloor,upper.z,upper.x,14-upper.z,'#777879');
@@ -255,13 +255,13 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
           const radius=i?.34:.30,color=i?'#8c5139':ink;
           block(a-.30,0,.24,.60,.14,.44,i?'#585861':ink);
           const hub=point(a,.40,.42);
-          drawRod(face,point(a,.12,.56),hub,.065,'#565862');
+          rod(point(a,.12,.56),hub,.065,'#565862');
           const rim=Array.from({length:16},(_,n)=>{
             const angle=n*Math.PI/8;
             return point(a+radius*Math.cos(angle),.40+.25*Math.sin(angle),.42+.12*Math.sin(angle));
           });
-          rim.forEach((p,n)=>drawRod(face,p,rim[(n+1)%16],.033,color));
-          for(const n of i?[2,6,12]:[0,8,12])drawRod(face,hub,rim[n],.028,i?'#b9af96':'#9b9d9e');
+          rim.forEach((p,n)=>rod(p,rim[(n+1)%16],.033,color));
+          for(const n of i?[2,6,12]:[0,8,12])rod(hub,rim[n],.028,i?'#b9af96':'#9b9d9e');
         }
       }
     }
@@ -289,7 +289,7 @@ export function drawComputerShop({box:worldBox,quad,face:worldFace,hanging,panel
     }
   }
   computerTill.draw(box,shelf);
-  drawClerk(box,face);
+  drawClerk(floorModel);
   const sign=panel(640,320,'#17222c',g=>{
     g.textAlign='center';g.lineJoin='round';
     for(const [words,y,size,color] of [['WELCOME TO THE',66,43,'#6ce2ea'],['COMPUTERS',167,94,'#ff719d'],['TEMPLE',268,94,'#ff719d']]){

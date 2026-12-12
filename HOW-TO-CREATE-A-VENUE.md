@@ -1,5 +1,12 @@
 # How to create a venue
 
+## Walls and doors
+
+- Define each wall and doorway once in venue-local coordinates. Use those dimensions for the visible surfaces, movement bounds, and door interaction target. Cut the wall mesh around the doorway so the wall and door faces do not overlap and flicker.
+- For a flush entrance like the café’s, align the inside face of the closed door with the wall and use one continuous movement boundary across both. Keep the handle and sign within the player’s wall clearance. For a door that intentionally projects into the room, derive its collision bounds from the model, including the handle, as WINES does.
+- Where players can approach walls closely, pass `viewport: CLOSE_WALL_VIEW` to `createThreeInteriorScene`. Both are exported by `neon-city/three-interior-scene.js`. Leave enough clearance for the corners of the camera’s near plane when the player turns.
+- Walk along the wall past each flush door in both directions, turn while pressed against the jamb, and use the door from inside. Check for snagging, visible gaps, and a reachable interaction target.
+
 ## Clerks and counters
 
 Use the exports from `neon-city/clerk-interaction.js` for desk interactions. Define the desk and clerk once in venue-local gameplay coordinates. Use the same positions for rendering, targeting and collision. For a moving clerk, pass their current position.

@@ -346,9 +346,9 @@ export function hotelReply(player,receptionBusy=false,hotel={}){
 
 export const hotelInteriorLook=facade=>({...facade,wall:brighter(facade.wall,1.6),panel:brighter(facade.panel,1.35),wood:facade.wood.map(color=>brighter(color,1.25))});
 
-export function drawHotelPalm(face,p,y,look){
-  drawCylinder(face,p.x,y,p.z,.32,.9,look.metal,'#2a1c16',.4);
-  drawCylinder(face,p.x,y+.9,p.z,.06,1.65,'#5b4430');
+export function drawHotelPalm(face,p,y,look,cylinder=(...args)=>drawCylinder(face,...args)){
+  cylinder(p.x,y,p.z,.32,.9,look.metal,'#2a1c16',.4);
+  cylinder(p.x,y+.9,p.z,.06,1.65,'#5b4430');
   for(let i=0;i<7;i++){
     const angle=i*2*Math.PI/7,c=Math.cos(angle),s=Math.sin(angle);
     const tip={x:p.x+c*.95,y:y+1.875,z:p.z+s*.95},mid={x:p.x+c*.5,y:y+2.775,z:p.z+s*.5};
@@ -371,11 +371,10 @@ export function drawHotelDoubleDoor(box,x,y,z,look,facing=-1){
 }
 
 // The lobby in the hotel's own colours (see hotelLook), empty but for the receptionist.
-export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_JOY,lampOn=false,lampTaken=false,receptionistPosition=HOTEL.receptionist,drawReceptionist=true}){
+export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_JOY,lampOn=false,lampTaken=false,receptionistPosition=HOTEL.receptionist,drawReceptionist=true,
+  cylinder=(...args)=>drawCylinder(face,...args),rod=(...args)=>drawRod(face,...args)}){
   const look=hotelInteriorLook(facade);
   const {width:W,depth:D,height:H}=HOTEL;
-  const cylinder=(...args)=>drawCylinder(face,...args);
-  const rod=(...args)=>drawRod(face,...args);
   // Marble chequer underfoot, a dark coffered ceiling overhead.
   for(let x=0;x<W;x++)for(let z=0;z<D;z++)quad(x,0,z,1,1,look.floor[(x+z)%2]);
   for(let x=0;x<W;x+=2)for(let z=0;z<D;z+=2)quad(x,H,z,2,2,(x+z)%4?'#3a2d36':'#443541');
@@ -484,7 +483,7 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
       face([point(r,a,.085),point(next,b,.087),point(next*.65,b,.11),point(r*.65,a,.108)],i%3?'#b12b48':'#e3637a');
     }
   }
-  if(drawReceptionist)drawHotelReceptionist({face,box},at,receptionist);
+  if(drawReceptionist)drawHotelReceptionist({face,box,cylinder},at,receptionist);
 
   // A velvet sofa against the west wall, facing the hall.
   const sofa=HOTEL.sofa;
@@ -494,7 +493,7 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
   for(let i=0;i<3;i++)box(sofa.x+.28,.45,sofa.z+.3+i*.95,.68,.12,.9,look.velvet[1]);
   for(const z of [sofa.z+.05,sofa.z+sofa.d-.15])for(const x of [sofa.x+.05,sofa.x+sofa.w-.15])box(x,0,z,.1,.12,.1,look.wood[1]);
 
-  for(const palm of HOTEL.palms)drawHotelPalm(face,palm,0,look);
+  for(const palm of HOTEL.palms)drawHotelPalm(face,palm,0,look,cylinder);
 
   // The staircase: marble steps under a red carpet with brass stair rods,
   // and a banister along its open side, climbing to the landing.

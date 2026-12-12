@@ -19,7 +19,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {Vector2} from './vendor/three/three.module.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
-import {facingDoorway,drawCylinder} from './pub-interior.js?v=taps-turned-1';
+import {facingDoorway,drawCylinder,drawRod} from './pub-interior.js?v=taps-turned-1';
 import {HOTEL_NOTE,TAKEN} from './inventory.js?v=hotel-note-1';
 
 // A small storeroom behind the second-floor STORAGE door. Its door is on the
@@ -87,7 +87,8 @@ export function moveInHotelStorage(player,dx,dz){
 const BLANKETS=['#7c3f36','#3f5373','#6f6342','#5a6e4c'],SHEETS=['#ecebe3','#dfe5ea','#e9dfcf'],TOWELS=['#f2efe6','#9cc3d6'];
 const BOTTLES=[['#2d8ad2','#e8eef3'],['#e2c33a','#2f6b3a'],['#d4473c','#f1f1ea'],['#56b06c','#e9e9e3'],['#8d5fc0','#f1f1ea']];
 
-export function drawHotelStorage({face,quad,box,noteTaken=false}){
+export function drawHotelStorage({face,quad,box,noteTaken=false,cylinder=(...args)=>drawCylinder(face,...args),
+  rod=(...args)=>drawRod(face,...args)}){
   const {width:W,depth:D,height:H,door,shelf,crate,shelves,brooms,buckets,note,window:win}=HOTEL_STORAGE;
   // Plain service finishes: a concrete floor, painted walls and a strip light.
   for(let x=0;x<W;x+=.6)for(let z=0;z<D;z+=.8){quad(x,0,z,.6,.8,(x/.6+z/.8)%2?'#5d5b56':'#66645e');quad(x,H,z,.6,.8,'#8b8a84');}
@@ -117,8 +118,8 @@ export function drawHotelStorage({face,quad,box,noteTaken=false}){
           const [body,cap]=BOTTLES[(i+seed)%BOTTLES.length],tall=(i+level)%3?.24:.3;
           if((i+seed)%4===3){box(at(.1,.24),y,z-.07,.24,.2,.14,body,cap);continue;}
           const x=side==='left'?.22:W-.22;
-          drawCylinder(face,x,y,z,.05,tall,body);
-          drawCylinder(face,x,y+tall,z,.02,.05,cap);
+          cylinder(x,y,z,.05,tall,body);
+          cylinder(x,y+tall,z,.02,.05,cap);
         }
       }else{
         // Folded stacks spread evenly along the section.
@@ -134,12 +135,11 @@ export function drawHotelStorage({face,quad,box,noteTaken=false}){
   for(const [i,z] of brooms.entries()){
     const foot={x:.24,y:.18,z},top={x:.035,y:1.35,z:z+(i-1)*.03};
     face([{x:.27,y:0,z:z-.13},{x:.27,y:0,z:z+.13},{x:.24,y:.2,z:z+.08},{x:.24,y:.2,z:z-.08}],['#b88a3e','#8d6a3a','#a39a84'][i]);
-    face([{x:foot.x-.02,y:foot.y,z},{x:foot.x+.02,y:foot.y,z},{x:top.x+.02,y:top.y,z:top.z},{x:top.x-.02,y:top.y,z:top.z}],'#6b4a2b');
-    face([{x:foot.x,y:foot.y,z:z-.02},{x:foot.x,y:foot.y,z:z+.02},{x:top.x,y:top.y,z:top.z+.02},{x:top.x,y:top.y,z:top.z-.02}],'#5a3e24');
+    rod(foot,top,.02,'#6b4a2b');
   }
   for(const {x,z,color,inside} of buckets){
-    drawCylinder(face,x,0,z,.11,.28,color,inside,.13);
-    drawCylinder(face,x,.27,z,.135,.02,color,inside);
+    cylinder(x,0,z,.11,.28,color,inside,.13);
+    cylinder(x,.27,z,.135,.02,color,inside);
   }
   if(!noteTaken)drawStorageNote({face,box});
   // The closed wooden box against the far wall: planked sides, a lid and a hasp.

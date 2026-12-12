@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {createThreeInteriorScene} from './three-interior-scene.js';
+import {CLOSE_WALL_VIEW,createThreeInteriorScene} from './three-interior-scene.js';
 import {Till} from './three-till.js';
 import {wineShopSpawn} from './wine-shop.js';
 
 export function createThreeWineShopScene(){
   let spatial;
-  const interior=createThreeInteriorScene({name:'wines',actorsFor:()=>[],createExtras({scene,room}){
+  const interior=createThreeInteriorScene({name:'wines',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],createExtras({scene,room}){
     const solids=[],targets=[],batches=new Map();
     const cube=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(.5,.5,1,16);
     function lathe(points){
@@ -45,9 +45,11 @@ export function createThreeWineShopScene(){
       box(0,0,-.12,width,2.9,.12,green),box(0,0,depth,width,2.9,.12,wall));
     const doorX=wineShopSpawn.x-.55;
     const door=box(doorX,0,0,1.1,2.22,.055,ivory);
-    box(doorX+.045,.02,.055,1.01,2.15,.035,green);
-    box(doorX+.12,.95,.09,.86,1.05,.015,'#718c88');
-    box(doorX+.13,.85,.1,.14,.035,.075,'#c7c2ac');
+    const doorBounds=door.clone();
+    doorBounds.union(box(doorX+.045,.02,.055,1.01,2.15,.035,green));
+    doorBounds.union(box(doorX+.12,.95,.09,.86,1.05,.015,'#718c88'));
+    doorBounds.union(box(doorX+.13,.85,.1,.14,.035,.075,'#c7c2ac'));
+    solids.push(doorBounds);
     target(door,'exit');
 
     const colors=['#325e40','#465c32','#426e4a','#906030','#697e3e','#824b28'];

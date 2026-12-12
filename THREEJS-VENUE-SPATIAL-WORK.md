@@ -10,10 +10,11 @@ MIDNITE BOOKS visitors and the bookseller plan routes and check each movement st
 
 BLUE NOTE uses Three.js targets for the clerks on all three floors, all three tills, the counter records, the cat, the exit, and the basement toilet entrance. Across venues, tills use the unscaled WINES model and interaction bounds derived from its geometry. On the computer floor, the fake door swings open 95° even when the player stands in its path. At the end of the opening swing, the door becomes solid and the player can push it.
 
+The hotel, BLUE NOTE, and pub staff batch native Three.js cylinders and rods. The ice cream van batches its round exterior supports, cab controls, and rear utensils with the body. Park pines and signposts use native cylinders with the original facet palettes.
+
 | Where | What should be fixed |
 |---|---|
 | Hotel lobby, corridors, stairwell, and storage | Convert the remaining facing and proximity checks for doors, staff, seats, and fixtures to Three.js interaction targets. |
 | Indoor companions and movement fallbacks | Route companion movement and fallback collision checks through the same spatial queries used for the player, with clearance appropriate to each actor. |
-| Cylinders and rods in venue models | Use native Three.js geometry where the hotel, BLUE NOTE, and pub staff models still build cylinders or rods face by face. Preserve faceted silhouettes, cap colors, and existing mesh batching. The pub furniture and MIDNITE BOOKS models already use native cylinders. |
 
 WINES already uses native Three.js geometry and ray-tests the clerk’s model bounds for the behind-counter reply. Its clerk interaction and room geometry need no changes for these items.

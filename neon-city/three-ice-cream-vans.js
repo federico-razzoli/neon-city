@@ -29,6 +29,7 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
       geometry.dispose();
     }
     const box=(x,y,z,w,h,d,color)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,color);
+    const rod=(x,y,z,r,h,color,rotation=0)=>add(new THREE.CylinderGeometry(r,r,h,8),x,y,z,color,rotation);
     // Cream body, pink lower panels, turquoise cab, and an open serving hatch.
     // A hollow shell, with a genuine rear doorway and serving hatch.
     box(-.55,.345,0,4.2,.12,2.1,'#aaa995');
@@ -94,12 +95,12 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
     const wheel=new THREE.TorusGeometry(.19,.027,8,20);wheel.rotateY(Math.PI/2);
     add(wheel,2.08,1.35,-.52,'#263b46');
     for(const rotation of [0,Math.PI*2/3,Math.PI*4/3])
-      add(new THREE.BoxGeometry(.025,.18,.025),2.08,1.35+Math.cos(rotation)*.085,-.52+Math.sin(rotation)*.085,'#c7d5d0',rotation);
+      rod(2.08,1.35+Math.cos(rotation)*.085,-.52+Math.sin(rotation)*.085,.0125,.18,'#c7d5d0',rotation);
     const horn=new THREE.CylinderGeometry(.055,.055,.035,12);horn.rotateZ(Math.PI/2);
     add(horn,2.06,1.35,-.52,'#e7d8ae');
     for(const z of [-.43,-.63])box(2.43,.65,z,.045,.06,.1,'#202e37');
     box(2.05,.49,0,.19,.07,.2,'#364e57');
-    box(2.05,.7,0,.045,.4,.045,'#b4c6c3');
+    rod(2.05,.7,0,.0225,.4,'#b4c6c3');
     add(new THREE.SphereGeometry(.065,10,8),2.05,.92,0,'#e4c99c');
     // A dome light between the seats: cream bezel and a rocker switch. Its lens is a separate
     // instance group, so it can glow when switched on.
@@ -108,7 +109,7 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
     box(2.215,2.14,0,.03,.03,.045,'#3a4f58');
     // Rear-view mirror on a short ceiling stalk. The arbre magique below it is a separate
     // instance group, so the player can take it.
-    box(2.59,2.11,0,.02,.09,.02,'#2b3b43');
+    rod(2.59,2.11,0,.01,.09,'#2b3b43');
     box(2.56,2.06,0,.04,.065,.24,'#2b3b43');
     box(2.538,2.06,0,.004,.05,.22,'#9fb6bb');
     cabShading=false;
@@ -118,7 +119,7 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
       box(-2.14+i*.33,2.32,1.28,.33,.08,.7,i%2?'#fff4d8':'#e9799c');
       box(-2.14+i*.33,2.23,1.62,.33,.18,.04,i%2?'#fff4d8':'#e9799c');
     }
-    for(const x of [-2.3,1])box(x,1.74,1.53,.045,1.08,.045,'#f2dfbc');
+    for(const x of [-2.3,1])rod(x,1.74,1.53,.0225,1.08,'#f2dfbc');
     for(const x of [-1.75,1.85])for(const side of [-1,1]){
       add(new THREE.CylinderGeometry(.39,.39,.22,16),x,.43,side*1.06,'#202331',Math.PI/2);
       add(new THREE.CylinderGeometry(.19,.19,.235,16),x,.43,side*1.06,'#b7c5ce',Math.PI/2);
@@ -152,7 +153,7 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
       add(new THREE.CylinderGeometry(.14,.14,.04,12),x,2.4,-.8,'#f6efda');
     }
     add(new THREE.CylinderGeometry(.09,.08,.2,12),1.06,1.36,.77,'#bbc9cc');
-    for(const x of [1.02,1.08])box(x,1.57,.77,.025,.27,.025,'#657e87');
+    for(const x of [1.02,1.08])rod(x,1.57,.77,.0125,.27,'#657e87');
     // Three matching ice cream outlines across the roof.
     const scoop=new THREE.Path();
     scoop.moveTo(-.31,3.36);

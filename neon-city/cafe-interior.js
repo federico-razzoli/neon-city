@@ -12,14 +12,11 @@ export const CAFE={
   counterHeight:PUB.bar.height,
   tables:[{x:1.74,z:1.12},{x:4.29,z:1.12}],barZ:4.45
 };
-// Full door footprints, including the handles. Movement adds .25 clearance,
-// enough to contain the near plane even when the camera turns beside a jamb.
-const entryDoor={x:CAFE.door.x-1,z:0,w:2,d:.25};
 const frontFrames=[
   ...[.5,3.05].map(x=>({x,y:.78,w:2.48,h:2.05,depth:.06,color:'#594537',
     pane:{x:x+.09,y:.88,z:.04,w:2.30,h:1.85}})),
-  {x:entryDoor.x,y:0,w:entryDoor.w,h:2.95,depth:.11,color:'#305049',
-    pane:{x:CAFE.door.x-.78,y:1.05,z:.08,w:1.56,h:1.62}}
+  {x:CAFE.door.x-1,y:0,z:-.11,w:2,h:2.95,depth:.11,color:'#305049',
+    pane:{x:CAFE.door.x-.78,y:1.05,z:-.03,w:1.56,h:1.62}}
 ];
 export const cafePanes=frontFrames.map(frame=>frame.pane);
 // The staff lobby opens to the office on the left and the washroom on the right.
@@ -187,7 +184,7 @@ export const cafeMovement={
     [officeLeft+.25,8,bathX,11.25],
     [bathX,bathZ-bath.width,bathX+bath.depth,bathZ]
   ],
-  obstacles:[...staffObstacles,...[entryDoor,staffDoor,counter,backbar].map(({x,z,w,d})=>[x,z,w,d])].map(paddedBounds),
+  obstacles:[...staffObstacles,...[staffDoor,counter,backbar].map(({x,z,w,d})=>[x,z,w,d])].map(paddedBounds),
   bathLeafBounds,
   chairHalfWidth:.5,chairHalfDepth:.51,tableClearance:.87
 };
@@ -246,18 +243,18 @@ export function drawCafeRoom({box,face,quad,cylinder}){
     box(x,0,d-.002,width,h,.002,'#d8bb91');
   box(6.45,2.86,d-.002,1.64,h-2.86,.002,'#d8bb91');
   let wallX=0;
-  for(const {x,y,w:width,h:height,depth,color,pane} of frontFrames){
+  for(const {x,y,z=0,w:width,h:height,depth,color,pane} of frontFrames){
     box(wallX,0,-.12,x-wallX,h,.12,'#a98569');
     if(y>0)box(x,0,-.12,width,y,.12,'#a98569');
     box(x,y+height,-.12,width,h-y-height,.12,'#a98569');
-    box(x,y,0,width,pane.y-y,depth,color);
-    box(x,pane.y+pane.h,0,width,y+height-pane.y-pane.h,depth,color);
-    box(x,pane.y,0,pane.x-x,pane.h,depth,color);
-    box(pane.x+pane.w,pane.y,0,x+width-pane.x-pane.w,pane.h,depth,color);
+    box(x,y,z,width,pane.y-y,depth,color);
+    box(x,pane.y+pane.h,z,width,y+height-pane.y-pane.h,depth,color);
+    box(x,pane.y,z,pane.x-x,pane.h,depth,color);
+    box(pane.x+pane.w,pane.y,z,x+width-pane.x-pane.w,pane.h,depth,color);
     wallX=x+width;
   }
   box(wallX,0,-.12,w-wallX,h,.12,'#a98569');
-  box(CAFE.door.x+.73,.94,entryDoor.d-.10,.08,.32,.10,'#dcb777');
+  box(CAFE.door.x+.73,.94,0,.08,.32,.025,'#dcb777');
 
   for(const {x,z} of CAFE.tables){
     cylinder(x,.05,z,.36,.08,'#403933');

@@ -105,8 +105,8 @@ export function moveInHotelStairwell(player,dx,dz,state,guest){
   });
 }
 
-export function drawHotelStairwell({face,quad,box,look:facade}){
-  const look=hotelInteriorLook(facade),rod=(a,b,r,color)=>drawRod(face,a,b,r,color);
+export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,r,color)=>drawRod(face,a,b,r,color)}){
+  const look=hotelInteriorLook(facade);
   for(let level=0;level<3;level++){
     const y=level*R;
     // Floor openings follow the descending flight, including its lower end.
@@ -136,7 +136,7 @@ export function drawHotelStairwell({face,quad,box,look:facade}){
   for(let x=0;x<8;x++)for(let z=0;z<D;z++)quad(x,3*R,z,1,1,look.panel);
   drawHotelDoubleDoor(box,4,0,.06,look,1);
   // A plain service door on the west wall of the recess beyond the upward flight on floor 2.
-  drawHotelPalm(face,landingPalm,R,look);
+  drawHotelPalm(face,landingPalm,R,look,cylinder);
   const storageZ=STORAGE_DOOR.z;
   box(.015,R,storageZ-.57,.1,2.4,1.14,'#514d46');
   box(.12,R+.025,storageZ-.5,.045,2.3,1,'#777568');

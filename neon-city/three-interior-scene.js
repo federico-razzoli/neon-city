@@ -11,6 +11,9 @@ import {createThreeFlowers} from './three-flowers.js';
 import {createThreeCharacterCards} from './three-character-cards.js';
 import {characterHeight,characterGirth,pedestrianShowsBack} from './world.js?v=start-pub-1';
 
+// Keep near-plane corners within the .18 player clearance in the pub and washrooms.
+export const CLOSE_WALL_VIEW={...NATIVE_VIEW,near:.10};
+
 // Reflect world Z to convert the game's left-handed +Z view to Three.js -Z.
 export function createInteriorCamera(viewport=NATIVE_VIEW){
   const {width,height,focal,horizon,near,far}=viewport;
@@ -72,8 +75,8 @@ export function createInteriorGeometryBuilder(){
   return {build,dispose(){cube.dispose();colors.clear();}};
 }
 
-export function createThreeInteriorScene({name,drawRoom,createRoomGeometry,createExtras,imageFor,actorsFor=frame=>frame.hotelGuests,actorView=()=>({}),background='#3a2d36',createMaterial}){
-  const scene=new THREE.Scene(),camera=createInteriorCamera();
+export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,createRoomGeometry,createExtras,imageFor,actorsFor=frame=>frame.hotelGuests,actorView=()=>({}),background='#3a2d36',createMaterial}){
+  const scene=new THREE.Scene(),camera=createInteriorCamera(viewport);
   scene.background=new THREE.Color(background);
   const builder=createInteriorGeometryBuilder();
   const material=createMaterial?createMaterial():new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});

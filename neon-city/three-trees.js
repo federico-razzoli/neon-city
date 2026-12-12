@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
-import {treeGeometry,TREE_COLORS} from './tree-geometry.js';
+import {TREE_COLORS} from './tree-geometry.js';
 
-// Convert the cached WASM model once. All parks share its GPU buffers.
+import {appendParkCylinder} from './three-park-cylinders.js';
+
+// One six-sided trunk and five eight-sided tiers share a single instanced mesh.
 export function createThreeTrees(scene,{boundsVisible}={}){
-  const source=treeGeometry(),positions=[],colors=[];
-  const palette=TREE_COLORS.map(color=>new THREE.Color(color));
-  for(let k=0;k<source.length;k+=29){
-    const normal=new THREE.Vector3(source[k+1],source[k+2],-source[k+3]),color=palette[source[k+4]];
-    const points=Array.from({length:source[k]},(_,i)=>new THREE.Vector3(source[k+5+i*3],source[k+6+i*3],-source[k+7+i*3]));
-    for(let i=1;i<points.length-1;i++){
-      const triangle=[points[0],points[i],points[i+1]];
-      const cross=new THREE.Vector3().subVectors(triangle[1],triangle[0]).cross(new THREE.Vector3().subVectors(triangle[2],triangle[0]));
-      if(cross.dot(normal)<0)[triangle[1],triangle[2]]=[triangle[2],triangle[1]];
-      for(const point of triangle){positions.push(point.x,point.y,point.z);colors.push(color.r,color.g,color.b);}
-    }
-  }
+  const positions=[],colors=[],bark=TREE_COLORS.slice(0,4),needles=TREE_COLORS.slice(4);
+  appendParkCylinder(positions,colors,0,.45,3,.3,6,bark,{top:false});
+  for(const [base,radius,tip,tipRadius] of [
+    [3,3.6,6.6,1.5],[6.6,3,10,1.2],[10,2.4,13.2,.9],[13.2,1.8,16,.6],[16,1.15,18,0]
+  ])appendParkCylinder(positions,colors,base,radius,tip,tipRadius,8,needles);
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
