@@ -37,11 +37,16 @@ export function createThreeBlueNoteSpatial(doorLeaf){
         (ray.intersectBox(leaf,localPoint)!==null&&ray.origin.distanceToSquared(localPoint)<=4);
     },
     onFloor(x,z){return floor.containsPoint(point.set(x,z));},
-    hitsFixture(x,z,level){
+    hitsFixture(x,z,level,onClerkBump){
       point.set(x,z);
       // The padded edge itself is walkable, so the player can slide along it.
-      for(const box of boxesByLevel[level]??boxesByLevel[0]){
-        if(box.containsPoint(point)&&x!==box.min.x&&x!==box.max.x&&z!==box.min.y&&z!==box.max.y)return true;
+      const boxes=boxesByLevel[level]??boxesByLevel[0];
+      for(let i=0;i<boxes.length;i++){
+        const box=boxes[i];
+        if(box.containsPoint(point)&&x!==box.min.x&&x!==box.max.x&&z!==box.min.y&&z!==box.max.y){
+          if((fixtures[level]??fixtures[0])[i].clerk)onClerkBump?.();
+          return true;
+        }
       }
       return false;
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {riverIceCreamVan} from './world.js';
-import {ARBRE_MAGIQUE_TREE,ICE_CREAM_CONE_RACK_X,ICE_CREAM_TRAYS,ICE_CREAM_VAN,ICE_CREAM_VAN_CAB_LIGHT,ICE_CREAM_VENDOR,iceCreamVanLocal} from './ice-cream-vans.js';
+import {ARBRE_MAGIQUE_TREE,ICE_CREAM_CONE_RACK_X,ICE_CREAM_HATCH,ICE_CREAM_TRAYS,ICE_CREAM_VAN,ICE_CREAM_VAN_CAB_LIGHT,ICE_CREAM_VENDOR,iceCreamVanLocal} from './ice-cream-vans.js';
 import {createThreeCharacterCards} from './three-character-cards.js';
 import {createStaticInstances} from './three-static-instances.js';
 import {ARBRE_MAGIQUE_COLOR,ARBRE_MAGIQUE_STRING,arbreMagiqueShape} from './arbre-magique.js';
@@ -37,7 +37,7 @@ export function createThreeIceCreamVans(scene,{boundsVisible}={}){
     box(-.55,.66,-1.06,4.2,.48,.04,'#e88da8');
     box(-.55,.74,1.01,4.2,.67,.08,'#fff1cd');
     box(-.55,.66,1.06,4.2,.48,.04,'#e88da8');
-    for(const x of [-2.36,1.06])box(x,1.7,1.01,.58,1.4,.08,'#fff1cd');
+    for(const x of [ICE_CREAM_HATCH.x-.29,ICE_CREAM_HATCH.x+ICE_CREAM_HATCH.w+.29])box(x,1.7,1.01,.58,1.4,.08,'#fff1cd');
     box(-.55,2.34,1.01,4.2,.23,.08,'#fff1cd');
     for(const z of [-.935,.935])box(-2.61,1.43,z,.08,2.05,.23,'#fff1cd');
     box(-2.61,2.49,0,.08,.1,1.65,'#fff1cd');

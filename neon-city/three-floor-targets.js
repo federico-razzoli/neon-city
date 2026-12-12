@@ -43,14 +43,18 @@ export function doorwayTarget(player,door,halfWidth,reach=3){
   bounds.min.x-=.15;bounds.max.x+=.15;
   return ray.intersectsBox(bounds);
 }
-export function acrossCounterTarget(player,counter,staff){
-  if(player.z>=counter.z||staff.z<counter.z)return false;
+// Most counters face -Z. The van hatch faces +Z in van-local coordinates.
+export function crossesCounterFront(player,counter,staff,customerSide=-1){
+  if((player.z-counter.z)*customerSide<=0||(staff.z-counter.z)*customerSide>0)return false;
   center.set(staff.x,0,staff.z);
   ray.origin.set(player.x,0,player.z);
   ray.direction.subVectors(center,ray.origin).normalize();
   bounds.min.set(counter.x,-1,counter.z);
   bounds.max.set(counter.x+counter.w,1,counter.z);
-  if(!ray.intersectsBox(bounds))return false;
+  return ray.intersectsBox(bounds);
+}
+export function acrossCounterTarget(player,counter,staff){
+  if(!crossesCounterFront(player,counter,staff))return false;
   aim(player);
   return Number.isFinite(roundDistance(staff,staff.radius,1.2+staff.z-counter.z));
 }

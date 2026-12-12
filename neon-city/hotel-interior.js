@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {CLERK_SIDE_REPLY,facingClerkBehindDesk,behindClerkDesk} from './clerk-interaction.js';
 import {Vector2,Vector3} from './vendor/three/three.module.js';
 import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
@@ -25,7 +26,7 @@ import {register} from './register.js';
 import {HOTEL_CORRIDOR,corridorWindowState} from './hotel-corridor.js';
 import {businessmanRoute,robotRoute} from './hotel-guest-route.js';
 import {facesEntrance} from './entrances.js';
-import {drawCylinder,drawRod,drawCounterClerk as drawHotelReceptionist,facingAcrossCounter,facingDoorway,facingNearest,BARTENDER_REPLY,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
+import {drawCylinder,drawRod,drawCounterClerk as drawHotelReceptionist,facingAcrossCounter,facingDoorway,facingNearest,NURSE_JOY,BLONDE_RECEPTIONIST} from './pub-interior.js?v=court-shoes-1';
 
 // Interior coordinates are local: the street entrance is centred on the south
 // wall. The staircase climbs the east wall to a landing; the receptionist
@@ -133,8 +134,8 @@ export const facingHotelBell=player=>facingNearest(player,[HOTEL.bell])!=null;
 export const BELL_ANSWER="I'M HERE...";
 // Behind the desk the receptionist sends the player back to the lobby side,
 // and the key cabinet on the wall there is in reach.
-export const behindDesk=player=>player.z>HOTEL.desk.z+HOTEL.desk.d;
-export const facingReceptionist=(player,hotel={})=>behindDesk(player)&&facingNearest(player,[hotelReceptionistPosition(hotel)])!=null;
+export const behindDesk=player=>behindClerkDesk(player,HOTEL.desk);
+export const facingReceptionist=(player,hotel={})=>facingClerkBehindDesk(player,HOTEL.desk,hotelReceptionistPosition(hotel));
 // From the lobby, across the desk, the receptionist has a chat (see StaffTalk).
 export const facingReceptionistAcrossDesk=(player,hotel={})=>facingAcrossCounter(player,HOTEL.desk,hotelReceptionistPosition(hotel));
 // After a 5–12 second idle interval, a guest starts their route.
@@ -336,7 +337,7 @@ export function hotelReply(player,receptionBusy=false,hotel={}){
   if(hotelFloorHeight(player.x,player.z)>0)return null;
   if(player.z<liftButton.z&&facingDoorway(player,liftButton,liftButton.halfWidth))return "IT'S OUT OF SERVICE";
   if(player.z<lift.z&&facingDoorway(player,lift,lift.halfWidth))return 'TRY PRESSING THE BUTTON...';
-  if(!receptionBusy&&facingReceptionist(player,hotel))return BARTENDER_REPLY;
+  if(facingReceptionist(player,hotel))return CLERK_SIDE_REPLY;
   if(facingKeys(player))return KEYS_REPLY;
   if(facingHotelVase(player))return VASE_REPLY;
   if(facingHotelPlant(player))return HOTEL_PLANT_REPLY;

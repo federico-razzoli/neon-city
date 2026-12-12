@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {CLERK_SIDE_REPLY,facingClerkBehindDesk} from './clerk-interaction.js';
 import {Till,TILL_REPLY} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
 import {PUB} from './pub-interior.js?v=bar-taps-1';
-import {doorwayTarget,nearestFloorTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
+import {doorwayTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
 
 export const blueNoteDoor={x:7.775,z:0,w:1.55};
 export const blueNoteSpawn={x:blueNoteDoor.x,z:1.2,angle:0,blueLevel:0};
@@ -27,14 +28,15 @@ export function blueNoteReply(player){
   if(player.blueLevel===2){
     if(roundCounterTarget(player,shopCat,shopCat.radius+2,shopCat.radius+.12))return catState.pet()?'PURR PURR':null;
     if(tillTarget(player,instrumentTillBounds,instrumentTill.radius+2))return TILL_REPLY;
-    if(player.z>instrumentDesk.z+instrumentDesk.d&&nearestFloorTarget(player,[instrumentClerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
+    if(facingClerkBehindDesk(player,instrumentDesk,instrumentClerk))return CLERK_SIDE_REPLY;
     return null;
   }
   if(player.blueLevel===4&&tillTarget(player,computerTillBounds,computerTill.radius+2))return TILL_REPLY;
+  if(player.blueLevel===4&&facingClerkBehindDesk(player,computerDesk,computerClerk))return CLERK_SIDE_REPLY;
   if(player.blueLevel)return null;
   if(roundCounterTarget(player,records,records.radius+2,records.radius+.12))return 'SOME INDIE MUSIC.';
   if(tillTarget(player,tillBounds,till.radius+2))return TILL_REPLY;
-  if(player.z>counter.z+counter.d&&nearestFloorTarget(player,[clerk]))return 'CUSTOMERS ON THE OTHER SIDE, PLEASE.';
+  if(facingClerkBehindDesk(player,counter,clerk))return CLERK_SIDE_REPLY;
   return null;
 }
 export const blueNoteStairs=[
@@ -90,7 +92,7 @@ export function facingFakeDoor(player,venue,spatial){
 export const computerDesk={x:0,z:counterRear-counterDepth,w:5.5,d:counterDepth};
 export const computerTill=new Till(computerDesk.x+.88,computerDesk.z+.435);
 const computerTillBounds=computerTill.floorBounds();
-export const computerClerk={x:3.3,z:computerDesk.z+1.5};
+export const computerClerk={x:3.3,z:computerDesk.z+1.5,radius:PUB.bartender.radius};
 export const computerDisplays=[
   {x:0,z:0,w:computerDesk.d,d:computerDesk.z},
   {x:16-computerDesk.d,z:0,w:computerDesk.d,d:upper.z-stairWallThickness}
@@ -122,7 +124,7 @@ export const amplifiers=[
   {z:7.20,w:.75,d:1.04,h:2.08,style:'tower'},
   {z:8.44,w:.72,d:1.22,h:1.48,style:'bass'}
 ].map(amp=>({...amp,x:16-amp.w}));
-const staffFootprint=at=>({x:at.x-.35,z:at.z-.25,w:.7,d:.5});
+const staffFootprint=at=>({clerk:true,x:at.x-.35,z:at.z-.25,w:.7,d:.5});
 const groundFixtures=[...blueNoteBins,...wallRecordRacks,counter,
   {x:upper.x,z:upper.z+upper.d,w:upper.w,d:lower.z-upper.z-upper.d},staffFootprint(clerk)];
 const basementFixtures=[pedalCase,instrumentDesk,staffFootprint(instrumentClerk),...keyboardTables,...amplifiers,
@@ -136,9 +138,12 @@ const {width,depth,radius}=blueNoteMovement;
 const floorSpatial={
   doorClearance,
   onFloor(x,z){return x>=radius&&x<=width-radius&&z>=radius&&z<=depth-radius;},
-  hitsFixture(x,z,level){
+  hitsFixture(x,z,level,onClerkBump){
     for(const r of blueNoteMovement.fixtures[level]??groundFixtures){
-      if(x>r.x-radius&&x<r.x+r.w+radius&&z>r.z-radius&&z<r.z+r.d+radius)return true;
+      if(x>r.x-radius&&x<r.x+r.w+radius&&z>r.z-radius&&z<r.z+r.d+radius){
+        if(r.clerk)onClerkBump?.();
+        return true;
+      }
     }
     return false;
   }
@@ -172,7 +177,7 @@ function pushDoor(actor,x,z,venue,spatial){
   spatial.setDoorAngle?.(venue.fakeDoorAngle);
   return true;
 }
-function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush){
+function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush,onClerkBump){
   if(x===actor.x&&z===actor.z)return;
   if(!spatial.onFloor(x,z))return;
   let level=actor.blueLevel||0;
@@ -182,7 +187,7 @@ function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush){
     if(x<upper.x)level=level===3?(inLower?4:0):(inLower?0:2);
     else if(z<upper.z+radius||(!inUpper&&!inLower&&x<upper.x+stairRun+radius))return;
   }else{
-    if(spatial.hitsFixture(x,z,level))return;
+    if(spatial.hitsFixture(x,z,level,onClerkBump))return;
     if(x>=upper.x-radius&&z>=upper.z-radius){
       if(level===2&&!inUpper||level===4&&!inLower||level===0&&!inUpper&&!inLower)return;
       if(x>=upper.x){
@@ -201,8 +206,8 @@ function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush){
   }
   actor.x=x;actor.z=z;actor.blueLevel=level;
 }
-export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial,canPush=true){
-  moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial,canPush);
-  moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial,canPush);
+export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial,canPush=true,onClerkBump){
+  moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial,canPush,onClerkBump);
+  moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial,canPush,onClerkBump);
 }
 export const facingBlueNoteExit=player=>!player.blueLevel&&doorwayTarget(player,blueNoteDoor,blueNoteDoor.w/2-.12);

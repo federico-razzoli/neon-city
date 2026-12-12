@@ -679,14 +679,14 @@ export class City {
     for(const c of this.chunks.values())if(c.park&&Math.max(Math.abs(c.x-x),Math.abs(c.z-z))<=PARK_GAP)return true;
     return false;
   }
-  solid(x,z, radius=.45) {
+  solid(x,z, radius=.45,onClerkBump) {
     // All blocks share the same footprint, so collision works before a chunk is loaded.
     const lx=mod(x,BLOCK),lz=mod(z,BLOCK);
     const start=riverStart(Math.floor(z/BLOCK));
     if(start!==undefined){
       const chunk=this.chunks.get(`${Math.floor(x/BLOCK)},${Math.floor(z/BLOCK)}`);
       const van=riverIceCreamVan(chunk??{x:Math.floor(x/BLOCK),z:Math.floor(z/BLOCK),river:true,riverStart:start});
-      if(van&&iceCreamVanSolid(van,x,z,radius))return true;
+      if(van&&iceCreamVanSolid(van,x,z,radius,onClerkBump))return true;
       const street=Math.round(x/BLOCK);
       if(RIVE_GAUCHE_SIGNS.some(s=>Math.hypot(x-s.x,z-s.z)<RIVE_GAUCHE_SIGN.post+radius))return true;
       const onBridge=hasBridge(street)&&Math.abs(x-street*BLOCK)<=14-radius;
@@ -1029,7 +1029,7 @@ export class City {
     return null;
   }
   // Bumped people are also added to the optional bumped list.
-  move(p,dx,dz,people=[],bumped=[],cars=[],bumpedCars=[]) {
+  move(p,dx,dz,people=[],bumped=[],cars=[],bumpedCars=[],onClerkBump) {
     let bumpedPedestrian=false;
     const reach=Math.hypot(dx,dz)+STREET_BUMP_RADIUS;
     const nearby=people.filter(person=>Math.abs((person.ground??groundHeight(person.x,person.z))-groundHeight(p.x,p.z,p.riverWalk))<1.5&&Math.hypot(person.x-p.x,person.z-p.z)<=reach);
@@ -1054,7 +1054,7 @@ export class City {
             riverWalkHeight(x,edge)>feet+Math.abs(RIVER_WALK_HEIGHT)/RIVER_STAIRS.steps+.01)return true;
         }
         if(riverWalkHeight(x,z)-before>Math.abs(RIVER_WALK_HEIGHT)/RIVER_STAIRS.steps+.01)return true;
-      }else if(!gate&&this.solid(x,z))return true;
+      }else if(!gate&&this.solid(x,z,.45,x!==p.x||z!==p.z?onClerkBump:undefined))return true;
       const height=groundHeight(x,z,p.riverWalk||gate&&at.d>=0);
       if(at){
         const street=Math.round(x/BLOCK),start=riverStart(Math.floor(z/BLOCK))*BLOCK;

@@ -1,3 +1,4 @@
+import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {ageCarriedIceCream,dropCarriedIceCream} from './carried-ice-cream.js';
 import {iceCreamVendorTalk,LEFT_CAB_DOOR_REPLY,iceCreamVanCabTarget,iceCreamVanCabExit,iceCreamVanCabSeat,interactIceCreamVan} from './ice-cream-vans.js';
@@ -75,7 +76,7 @@ import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
 import {drawPastisBottle,drawMarijuanaPlant} from './backpack-contents.js';
 import {pubName} from './pub.js?v=park-entrances-1';
-import {PUB,PUB_SEATING_SCALE,facingNearest,BOTTLES_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,behindBar,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
+import {PUB,PUB_SEATING_SCALE,facingNearest,BOTTLES_REPLY,BAR_BEER_REPLY,pubBarBeer,pubTapReply,StaffTalk,facingCounterObject,facingBartender,facingBartenderAcrossBar,facingPubChair,createPubPatrons,ensureSeatedPubPatron,facingToiletDoor,facingStaffDoor,facingBottles,facingPubDoor,facingBlueNoteDoor,facingPubExit,moveInPub} from './pub-interior.js?v=bar-taps-1';
 import {LAVATORY,CUBICLE,blueNoteSink,CUBICLE_REPLIES,MIRROR_CHILD_BLACKOUT_TEXT,LavatoryLife,tapVolume,outsideCubicle,rollOccupancy} from './lavatory.js?v=staff-room-1';
 import {createThreeLavatorySpatial} from './three-lavatory-spatial.js';
 import {playFlush} from './flush.js?v=toilet-2';
@@ -394,16 +395,11 @@ function canTalkToArcadeAttendant(){
 function talkToBartender(){
   talkToVenueCharacter('bartender',()=>insidePub&&pubFacing('bartender',facingBartenderAcrossBar));
 }
+function showClerkBump(){
+  notice=2.5;noticeText=CLERK_BUMP_REPLY;
+}
 function bartenderBehindBarReply(){
-  whenVenueDialogueReady(()=>{
-    const passive=venueDialogue()?.passive;
-    if(!insidePub||!passive||!behindBar(player))return;
-    const companion=activeCompanion;
-    if(companion?.visible&&companion.room==='pub'&&behindBar(companion)){
-      startPassiveDialogue(passive['bartender-behind-bar-party'],
-        ()=>insidePub&&activeCompanion===companion&&companion.visible&&behindBar(player));
-    }else{notice=2.5;noticeText=passive['bartender-behind-bar'][0];}
-  });
+  notice=2.5;noticeText=CLERK_SIDE_REPLY;
 }
 function interactWhileSeated(x=0,y=0){
   if(!startBenchDialogue(x,y))useSeat();
@@ -1138,7 +1134,7 @@ function handleWorldInput(k,e){
     if(insideWineShop){
       const target=threeRenderer?.wineShopSpatial?.target(player);
       if(target==='exit'){useDoor();return;}
-      const reply=target==='shelf'?randomReply(wineShelfReplies):target==='clerk'?'CLIENTS ON THE OTHER SIDE, PAL.':target==='till'?TILL_REPLY:target==='desk'?'DO NOT TOUCH, PLEASE.':null;
+      const reply=target==='shelf'?randomReply(wineShelfReplies):target==='clerk'?CLERK_SIDE_REPLY:target==='till'?TILL_REPLY:target==='desk'?'DO NOT TOUCH, PLEASE.':null;
       if(reply){notice=2.5;noticeText=reply;}
       return;
     }
@@ -1179,7 +1175,7 @@ function handleWorldInput(k,e){
     }if(insidePub){if(pubSpatial()){
       const target=pubTarget();
       if(target?.type==='bartender'){
-        if(player.z>PUB.bar.z+PUB.bar.d)bartenderBehindBarReply();
+        if(behindClerkDesk(player,PUB.bar))bartenderBehindBarReply();
         else talkToBartender();
       }else{
         const reply=target?.type==='staff'?"IT'S LOCKED...":target?.type==='beer'?BAR_BEER_REPLY:target?.type==='bottles'?BOTTLES_REPLY:target?.type==='tap'?(player.z<PUB.bar.z?"I CAN'T REACH IT.":"HEY! YOU CAN'T SERVE YOURSELF!"):null;
@@ -1356,7 +1352,7 @@ function tick(now){
       const bumpedPerson=!playerSeat&&move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,pubPatrons,[pubLife?.walker,companionBody].filter(Boolean),bumpedSeats,bumpedWalkers);
       if(companionBody)activeCompanion.yieldToPlayer(dt,bumpedWalkers.includes(companionBody),player,(person,dx,dz)=>move(person,dx,dz,pubPatrons,pubLife?.walker));
       pubLife?.bump(bumpedSeats,pubPatrons);
-      if(bumpedPerson){notice=2.5;noticeText='HEY! WATCH OUT!';}
+      if(bumpedPerson)showClerkBump();
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent=`${currentPubName} / ${player.x<18?'BAR ROOM':'LOUNGE'}`;
     }else if(insideLavatory){
@@ -1378,23 +1374,23 @@ function tick(now){
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideWineShop){
-      if(threeRenderer?.wineShopSpatial?.movePlayer(player,forward,side,speed)){notice=2.5;noticeText='HEY! WATCH OUT!';}
+      if(threeRenderer?.wineShopSpatial?.movePlayer(player,forward,side,speed))showClerkBump();
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='WINES';
     }else if(insideCafe){
       cafeService.update(cameraDt,script=>talkToStaff(script,'Talk to the bartender',{},null),wallet,player);
       if(!playerSeat&&cafeService.encounter!=='heart'){
-        cafeSpatial.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue);
+        cafeSpatial.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,cafeService.bartender,currentVenue,showClerkBump);
       }
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='CAFE';
     }else if(insideBlueNote){
-      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue,threeRenderer?.blueNoteSpatial);
+      moveInBlueNote(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue,threeRenderer?.blueNoteSpatial,true,showClerkBump);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='BLUE NOTE';
     }else if(insideBookshop){
       bookshopLife.update(dt,player,playerSeat?.bookshopChair);
-      const bumpedTable=!playerSeat&&(bookshopSpatial()?.move??moveInBookshop)(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,bookshopLife.seller,bookshopLife.people);
+      const bumpedTable=!playerSeat&&(bookshopSpatial()?.move??moveInBookshop)(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,bookshopLife.seller,bookshopLife.people,showClerkBump);
       if(pace>1&&bumpedTable&&!bookshopLife.bumpedReadingTable){
         notice=2.5;noticeText=randomReply(['OUCH! MY KNEE!','OUCH! I THINK I LOST 1 HP!']);
       }
@@ -1402,7 +1398,7 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='MIDNITE BOOKS';
     }else if(insideArcade){
-      if(!playerSeat)moveInArcade(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,arcadeLife?.people,threeRenderer?.arcadeSpatial?.clear);
+      if(!playerSeat)moveInArcade(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,arcadeLife?.people,threeRenderer?.arcadeSpatial?.clear,showClerkBump);
       arcadeAmbience.update(audioContext,1,dt);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent=currentArcadeName;
@@ -1415,7 +1411,7 @@ function tick(now){
       else if(hotelStairs)moveInHotelStairwell(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,hotelStairs,hotelGuests());
 
       const bumpedClerk=!hotelStairs&&!playerSeat&&moveInHotel(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,hotelGuests(),currentHotel);
-      if(bumpedClerk){notice=2.5;noticeText='HEY! WATCH OUT!';}
+      if(bumpedClerk)showClerkBump();
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent=hotelCorridor?`HOTEL / FLOOR ${hotelStairs.floor} / CORRIDOR`:hotelStorage?'HOTEL / FLOOR 2 / STORAGE':hotelStairs?`HOTEL / FLOOR ${hotelStairs.floor} / STAIRWELL`:'HOTEL / LOBBY';
     }else{
@@ -1425,13 +1421,13 @@ function tick(now){
     const people=city.pedestrians(time-dt);
     if(companionBody)people.push(companionBody);
     const bumped=[],bumpedCars=[];
-    const bumpedPedestrian=!playerSeat&&city.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,people,bumped,roadTraffic.cars,bumpedCars);
+    const bumpedPedestrian=!playerSeat&&city.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,people,bumped,roadTraffic.cars,bumpedCars,showClerkBump);
     if(companionBody)activeCompanion.yieldToPlayer(dt,bumped.includes(companionBody),player,(person,dx,dz)=>
       city.move(person,dx,dz,people.filter(p=>p!==companionBody),[],roadTraffic.cars),city);
     const fallReply=player.riverFall?advanceRiverFall(player,dt):null;
     if(fallReply){notice=2.5;noticeText=fallReply;}
     // On the promenade or a footpath, someone with lines for it answers a bump with them instead.
-    if(bumpedPedestrian&&!bumped.some(talksHere)){notice=2.5;noticeText='HEY! WATCH OUT!';}
+    if(bumpedPedestrian&&!bumped.some(talksHere)){notice=2.5;noticeText=CLERK_BUMP_REPLY;}
     if(!playerSeat&&(forward||side))steps+=dt*10*pace;
     if(DEBUG_MODE){
       const cx=Math.floor(player.x/BLOCK),cz=Math.floor(player.z/BLOCK);

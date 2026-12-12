@@ -17,11 +17,12 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {CLERK_SIDE_REPLY} from './clerk-interaction.js';
 import {arcadeTokens} from './inventory.js?v=arcade-tokens-2';
 import {facesEntrance} from './entrances.js';
 import {createThreeArcadeSpatial} from './three-arcade-spatial.js';
 import {Till,TILL_REPLY} from './three-till.js';
-import {PUB,facingDoorway,drawCounterClerk,BLONDE_RECEPTIONIST,BARTENDER_REPLY,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
+import {PUB,facingDoorway,drawCounterClerk,BLONDE_RECEPTIONIST,drawCylinder,drawRod} from './pub-interior.js?v=bar-taps-1';
 
 // Anchor the shallower desk to the original back edge of its countertop.
 const desk={x:11.5,z:15.18-PUB.bar.d,w:6.5,d:PUB.bar.d,height:PUB.bar.height};
@@ -81,7 +82,7 @@ export const DESK_THING_REPLY=TILL_REPLY;
 // back round; the things on the desk are off limits from either side.
 export function arcadeReply(player){
   const thing=arcadeSpatial.counterObject(player);
-  return thing===ARCADE.attendant?BARTENDER_REPLY:thing?DESK_THING_REPLY:null;
+  return thing===ARCADE.attendant?CLERK_SIDE_REPLY:thing?DESK_THING_REPLY:null;
 }
 export const arcadeMovement={
   playerRadius:.3,visitorClearance:.6,
@@ -94,11 +95,11 @@ export const facingArcadeGame=arcadeSpatial.game;
 export const facingArcadeSeat=arcadeSpatial.seat;
 export const facingArcadeAttendant=arcadeSpatial.facingAttendant;
 export const facingArcadeExit=arcadeSpatial.facingExit;
-export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeSpatial.clear){
+export function moveInArcade(player,dx,dz,people=noVisitors,clear=arcadeSpatial.clear,onClerkBump){
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
   for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z,people))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count,people))player.z+=dz/count;
+    if(dx&&clear(player.x+dx/count,player.z,people,onClerkBump))player.x+=dx/count;
+    if(dz&&clear(player.x,player.z+dz/count,people,onClerkBump))player.z+=dz/count;
   }
 }
 // The black shell catches more light where it curves away at the sides.

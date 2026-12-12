@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeBartender,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
+import {CAFE,pastryCase,coffees,pastries,cafeHome,cafeBartender,facingCafeClerkBehindBar,facingCafeBartender,officeDeskSide,cafeStaffDoorFront} from './cafe-interior.js';
 
 import {cafeSignClosed,reopenCafeSign,turnCafeSign,signOffset} from './cafe-door-sign.js';
 
@@ -88,6 +88,7 @@ export class CafeService {
     this.returnToBar();
   }
   interact(player){
+    if(facingCafeClerkBehindBar(player,this.bartender))return false;
     if(!facingCafeBartender(player,this.bartender))return false;
     if((this.encounter==='walking'||this.encounter==='waiting')&&this.bartender.z>CAFE.depth){
       this.walkToDesk();

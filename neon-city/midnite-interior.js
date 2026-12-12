@@ -17,11 +17,12 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {CLERK_SIDE_REPLY,facingClerkBehindDesk} from './clerk-interaction.js';
 import {tillTarget} from './three-floor-targets.js';
 import {Till,TILL_REPLY} from './three-till.js';
 import {COUNTER_DEPTH,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
-import {facingDoorway,facingNearest,facingAcrossCounter,BARTENDER_REPLY} from './pub-interior.js';
+import {facingDoorway,facingNearest,facingAcrossCounter} from './pub-interior.js';
 
 export const BOOKSHOP={width:18,depth:18,height:4.5,door:{x:9,z:0,height:3},spawn:{x:9,z:1.8,angle:0},
   // The left and rear cases meet flush in the far-left corner.
@@ -85,7 +86,7 @@ export function bookshopReply(player,life=null){
   if(tillTarget(player,tillBounds,BOOKSHOP.till.radius+BOOKSHOP.till.reach))return TILL_REPLY;
   const deskTarget=facingNearest(player,[BOOKSHOP.deskBook,...(!life||life.atDesk?[BOOKSHOP.bookseller]:[])]);
   if(deskTarget===BOOKSHOP.deskBook)return "A BOOK I'VE ALREADY READ.";
-  if((!life||life.atDesk)&&player.z>BOOKSHOP.counter.z+BOOKSHOP.counter.d&&facingNearest(player,[BOOKSHOP.bookseller]))return BARTENDER_REPLY;
+  if((!life||life.atDesk)&&facingClerkBehindDesk(player,BOOKSHOP.counter,BOOKSHOP.bookseller))return CLERK_SIDE_REPLY;
   const targets=[...BOOKSHOP.shelves.map((b,i)=>({x:b.x+b.w/2,z:b.z+b.d/2,radius:.7,reach:1.7,text:BOOK_CATEGORIES[i]})),
     ...BOOKSHOP.windowShelves.map(b=>({x:Math.max(b.x,Math.min(player.x,b.x+b.w)),z:b.z+b.d,radius:.3,reach:1.7,text:"I SHOULDN'T TAKE THESE."}))];
   // Long shelves can be browsed anywhere along their accessible edge.
@@ -98,10 +99,11 @@ export function bookshopWalkable(x,z,r=.3,staff=BOOKSHOP.bookseller){
     ![...BOOKSHOP.shelves,...BOOKSHOP.windowShelves,...BOOKSHOP.tables,BOOKSHOP.counter].some(b=>x>b.x-r&&x<b.x+b.w+r&&z>b.z-r&&z<b.z+b.d+r)&&
     [...BOOKSHOP.chairs,...BOOKSHOP.readingTables,...(staff?[staff]:[])].every(b=>Math.hypot(x-b.x,z-b.z)>=r+b.radius);
 }
-export function moveInBookshop(player,dx,dz,staff=BOOKSHOP.bookseller,people=[]){
+export function moveInBookshop(player,dx,dz,staff=BOOKSHOP.bookseller,people=[],onClerkBump){
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));let bumpedTable=false;
   function clear(x,z){
     if(!bookshopWalkable(x,z,.3,staff)){
+      if(staff&&Math.hypot(x-staff.x,z-staff.z)<.3+staff.radius)onClerkBump?.();
       if(BOOKSHOP.readingTables.some(t=>Math.hypot(x-t.x,z-t.z)<.3+t.radius))bumpedTable=true;
       return false;
     }

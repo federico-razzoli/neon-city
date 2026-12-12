@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {acrossCounterTarget as facingAcrossCounter,behindClerkDesk} from './clerk-interaction.js';
 import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
 import {drawMagicBoot} from './magic-boot.js';
@@ -151,21 +152,15 @@ export const facingPubExit=player=>player.z>PUB.door.z&&facingDoorway(player,PUB
 export const facingStaffDoor=player=>player.z<PUB.staffDoor.z&&facingDoorway(player,PUB.staffDoor,.7);
 export const facingToiletDoor=player=>player.z<PUB.toiletDoor.z&&facingDoorway(player,PUB.toiletDoor,.7);
 // Behind the bar the bartender waves the player back to the customers' side.
-export const BARTENDER_REPLY='CLIENTS ON THE OTHER SIDE, PLEASE.';
-export const behindBar=player=>player.z>PUB.bar.z+PUB.bar.d&&player.x<PUB.walls[0].x;
+export {CLERK_SIDE_REPLY as BARTENDER_REPLY} from './clerk-interaction.js';
+export const behindBar=player=>behindClerkDesk(player,PUB.bar)&&player.x<PUB.walls[0].x;
 // The bottles on the backbar. Across the bar only the bartender and what
 // stands on the counter are in reach, so they answer from behind it alone.
 export const BOTTLES_REPLY='SO MANY BOTTLES!';
 export const facingBottles=player=>behindBar(player)&&player.z<PUB.shelves.z&&facingDoorway(player,{x:PUB.shelves.x+PUB.shelves.w/2,z:PUB.shelves.z},PUB.shelves.w/2,5);
 export const facingBartender=player=>behindBar(player)&&facingNearest(player,[PUB.bartender])!=null;
 // From the customers' side the counter and the aisle behind it add to the usual reach.
-export function facingAcrossCounter(player,counter,staff){
-  if(player.z>=counter.z)return false;
-  // Talk across the counter itself, not around its open end.
-  const x=player.x+(staff.x-player.x)*(counter.z-player.z)/(staff.z-player.z);
-  if(x<counter.x||x>counter.x+counter.w)return false;
-  return facingNearest(player,[{...staff,reach:1.2+staff.z-counter.z}])!=null;
-}
+export {facingAcrossCounter};
 export const facingBartenderAcrossBar=player=>facingAcrossCounter(player,PUB.bar,PUB.bartender);
 // The pint on the bar belongs to someone else.
 export const BAR_BEER_REPLY="IT SMELLS GOOD, BUT IT'S NOT MINE.";

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {crossesCounterFront,behindClerkDesk} from './clerk-interaction.js';
 import {Box3,Vector3,Line3,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide,Sphere} from './vendor/three/three.module.js';
 import {characterHeight,characterGirth} from './world.js?v=start-pub-1';
 import {PUB,pubLegScale,PUB_SEATED_BASE,PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,pubChairs} from './pub-interior.js?v=bar-taps-1';
@@ -131,6 +132,7 @@ export function createThreePubSpatial(){
     }
     hits.sort((a,b)=>a.distance-b.distance);
     const hit=hits[0];
+    if(hit?.type==='bartender'&&!behindClerkDesk(player,PUB.bar)&&!crossesCounterFront(player,PUB.bar,PUB.bartender))return null;
     if(hit?.type==='chair'&&(patrons[hit.data.tableIndex]?.[hit.data.seat]!=null||(walker?.chair?.tableIndex===hit.data.tableIndex&&walker?.chair?.seat===hit.data.seat)))return null;
     return hit?{type:hit.type,chair:hit.data}:null;
   }

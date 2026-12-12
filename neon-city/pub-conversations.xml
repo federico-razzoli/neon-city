@@ -105,15 +105,6 @@
     </block>
   </interactive>
 
-  <passive id="bartender-behind-bar">
-    <line>CLIENTS ON THE OTHER SIDE, PLEASE.</line>
-  </passive>
-
-  <passive id="bartender-behind-bar-party">
-    <line>YOU CAN GIVE A PARTY WITH A LOT OF PEOPLE, IF YOU LIKE.</line>
-    <line>BUT ON THE OTHER SIDE!</line>
-  </passive>
-
   <interactive id="bartender" label="Talk to the bartender">
     <gifts>
       <gift item="pastis-bottle">

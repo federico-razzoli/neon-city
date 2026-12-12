@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {CLERK_SIDE_REPLY,crossesCounterFront,behindClerkDesk} from './clerk-interaction.js';
 import {Box3,Vector3,Sphere,Line3,Ray,Raycaster,Mesh,BoxGeometry,CylinderGeometry,MeshBasicMaterial,DoubleSide} from './vendor/three/three.module.js';
 import {TILL_REPLY} from './three-till.js';
-import {BARTENDER_REPLY} from './pub-interior.js';
+
 import {BOOKSHOP as B,BOOKSHOP_BOOKS,BOOK_CATEGORIES} from './midnite-interior.js';
 
 // Gameplay +Z is reflected into Three.js -Z, as in the rendered room.
@@ -75,7 +76,7 @@ export function createThreeBookshopSpatial(){
     for(const b of life?.visitorBooks??[])if(b.state==='reading')round(dynamic,{...B.readingTables[b.seat],radius:.3},.16,'leftBook',b,.76);
   }
   const position=new Vector3(),sphere=new Sphere(),ray=new Raycaster();
-  function move(player,dx,dz,staff=B.bookseller,people=[]){
+  function move(player,dx,dz,staff=B.bookseller,people=[],onClerkBump){
     const actors=staff?[staff,...people]:people;
     let bumpedTable=false;
     const radius=.3,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
@@ -88,8 +89,13 @@ export function createThreeBookshopSpatial(){
         if(B.readingTables.includes(data))bumpedTable=true;
         return false;
       }
-      return actors.every(actor=>!sphere.intersectsSphere(personBounds(actor))||
-        Math.hypot(x-actor.x,z-actor.z)>Math.hypot(player.x-actor.x,player.z-actor.z));
+      for(const actor of actors){
+        if(sphere.intersectsSphere(personBounds(actor))&&Math.hypot(x-actor.x,z-actor.z)<=Math.hypot(player.x-actor.x,player.z-actor.z)){
+          if(actor===staff)onClerkBump?.();
+          return false;
+        }
+      }
+      return true;
     }
     for(let i=0;i<n;i++){if(dx&&clear(player.x+dx/n,player.z))player.x+=dx/n;if(dz&&clear(player.x,player.z+dz/n))player.z+=dz/n;}
     return bumpedTable;
@@ -106,7 +112,8 @@ export function createThreeBookshopSpatial(){
     }
     hits.sort((a,b)=>a.distance-b.distance);
     const hit=hits[0]??null;
-    if(hit?.type==='seller'&&player.z>B.counter.z+B.counter.d)return {type:'reply',data:BARTENDER_REPLY};
+    if(hit?.type==='seller'&&behindClerkDesk(player,B.counter))return {type:'reply',data:CLERK_SIDE_REPLY};
+    if(hit?.type==='seller'&&life?.atDesk!==false&&!crossesCounterFront(player,B.counter,life?.seller??B.bookseller))return null;
     return hit;
   }
   return {move,target,dispose(){cube.dispose();cylinder.dispose();material.dispose();fixed.length=dynamic.length=0;}};

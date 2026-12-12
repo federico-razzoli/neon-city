@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {acrossCounterTarget,behindClerkDesk} from './clerk-interaction.js';
 import {tillTarget} from './three-floor-targets.js';
 import {Box3,Line3,Ray,Sphere,Vector3} from './vendor/three/three.module.js';
 
@@ -8,8 +9,9 @@ export function createThreeArcadeSpatial(room,movement){
   const floor=new Box3(new Vector3(r,-1,r),new Vector3(room.width-r,1,room.depth-r));
   const paddedBox=({x,z,w,d})=>new Box3(new Vector3(x-r,-1,z-r),new Vector3(x+w+r,1,z+d+r));
   const boxes=movement.boxes.map(paddedBox);
-  const circles=movement.circles.map(({x,z,radius})=>({
-    center:new Vector3(x,0,z),radiusSq:(r+radius)**2
+  const circles=movement.circles.map(data=>({
+    data,
+    center:new Vector3(data.x,0,data.z),radiusSq:(r+data.radius)**2
   }));
   const point=new Vector3(),other=new Vector3(),nearest=new Vector3();
   const segment=new Line3(),forward=new Ray(),backward=new Ray();
@@ -36,11 +38,14 @@ export function createThreeArcadeSpatial(room,movement){
   function insideBox(p,box){
     return p.x>box.min.x&&p.x<box.max.x&&p.z>box.min.z&&p.z<box.max.z;
   }
-  function clear(x,z,people=[]){
+  function clear(x,z,people=[],onClerkBump){
     point.set(x,0,z);
     if(!floor.containsPoint(point))return false;
     for(const box of boxes)if(insideBox(point,box))return false;
-    for(const circle of circles)if(point.distanceToSquared(circle.center)<circle.radiusSq)return false;
+    for(const circle of circles)if(point.distanceToSquared(circle.center)<circle.radiusSq){
+      if(circle.data===room.attendant)onClerkBump?.();
+      return false;
+    }
     for(const p of people)if(point.distanceToSquared(other.set(p.x,0,p.z))<visitorRadiusSq)return false;
     return true;
   }
@@ -84,7 +89,7 @@ export function createThreeArcadeSpatial(room,movement){
   const games=[...room.cabinets,...room.pinballs].map(b=>target(b,b.x+b.w/2,b.z,.65));
   const seats=room.bridgeChairs.map(round),staff=round(room.attendant),things=[round(room.deskThings[1])];
   const till=room.deskThings[0],tillBounds=till.floorBounds();
-  const behindDesk=[staff,...things],acrossDesk=[staff];
+  const behindDesk=[staff,...things];
   const {desk,door}=room;
   const doorway=new Box3(new Vector3(door.x-.85,0,door.z),new Vector3(door.x+.85,3,door.z));
   const doorAim=doorway.clone().expandByVector(new Vector3(.15,0,0));
@@ -106,9 +111,7 @@ export function createThreeArcadeSpatial(room,movement){
     return result;
   }
   function facingAttendant(player){
-    if(player.z>=desk.z)return false;
-    const x=player.x+(room.attendant.x-player.x)*(desk.z-player.z)/(room.attendant.z-player.z);
-    return x>=desk.x&&x<=desk.x+desk.w&&nearestTarget(player,acrossDesk,1.2+room.attendant.z-desk.z)!==null;
+    return acrossCounterTarget(player,desk,room.attendant);
   }
   function facingExit(player){
     aim(player);
@@ -118,5 +121,5 @@ export function createThreeArcadeSpatial(room,movement){
   return {clear,segmentClear,aislePoint,aisleSetback,facingAttendant,facingExit,
     game:player=>nearestTarget(player,games,1.2,true),
     seat:player=>nearestTarget(player,seats),
-    counterObject:player=>tillTarget(player,tillBounds,1.2+till.radius)?till:nearestTarget(player,player.z>desk.z+desk.d?behindDesk:things)};
+    counterObject:player=>tillTarget(player,tillBounds,1.2+till.radius)?till:nearestTarget(player,behindClerkDesk(player,desk)?behindDesk:things)};
 }

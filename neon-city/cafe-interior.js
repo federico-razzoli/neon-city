@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {PUB,BARTENDER_REPLY} from './pub-interior.js';
+import {CLERK_SIDE_REPLY,facingClerkBehindDesk,acrossCounterTarget} from './clerk-interaction.js';
+import {PUB} from './pub-interior.js';
 
 import {BLUE_NOTE_CUBICLE,blueNoteSink,drawCubicleFixtures,tapStream,tapVolume} from './lavatory.js';
-import {acrossCounterTarget,nearestFloorTarget,doorwayTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
+import {nearestFloorTarget,doorwayTarget,roundCounterTarget,tillTarget} from './three-floor-targets.js';
 import {TAKEN} from './inventory.js';
 import {Till,TILL_REPLY} from './three-till.js';
 
@@ -148,10 +149,12 @@ export function facingCafeBartender(player,bartender){
     (bartender.z>counter.z+counter.d&&acrossCounterTarget(player,counter,bartender));
 }
 
+export const facingCafeClerkBehindBar=(player,bartender)=>player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&facingClerkBehindDesk(player,counter,bartender);
+
 export function cafeReply(player,bartender=cafeHome){
   if(tillTarget(player,tillBounds,till.radius+2))return TILL_REPLY;
   if(acrossCounterTarget(player,counter,bartender))return 'PLEASE, HAVE A SEAT.';
-  if(player.z>counter.z+counter.d&&player.z<=CAFE.depth&&bartender.z<=CAFE.depth&&nearestFloorTarget(player,[bartender]))return BARTENDER_REPLY;
+  if(facingCafeClerkBehindBar(player,bartender))return CLERK_SIDE_REPLY;
   return null;
 }
 CAFE.chairs=CAFE.tables.flatMap(({x,z})=>[-1,1].map(side=>({

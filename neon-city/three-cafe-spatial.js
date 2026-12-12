@@ -43,11 +43,17 @@ export function createThreeCafeSpatial(){
     if(line.closestPointToPointParameter(person,false)<=0)return false;
     return line.closestPointToPoint(person,true,hit).distanceToSquared(person)<=cafeBartenderClearance**2;
   }
-  function move(actor,dx,dz,bartender=cafeHome,venue){
+  function move(actor,dx,dz,bartender=cafeHome,venue,onClerkBump){
     const next={x:actor.x+dx,z:actor.z};
-    if(dx&&segmentClear(actor,next,venue)&&!blockedByPerson(actor,next,bartender))actor.x=next.x;
+    if(dx&&segmentClear(actor,next,venue)){
+      if(blockedByPerson(actor,next,bartender))onClerkBump?.();
+      else actor.x=next.x;
+    }
     next.x=actor.x;next.z+=dz;
-    if(dz&&segmentClear(actor,next,venue)&&!blockedByPerson(actor,next,bartender))actor.z=next.z;
+    if(dz&&segmentClear(actor,next,venue)){
+      if(blockedByPerson(actor,next,bartender))onClerkBump?.();
+      else actor.z=next.z;
+    }
   }
 
   // Search from the clerk's current position, including a clear final approach

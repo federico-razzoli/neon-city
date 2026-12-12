@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {CLERK_SIDE_REPLY,crossesCounterFront} from './clerk-interaction.js';
 export const ICE_CREAM_VAN={heightScale:1.2,rear:-2.65,front:1.55,halfWidth:1.05,doorHalf:.82,floor:.526};
+// Opening between the two side panels, measured in van-local coordinates.
+export const ICE_CREAM_HATCH={x:-2.07,z:ICE_CREAM_VAN.halfWidth,w:2.84};
 export const ICE_CREAM_VENDOR={type:17,x:.2,z:.65,height:1.85};
 export const ICE_CREAM_TRAYS=[{x:-1.85,tint:'#ef9fb8'},{x:-1.25,tint:'#fff0c9'},{x:.65,tint:'#76503e'}];
 export const ICE_CREAM_CONE_RACK_X=-.65;
@@ -7,7 +10,7 @@ export function iceCreamVanLocal(van,point){
   const sign=van.first?1:-1;
   return {x:(point.x-van.x)*sign,z:-(point.z-van.z)*sign};
 }
-export function iceCreamVanSolid(van,x,z,radius){
+export function iceCreamVanSolid(van,x,z,radius,onClerkBump){
   const p=iceCreamVanLocal(van,{x,z}),v=ICE_CREAM_VAN;
   for(const side of [-1,1])if(van.cabDoorOpen?.[side]&&Math.abs(p.x-2.6)<.05+radius&&p.z*side>1.025-radius&&p.z*side<2.225+radius)return true;
   // The cab stays solid. The open rear doorway leads directly into the street model.
@@ -17,7 +20,7 @@ export function iceCreamVanSolid(van,x,z,radius){
   if(Math.abs(p.z)>v.halfWidth-radius)return true;
   if(p.x<v.rear+radius&&(!van.doorOpen||Math.abs(p.z)>v.doorHalf-radius))return true;
   if(p.x>-2.3-radius&&p.x<-.9+radius&&p.z<-.55+radius)return true;
-  if(Math.hypot(p.x-ICE_CREAM_VENDOR.x,p.z-ICE_CREAM_VENDOR.z)<.25+radius)return true;
+  if(Math.hypot(p.x-ICE_CREAM_VENDOR.x,p.z-ICE_CREAM_VENDOR.z)<.25+radius){onClerkBump?.();return true;}
   // Counter and cupboards leave the central aisle clear.
   return p.x>-.2-radius&&p.z>.65-radius;
 }
@@ -66,9 +69,7 @@ export function interactIceCreamVendor(player,van,companion=null){
   const sign=van.first?1:-1,dx=(ICE_CREAM_VENDOR.x-p.x)*sign,dz=-(ICE_CREAM_VENDOR.z-p.z)*sign;
   const distance=Math.hypot(dx,dz);
   if(distance>1.8||distance<.01||(Math.sin(player.angle)*dx+Math.cos(player.angle)*dz)/distance<.6)return null;
-  if(companion&&!companion.riverWalk&&iceCreamVanFloor(van,companion)===v.floor)
-    return 'HOPE YOU GUYS ENJOY MY VAN...';
-  return 'CLIENTS ON THE OTHER SIDE, PLEASE.';
+  return CLERK_SIDE_REPLY;
 }
 
 // Choose the first object along the player's view, so aiming at a tray doesn't
@@ -154,7 +155,7 @@ export function interactIceCreamVan(player,van,companion=null){
   }
   if(p.x>=v.rear+.1&&p.x<=v.front-.1&&Math.abs(p.z)<v.halfWidth)
     add('food',-2.3,-.95,-.9,-.55);
-  const atHatch=p.z>v.halfWidth&&p.x>=v.rear&&p.x<=v.front;
+  const atHatch=p.x>=v.rear&&p.x<=v.front&&crossesCounterFront(p,ICE_CREAM_HATCH,ICE_CREAM_VENDOR,1);
   if(atHatch||(p.x>=v.rear+.35&&p.x<=v.front-.35&&Math.abs(p.z)<=v.halfWidth-.3))
     add('vendor',ICE_CREAM_VENDOR.x-.35,ICE_CREAM_VENDOR.z-.2,ICE_CREAM_VENDOR.x+.35,ICE_CREAM_VENDOR.z+.2);
   targets.sort((a,b)=>a.distance-b.distance);
