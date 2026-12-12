@@ -18,8 +18,10 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {entranceSide} from './entrances.js';
-export const PUB_NAMES=["THE CLANSMAN","HARRY'S PUB","PUBLIC HOUSE","JOIN TABLES","THE LEPRECHAUN","OLD RIVER","APACHE PUB"];
+export const PUB_NAMES=["THE CLANSMAN","HARRY'S PUB","PUBLIC HOUSE","THE LEPRECHAUN","OLD RIVER","APACHE PUB"];
 export function pubName(building){
+  // The starting block always has a pub at this address.
+  if(building.x===14&&building.z===14)return "THE CLANSMAN";
   // A pseudorandom choice per address stays consistent across walls and visits.
   let hash=2166136261;
   for(const char of `pub:${building.x},${building.z}`)hash=Math.imul(hash^char.charCodeAt(0),16777619);
