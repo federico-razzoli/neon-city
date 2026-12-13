@@ -60,6 +60,31 @@ export function createThreePubSpatial(){
     person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,PUB.bar.height+.16);
     PUB.taps.forEach((tap,i)=>person(`tap-${i}`,tap.x,tap.z,tap.radius+.2,tap.targetHeight,'tap',null,PUB.bar.height+tap.targetHeight/2));
   }
+  const followMeshes=fixed.map(entry=>entry.mesh);
+  const seatBounds=new Map(fixed.filter(entry=>entry.type==='chair').map(entry=>[entry.mesh,entry.bounds]));
+  const followRay=new Raycaster(),leader=new Vector3(),standPoint=new Vector3(),followHits=[];
+  function followGoal(player,gap){
+    leader.set(player.x,.8,-player.z);
+    function reached(p){
+      const {origin,direction}=followRay.ray;
+      origin.set(p.x,.8,-p.z);
+      direction.subVectors(leader,origin);
+      const distance=direction.length();
+      if(distance>gap+1e-6)return false;
+      if(!distance)return true;
+      direction.divideScalar(distance);
+      followRay.far=distance;
+      followHits.length=0;
+      followRay.intersectObjects(followMeshes,false,followHits);
+      // A seated leader occupies the chair at the endpoint of the ray.
+      return followHits.every(hit=>seatBounds.get(hit.object)?.containsPoint(leader));
+    }
+    function targetFrom(p){
+      standPoint.set(p.x,.8,-p.z).sub(leader).normalize().multiplyScalar(gap).add(leader);
+      return {x:standPoint.x,z:-standPoint.z};
+    }
+    return {reached,targetFrom};
+  }
   function routePointCheck(chair,radius=.18){
     const solids=fixed.filter(e=>!chair||e.type!=='chair'||
       e.data.tableIndex!==chair.tableIndex||e.data.seat!==chair.seat);
@@ -131,7 +156,7 @@ export function createThreePubSpatial(){
     if(hit?.type==='chair'&&(patrons[hit.data.tableIndex]?.[hit.data.seat]!=null||(walker?.chair?.tableIndex===hit.data.tableIndex&&walker?.chair?.seat===hit.data.seat)))return null;
     return hit?{type:hit.type,chair:hit.data}:null;
   }
-  return {move,target,routePointCheck,blocksPerson,dispose(){geometry.dispose();cylinder.dispose();material.dispose();fixed.length=targets.length=dynamic.length=0;people.clear();}};
+  return {move,target,followGoal,routePointCheck,blocksPerson,dispose(){geometry.dispose();cylinder.dispose();material.dispose();fixed.length=targets.length=dynamic.length=0;people.clear();}};
 }
 
 let sharedSpatial;

@@ -329,14 +329,12 @@ export class PlayerFollower{
     if(this.room==='street'&&!this.riverWalk&&this.followIntoVan(dt,player,city))return true;
     const room=this.room,dx=player.x-this.x,dz=player.z-this.z,distance=Math.hypot(dx,dz);
     if(room==='pub'){
-      const staffSide=behindBar(player);
-      const arrived=p=>behindBar(p)===staffSide&&Math.hypot(p.x-player.x,p.z-player.z)<=GAP+1e-6;
-      if(arrived(this)){this.routeTimer=0;return false;}
+      const goal=getPubSpatial().followGoal(player,GAP);
+      if(goal.reached(this)){this.routeTimer=0;return false;}
       this.routeTimer-=dt;
       if(this.routeTimer<=0){
         this.routeTimer=ROUTE_INTERVAL;
-        const target={x:player.x-dx/distance*GAP,z:player.z-dz/distance*GAP};
-        this.route=this.routeInPub(target,[player,pubWalker],arrived)??[];
+        this.route=this.routeInPub(goal.targetFrom(this),[player,pubWalker],goal.reached)??[];
       }
       this.walkRoute(dt*FOLLOW_SPEED,player,ground,pubWalker);
     }else{
