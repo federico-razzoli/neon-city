@@ -1,5 +1,7 @@
 // Grog: cross traffic and ride wooden platforms to the far bank.
 const WIDTH=640,TOP=40,ROW=24;
+const FINAL_HOP_SECONDS=.22,BALLOON_SECONDS=1,WIN_SCREEN_SECONDS=5;
+const CROSSING_SECONDS=FINAL_HOP_SECONDS+BALLOON_SECONDS+WIN_SCREEN_SECONDS;
 const IMPACT_SECONDS=1.2;
 const wrap=(value,size)=>((value%size)+size)%size;
 export class Frog{
@@ -16,9 +18,36 @@ export class Frog{
     {row:9,speed:65,length:60,spacing:220,offset:80},
     {row:10,speed:-55,length:50,spacing:200,offset:120}
   ];
-  constructor(){this.reset();}
+  constructor(){
+    for(const lane of this.lanes){
+      if(!lane.water)continue;
+      lane.trunks=[];
+      lane.consecutive=0;
+      const firstSlot=lane.speed>0?Math.ceil((WIDTH-lane.offset)/lane.spacing)-1:
+        Math.floor((-lane.length-lane.offset)/lane.spacing)+1;
+      lane.nextTrunk=lane.offset+firstSlot*lane.spacing;
+      this.advanceTrunks(lane,0);
+    }
+    this.reset();
+  }
+  advanceTrunks(lane,dx){
+    const visible=x=>x<WIDTH&&x+lane.length>0;
+    lane.trunks=lane.trunks.map(x=>x+dx).filter(visible);
+    lane.nextTrunk+=dx;
+    // Process slots in arrival order, including any that pass during a single step.
+    const movingRight=lane.speed>0;
+    while(movingRight?lane.nextTrunk+lane.length>0:lane.nextTrunk<WIDTH){
+      if(lane.consecutive>=2&&Math.random()<.25)lane.consecutive=0;
+      else{
+        lane.consecutive++;
+        if(visible(lane.nextTrunk))lane.trunks.push(lane.nextTrunk);
+      }
+      lane.nextTrunk+=movingRight?-lane.spacing:lane.spacing;
+    }
+  }
   reset(){this.x=300;this.row=11;this.furthest=11;this.time=40;this.cooldown=.15;}
   objects(lane){
+    if(lane.water)return lane.trunks;
     const period=lane.spacing*4,first=wrap(lane.offset,period)-period;
     const objects=[];
     for(let x=first;x<WIDTH;x+=lane.spacing)if(x+lane.length>0)objects.push(x);
@@ -45,7 +74,7 @@ export class Frog{
     if(this.row<this.furthest){this.score+=10;this.furthest=this.row;}
     if(this.row===0){
       this.score+=100+Math.ceil(this.time);
-      this.crossed=true;this.restartIn=5;
+      this.crossed=true;this.restartIn=CROSSING_SECONDS;
     }
   }
   tap(){
@@ -54,7 +83,7 @@ export class Frog{
     this.cooldown=0;this.hop(0,-1);
   }
   continueCrossing(){
-    if(!this.crossed)return;
+    if(!this.crossed||this.restartIn>WIN_SCREEN_SECONDS)return;
     this.crossed=false;this.restartIn=0;this.level++;this.reset();
   }
   update(dt,vertical=0,horizontal=0){
@@ -68,7 +97,11 @@ export class Frog{
     for(let i=0;i<steps&&!this.over&&!this.crossed;i++)this.step(Math.min(dt,.25)/steps,vertical,horizontal);
   }
   step(dt,vertical,horizontal){
-    for(const lane of this.lanes)lane.offset+=lane.speed*(1+(this.level-1)*.12)*dt;
+    for(const lane of this.lanes){
+      const dx=lane.speed*(1+(this.level-1)*.12)*dt;
+      if(lane.water)this.advanceTrunks(lane,dx);
+      else lane.offset+=dx;
+    }
     if(this.impact){
       this.impact.elapsed+=dt;
       if(this.impact.elapsed>=IMPACT_SECONDS)this.finishDeath();
@@ -93,7 +126,7 @@ export class Frog{
     ctx.fillStyle='#090f20';ctx.fillRect(0,0,640,360);
     ctx.textAlign='center';ctx.font='bold 17px monospace';ctx.fillStyle='#b6f780';
     ctx.fillText('GROG',320,22);ctx.fillText(`SCORE ${this.score}`,100,22);ctx.fillText(`LIVES ${this.lives}`,530,22);
-    if(this.over||this.crossed){
+    if(this.over||(this.crossed&&this.restartIn<=WIN_SCREEN_SECONDS)){
       ctx.fillStyle=this.over?'#ffdb97':'#b6f780';
       ctx.font=this.over?'bold 38px monospace':'bold 24px monospace';
       ctx.fillText(this.over?'GAME OVER':'CONGRATS, YOU CROSSED THE ROAD!',320,153);
@@ -134,6 +167,19 @@ export class Frog{
       ctx.fillStyle='#aa252d';ctx.fillRect(x-10,y-3,21,7);
       ctx.fillRect(x-6,y-5,10,11);ctx.fillRect(x+8,y+3,6,3);
       ctx.fillRect(x-15,y-5,3,3);ctx.fillRect(x+12,y-4,4,2);
+    }else if(this.crossed){
+      const hop=Math.min(1,(CROSSING_SECONDS-this.restartIn)/FINAL_HOP_SECONDS);
+      frog(x,Math.round(y+ROW*(1-hop)-5*Math.sin(Math.PI*hop)));
+      if(hop===1){
+        const side=x<WIDTH/2?1:-1;
+        const near=x+side*18,left=side>0?near:near-72;
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(left,y-14,72,21);
+        ctx.beginPath();ctx.moveTo(near,y-5);ctx.lineTo(x+side*11,y);
+        ctx.lineTo(near,y+2);ctx.fill();
+        ctx.fillStyle='#12232a';ctx.font='bold 14px monospace';
+        ctx.fillText('YOO-HOO!',left+36,y+1);
+      }
     }else if(!this.delay||Math.floor(this.delay*12)%2)frog(x,y);
     ctx.fillStyle='#b6f780';ctx.font='11px monospace';ctx.fillText(`TIME ${Math.ceil(this.time)} · LEVEL ${this.level} · ↑ / W / TAP FORWARD · ← → MOVE · ESC LEAVE`,320,349);
     ctx.textAlign='start';
