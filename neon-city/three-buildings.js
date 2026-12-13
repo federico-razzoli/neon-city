@@ -59,7 +59,7 @@ function wallMaterial(texture,atlas,building){
   material.onBeforeCompile=shader=>{
     shader.uniforms.windowAtlas={value:atlas};
     shader.uniforms.wallColour={value:new THREE.Color(building.color)};
-    shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height,building.seed%33)};
+    shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height*160/texture.image.width,building.seed%33)};
     shader.fragmentShader=`uniform sampler2D windowAtlas;
       uniform vec3 wallColour;
       uniform vec3 wallLayout;
@@ -158,6 +158,8 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         const image=imageFor(side);let artwork=entry.artwork.get(image);
         if(!artwork){
           const texture=new THREE.CanvasTexture(image);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
+          // High-resolution storefronts are mipmapped so their detail does not shimmer at a distance.
+          if(image.width>160){texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;}
           atlas??=createWindowAtlas();
           const material=wallMaterial(texture,atlas,building);
           artwork={texture,material};entry.artwork.set(image,artwork);

@@ -70,7 +70,9 @@ export function drawCafeExterior(g,height,b,side){
     rect('#a37e61',58,-26,13,16);
     rect('#efd495',69,-9,2,4);
   }else{
+    g.imageSmoothingEnabled=false;
     g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
+    g.imageSmoothingEnabled=true;
     g.translate(farHalfX,0);
     rect('#24493e',4,-50,72,50);
     rect('#ccc8ac',7,-48,66,15);

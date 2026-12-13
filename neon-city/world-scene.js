@@ -110,8 +110,12 @@ export function createWorldScene(renderer,{reduced=false}={}){
       textures[side]=c;return c;
     }
     const height=b.h*9,c=document.createElement('canvas');
-    c.width=160;c.height=cropped?Math.min(height,b.sign==='HOTEL'&&height>=137?137:72):height;
-    const top=height-c.height,g=c.getContext('2d');
+    // Café storefronts are drawn at four texels per wall unit so their murals keep their detail.
+    const scale=cropped&&b.sign==='CAFE'?4:1;
+    const shown=cropped?Math.min(height,b.sign==='HOTEL'&&height>=137?137:72):height;
+    c.width=160*scale;c.height=shown*scale;
+    const top=height-shown,g=c.getContext('2d');
+    g.scale(scale,scale);
     g.translate(0,-top);
     g.fillStyle=b.color;g.fillRect(0,0,c.width,height);
     const windowLimit=height-42-(b.sign==='CAFE'?26:0);
