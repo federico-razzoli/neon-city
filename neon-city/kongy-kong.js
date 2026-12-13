@@ -1,6 +1,8 @@
-// Kongy Kong alternates the barrel and rivet stages.
+import {KongElevator} from './kongy-elevator.js';
 const LEFT=32,RIGHT=608;
 const HORIZONTAL_SPEED=70; // pixels per second for the player and rolling barrels
+const CLIMB_SPEED=52;
+const ROLL_SECONDS=1,GHOST_SECONDS=1.2;
 const LAUGH_DURATION=2.7;
 const FIRE_BARREL_CHANCE=.1;
 const FIRE_BARREL_HEIGHT=28;
@@ -32,7 +34,10 @@ const RIVET_LADDERS=Array.from({length:4},(_,floor)=>{
   return columns.map(x=>({floor,x}));
 }).flat();
 const SPRITES={
+  ghost:['...ssss...','..ssssss..','.ssssssss.','.sshsshss.','.sshsshss.','.ssssssss.','ssssssssss','ss.ssss.ss','s...ss...s'],
   parasol:['....ppp....','..ppssppp..','.ppssssppp.','ppsspppsspp','p...s.s...p','.....s.....','.....s.....','....ss.....'],
+  heel:['pp....pp...', 'ppp...pp...', '.ppp..pp...', '.yppppppp..', '.y..ppppppp'],
+  lipstick:['.....pr....','....prr....','....prr....','....rrr....','...yyyyy...','...ysyyy...','...hppph...','...hppph...','...hppph...','...hhhhh...'],
   hat:['...pppp....','..pssspp...','..pppppp...','.yyyyyyyy..','ppppppppppp'],
   purse:['...yyy...','..y...y..','..y...y..','.ppppppp.','pyyysyyyp','ppppppppp','.ppppppp.'],
   player:['..rrrrrr....','..rrrrrrrr..','..hhsshs....','.hshssshss..','.hshhssshss.','..hsssshhh..','...ssssss...','..bbrrbb....','.bbbrrbbb...','bbbbrrbbbb..','ssbrrrrbss..','ssrrrrrrss..','..rr..rr....','.hhh..hhh...'],
@@ -40,6 +45,7 @@ const SPRITES={
   girl:['...yyyy...','..yyyyyy..','..yssss...','..yssss...','...sss....','..ppppp...','.ppppppp..','sspppppss.','..ppppp...','.ppppppp..','ppppppppp.','...s.s....','...s.s....','..ss.ss...']
 };
 const PALETTE={r:'#ff3030',b:'#2448ee',s:'#ffbd80',h:'#702800',p:'#ff70be',y:'#ffe050'};
+const GHOST_PALETTE={s:'#ddffff',h:'#366687'};
 const ROASTED_PALETTE={r:'#ff7028',b:'#572c24',s:'#ffc052',h:'#a24a24'};
 const MONKEY_PALETTE={...PALETTE,b:'#9c4a18',h:'#502000',s:'#d88b45'};
 function drawCharacter(ctx,name,x,y,scale=1,facing=1,footLift=0,footSide=0,palette=name==='monkey'?MONKEY_PALETTE:PALETTE){
@@ -53,11 +59,13 @@ function drawCharacter(ctx,name,x,y,scale=1,facing=1,footLift=0,footSide=0,palet
 }
 export class KongyKong{
   level=1;
-  get rivetStage(){return this.level%2===0;}
+  get rivetStage(){return this.level%3===2;}
+  get elevatorStage(){return this.level%3===0;}
   ordinaryBarrelsDue=0;
   kind='kong';lives=3;score=0;over=false;won=false;victoryTime=0;time=90;barrels=[];spawnIn=0;clock=0;stomp=0;hammer=0;delay=0;jumpHeld=false;
   constructor(){this.resetPlayer();}
   resetPlayer(){this.player={x:this.rivetStage?rivetSpan(0)[0]+14:58,y:this.rivetStage?rivetY(0):girderY(0,58),floor:0,vy:0,air:false,climb:null,facing:1};this.hammer=0;
+    this.elevator=this.elevatorStage?new KongElevator(this.level,this.player):null;
     this.hammers=[{floor:1,x:505,taken:false,burnsOutAt:0},{floor:3,x:538,taken:false,burnsOutAt:0}];
     this.laughAt=this.clock+7+Math.random()*8;
     if(this.rivetStage){
@@ -67,7 +75,7 @@ export class KongyKong{
         {kind:'hat',floor:2,x:280},
         {kind:'purse',floor:1,x:364}
       ];
-      this.flames=[1,2,3,4].map(floor=>({floor,x:floor%2?360:270,direction:floor%2?-1:1}));
+      this.flames=[1,2,3,4].map(floor=>({floor,y:rivetY(floor),x:floor%2?360:270,direction:floor%2?-1:1}));
     }
   }
   hammerPose(){
@@ -82,8 +90,15 @@ export class KongyKong{
       barrel.x+6>head.x&&barrel.x-6<head.x+head.w&&
       barrel.y>head.y&&barrel.y-10<head.y+head.h;
   }
-  die(){
-    if(this.over||this.won||this.delay>0)return;
+  deathTime=null;
+  die({ghostOnly=false}={}){
+    if(this.over||this.won||this.delay>0||this.deathTime!==null)return;
+    this.ghostOnly=ghostOnly;
+    this.deathTime=ghostOnly?ROLL_SECONDS:0;
+    this.hammer=0;
+  }
+  finishDeath(){
+    this.deathTime=null;
     if(--this.lives===0){this.over=true;return;}
     this.resetPlayer();this.barrels=[];this.spawnIn=0;this.time=90;this.delay=1;
   }
@@ -136,21 +151,28 @@ export class KongyKong{
     this.jumpHeld=jump;
   }
   step(dt,vertical,horizontal,jump){
+    if(this.deathTime!==null){
+      this.deathTime+=dt;
+      if(this.deathTime>=ROLL_SECONDS+GHOST_SECONDS)this.finishDeath();
+      return;
+    }
     this.clock+=dt;
     if(this.delay>0){this.delay=Math.max(0,this.delay-dt);return;}
+    if(this.elevator?.rejection){this.elevator.advanceRejection(this,dt);return;}
     if(this.player.roastedUntil){
-      if(this.clock>=this.player.roastedUntil)this.die();
+      if(this.clock>=this.player.roastedUntil)this.die({ghostOnly:true});
       return;
     }
     if(this.stomp){
       this.stomp+=dt;
-      if(this.stomp>=.45){this.stomp=0;this.die();}
+      if(this.stomp>=.45){this.stomp=0;this.die({ghostOnly:true});}
       return;
     }
     if(this.clock>=this.laughAt+LAUGH_DURATION)this.laughAt=this.clock+7+Math.random()*8;
     this.time-=dt;if(this.time<=0){this.die();return;}
     this.hammer=Math.max(0,this.hammer-dt);
     const p=this.player;
+    if(this.elevator){this.elevator.update(this,dt,vertical,horizontal,jump,HORIZONTAL_SPEED,CLIMB_SPEED);return;}
     const previousX=p.x,previousY=p.y,wasWalking=!p.air&&!p.climb;
     const surfaceY=this.rivetStage?rivetY:girderY;
     const ladders=this.rivetStage?RIVET_LADDERS:KONG_LADDERS;
@@ -165,7 +187,7 @@ export class KongyKong{
         const limit=p.climb.limit;
         const stop=limit!==undefined&&floor!==p.floor?limit:target;
         const distance=stop-p.y;
-        p.y+=Math.sign(distance)*Math.min(Math.abs(distance),52*dt);
+        p.y+=Math.sign(distance)*Math.min(Math.abs(distance),CLIMB_SPEED*dt);
         if(p.y===target){p.floor=floor;p.climb=null;}
       }
     }else{
@@ -196,8 +218,8 @@ export class KongyKong{
       if(!p.air&&!supported(p.floor,p.x)){p.air=true;p.vy=0;p.jumpDirection=Math.sign(movement);p.floor--;p.dropped=true;}
       if(p.air){
         p.vy+=500*dt;p.y+=p.vy*dt;
-        if(this.rivetStage&&p.y>360){this.die();return;}
-        if(p.vy>0&&p.y>=surfaceY(p.floor,p.x)){
+        if(p.y>=360){this.die({ghostOnly:true});return;}
+        if(p.floor>=0&&p.vy>0&&p.y>=surfaceY(p.floor,p.x)){
           // Jumping past an edge carries her down to the next girder; any drop of a whole floor is fatal.
           if(!supported(p.floor,p.x)){p.floor--;p.dropped=true;}
           else{p.y=surfaceY(p.floor,p.x);p.air=false;p.vy=0;p.ladderWish=0;if(p.dropped){this.die();return;}}
@@ -288,17 +310,30 @@ export class KongyKong{
       return;
     }
     for(const flame of this.flames){
-      const [left,right]=rivetSpan(flame.floor);
-      let minX=left+6,maxX=right-6;
-      for(const hole of this.rivets){
-        if(!hole.removed||hole.floor!==flame.floor)continue;
-        if(hole.x<flame.x)minX=Math.max(minX,hole.x+11);
-        else maxX=Math.min(maxX,hole.x-11);
+      if(flame.targetFloor!==undefined){
+        const target=rivetY(flame.targetFloor),distance=target-flame.y;
+        flame.y+=Math.sign(distance)*Math.min(Math.abs(distance),CLIMB_SPEED*dt);
+        if(flame.y===target){flame.floor=flame.targetFloor;flame.targetFloor=undefined;}
+      }else{
+        const [left,right]=rivetSpan(flame.floor);
+        let minX=left+6,maxX=right-6;
+        for(const hole of this.rivets){
+          if(!hole.removed||hole.floor!==flame.floor)continue;
+          if(hole.x<flame.x)minX=Math.max(minX,hole.x+11);
+          else maxX=Math.min(maxX,hole.x-11);
+        }
+        const from=flame.x;
+        flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*HORIZONTAL_SPEED*dt));
+        if(flame.x===minX)flame.direction=1;
+        if(flame.x===maxX)flame.direction=-1;
+        const ladder=RIVET_LADDERS.find(l=>(l.floor===flame.floor||l.floor+1===flame.floor)&&
+          l.x!==from&&l.x>=Math.min(from,flame.x)&&l.x<=Math.max(from,flame.x));
+        if(ladder){
+          flame.x=ladder.x;
+          flame.targetFloor=ladder.floor===flame.floor?flame.floor+1:flame.floor-1;
+        }
       }
-      flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*30*dt));
-      if(flame.x===minX)flame.direction=1;
-      if(flame.x===maxX)flame.direction=-1;
-      const y=rivetY(flame.floor);
+      const y=flame.y;
       if(Math.abs(flame.x-p.x)<10&&p.y>y-FLAME_HEIGHT&&p.y-14<y){this.die();return;}
     }
     for(const item of this.bonuses){
@@ -357,7 +392,7 @@ export class KongyKong{
       if(!r.removed){rect(r.x-5,y,10,3,'#ffff60');rect(r.x-3,y+3,6,6,'#ffae30');}
     }
     for(const flame of this.flames){
-      const y=rivetY(flame.floor);
+      const y=flame.y;
       const tip=flame.x+(Math.floor(this.clock*8)%2?1:-3);
       rect(tip,y-FLAME_HEIGHT,3,14,'#ff4920');
       rect(flame.x-4,y-22,8,18,'#ff4920');
@@ -393,14 +428,15 @@ export class KongyKong{
     const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
     const sprite=(name,x,y,scale=1)=>drawCharacter(ctx,name,x,y,scale);
     // Red girders and cyan ladders against the original black arcade backdrop.
-    if(this.rivetStage)this.drawRivets(rect,sprite);
+    if(this.elevator)this.elevator.draw(ctx,rect,sprite,this.clock);
+    else if(this.rivetStage)this.drawRivets(rect,sprite);
     else for(let floor=0;floor<7;floor++){
       const [start,end]=floorSpan(floor);
       for(let x=start;x<end;x+=8)rect(x,girderY(floor,x),8,3,'#ff3058');
       for(let x=start;x<end;x+=16){const y=girderY(floor,x);rect(x,y+7,16,2,'#ff3058');rect(x+4,y+3,3,4,'#ff3058');}
     }
     const surfaceY=this.rivetStage?rivetY:girderY;
-    for(const l of this.rivetStage?RIVET_LADDERS:KONG_LADDERS){
+    for(const l of this.elevator?[]:this.rivetStage?RIVET_LADDERS:KONG_LADDERS){
       const drop=this.rivetStage?this.platformDrop(l.floor+1,l.x):0;
       const top=surfaceY(l.floor+1,l.x)+drop;
       const bottom=surfaceY(l.floor,l.x)+(this.rivetStage?this.platformDrop(l.floor,l.x):0);
@@ -435,7 +471,7 @@ export class KongyKong{
         ctx.restore();
       }else this.drawMonkey(ctx,290,rivetY(4)-51,3,lift,side);
       if(this.stomp>=.3)rect(this.player.x-7,rivetY(4)-3,14,3,'#ff3030');
-    }else{
+    }else if(!this.elevator){
       const monkey=this.monkeyPose();
       this.drawMonkey(ctx,monkey.x,monkey.y,monkey.scale);sprite('girl',540,48);
       if(this.stomp>=.3){
@@ -477,7 +513,29 @@ export class KongyKong{
       }
     }
     const p=this.player;
-    if(p.roastedUntil)drawCharacter(ctx,'player',p.x-6,p.y-14,1,p.facing,0,0,ROASTED_PALETTE);
+    if(this.deathTime!==null){
+      const y=Math.min(p.y-7,353);
+      if(!this.ghostOnly){
+        ctx.save();
+        ctx.translate(p.x,y);
+        ctx.rotate(p.facing*Math.min(this.deathTime/ROLL_SECONDS,1)*2.5*Math.PI);
+        drawCharacter(ctx,'player',-6,-7,1,p.facing);
+        ctx.restore();
+      }
+      if(this.deathTime>=ROLL_SECONDS){
+        const rise=(this.deathTime-ROLL_SECONDS)/GHOST_SECONDS;
+        ctx.save();
+        ctx.globalAlpha=1-rise;
+        drawCharacter(ctx,'ghost',p.x-5,y-5-48*rise,1,1,0,0,GHOST_PALETTE);
+        ctx.restore();
+      }
+    }else if(this.elevator?.rejection?.angle){
+      ctx.save();
+      ctx.translate(p.x,p.y-7);
+      ctx.rotate(this.elevator.rejection.angle);
+      drawCharacter(ctx,'player',-6,-7,1,p.facing);
+      ctx.restore();
+    }else if(p.roastedUntil)drawCharacter(ctx,'player',p.x-6,p.y-14,1,p.facing,0,0,ROASTED_PALETTE);
     else if(this.stomp<.3&&(!this.delay||Math.floor(this.clock*10)%2))drawCharacter(ctx,'player',p.x-6,p.y-14+(this.rivetStage?this.platformDrop(p.floor,p.x):0),1,p.facing);
     if(this.hammer){
       const head=this.hammerPose();
