@@ -19,7 +19,7 @@ img{display:block;width:min(100%,720px);height:auto;background:#d8b89a;image-ren
 <script type="module">
 const names=['cat','koi','boombox','moth','ufo','octopus','window'];
 // Double-resolution redraws waiting for review, shown under the original.
-const redrawn=new Set(['cat']);
+const redrawn=new Set();
 document.getElementById('list').innerHTML=names.map(name=>{
   const src=`./assets/cafe-graffiti-${name}.png`;
   const redraw=redrawn.has(name)?`<h2>${name}, redrawn at 288 × 162</h2><img src="./assets/cafe-graffiti-${name}-2x.png" alt="${name} mural, redrawn">`:'';
