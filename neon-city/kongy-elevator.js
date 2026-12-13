@@ -14,7 +14,9 @@ const ladders=[ladder(67,start,middle),ladder(109,middle,upper),ladder(222,lower
 const patrols=[[[222,200],[266,200],[266,257],[222,257]],[[512,165],[572,165],[572,238],[552,238],[572,238],[572,165]]];
 
 const centerX=surface=>(surface.left+surface.right)/2;
-const footY=(surface,x)=>surface.y+(surface.slope??0)*(x-centerX(surface));
+const contactX=(surface,x)=>Math.max(surface.left,Math.min(surface.right,x));
+const footY=(surface,x)=>surface.y+(surface.slope??0)*(contactX(surface,x)-centerX(surface));
+const overlapsPlatform=(surface,x,tolerance)=>x+tolerance>surface.left&&x-tolerance<surface.right;
 const MAX_SLOPE=.2;
 const MAX_JUMP_DESCENT=45;
 const GIRL_X=283;
@@ -88,21 +90,26 @@ export class KongElevator{
         const previousX=p.x;
         p.x+=(move*speed+downhillDrift)*dt;
         if(p.support)p.y=footY(p.support,p.x);
-        if(p.support&&(p.x<p.support.left||p.x>p.support.right)){game.die();return;}
+        if(p.support&&!overlapsPlatform(p.support,p.x,4)){
+          p.fellFrom=p.support;
+          p.support=null;p.air=true;p.dropped=true;p.vy=0;p.jumpPeakY=p.y;p.jumpDirection=move;
+        }
         if(p.air){
           const from=p.y;
           p.vy+=500*dt;p.y+=p.vy*dt;
           p.jumpPeakY=Math.min(p.jumpPeakY,p.y);
           // Compare against both positions of a moving car, ignoring its return to the shaft entrance.
           for(const surface of this.surfaces){
+            if(surface===p.fellFrom)continue;
             if(surface.direction&&Math.abs(surface.y-surface.previousY)>1)continue;
             if(hitsPlatformSide(surface,previousX,from,p.x,p.y)){game.die();return;}
             const y=footY(surface,p.x);
-            const before=surface.direction?surface.previousY+surface.previousSlope*(p.x-centerX(surface)):y;
-            if(p.vy<=0||from>before||p.y<y||p.x<surface.left||p.x>surface.right)continue;
+            const before=surface.direction?surface.previousY+surface.previousSlope*(contactX(surface,p.x)-centerX(surface)):y;
+            if(p.vy<=0||from>before||p.y<y||!overlapsPlatform(surface,p.x,6))continue;
+            if(p.dropped){p.y=y;game.die();return;}
             p.y=y;p.support=surface;p.air=false;p.vy=0;break;
           }
-          if(p.y-p.jumpPeakY>MAX_JUMP_DESCENT){game.die({ghostOnly:p.y>=330});return;}
+          if(p.dropped?p.y>=360:p.y-p.jumpPeakY>MAX_JUMP_DESCENT){game.die({ghostOnly:p.y>=330});return;}
         }
       }
     }

@@ -989,6 +989,11 @@ if(ping){
     return;
   }
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(ping.kind==='kong'&&k==='x'){
+    e.preventDefault();
+    if(running&&!ping.over&&!e.repeat)ping.pressLevelSkip();
+    return;
+  }
   if(ping.kind==='ghost'){
     if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','s','a','d',' ','Escape'].includes(k))return;
     e.preventDefault();

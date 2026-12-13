@@ -102,7 +102,14 @@ export class KongyKong{
     if(--this.lives===0){this.over=true;return;}
     this.resetPlayer();this.barrels=[];this.spawnIn=0;this.time=90;this.delay=1;
   }
+  skipPresses=0;
+  pressLevelSkip(){
+    if(++this.skipPresses<3)return;
+    this.deathTime=null;this.stomp=0;
+    this.restartLevel();
+  }
   restartLevel(){
+    this.skipPresses=0;
     this.level++;
     this.won=false;this.victoryTime=0;this.time=90;this.barrels=[];this.spawnIn=0;this.delay=.6;
     this.resetPlayer();this.jumpHeld=false;
