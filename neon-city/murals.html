@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Café murals</title>
+<style>
+body{margin:0;padding:24px 16px;background:#1b1418;color:#f2e8e4;font:16px/1.5 system-ui,sans-serif}
+h1{margin:0 0 20px;font-size:32px}
+section{margin:0 0 36px}
+h2{margin:0 0 8px;font-size:18px}
+img{display:block;width:min(100%,720px);height:auto;background:#d8b89a;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<h1>Café murals</h1>
+<main id="list"></main>
+<script type="module">
+const names=['cat','koi','boombox','moth','ufo','octopus','window'];
+document.getElementById('list').innerHTML=names.map(name=>{
+  const src=`./assets/cafe-graffiti-${name}.png`;
+  return `<section><h2>${name}</h2><img src="${src}" alt="${name} mural"></section>`;
+}).join('');
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-const graffiti=await Promise.all(['cat','koi','boombox','moth','ufo','octopus'].map(async name=>{
+const graffiti=await Promise.all(['cat','koi','boombox','moth','ufo','octopus','window'].map(async name=>{
   const image=new Image();
   image.src=new URL(`./assets/cafe-graffiti-${name}.png`,import.meta.url).href;
   await image.decode();
