@@ -317,7 +317,7 @@ export class KongyKong{
         if(hole.x<flame.x)minX=Math.max(minX,hole.x+11);
         else maxX=Math.min(maxX,hole.x-11);
       }
-      flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*HORIZONTAL_SPEED*dt));
+      flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*30*dt));
       if(flame.x===minX)flame.direction=1;
       if(flame.x===maxX)flame.direction=-1;
       const y=flame.y;
