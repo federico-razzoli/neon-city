@@ -10,7 +10,7 @@ MIDNITE BOOKS visitors and the bookseller plan routes and check each movement st
 
 BLUE NOTE uses Three.js targets for the clerks on all three floors, all three tills, the counter records, the cat, the exit, and the basement toilet entrance. Across venues, tills use the unscaled WINES model and interaction bounds derived from its geometry. On the computer floor, the fake door swings open 95° even when the player stands in its path. At the end of the opening swing, the door becomes solid and the player can push it.
 
-The hotel uses Three.js interaction targets for doors, staff, guests, seats, and fixtures in the lobby, corridors, stairwell, and storage room.
+The hotel uses Three.js interaction targets for doors, staff, guests, seats, and fixtures in the lobby, corridors, stairwell, and storage room. In all four areas, the player and companion use the same movement bounds and block each other. Moving guests and the receptionist also check the companion. Stairwell encounters account for each person’s elevation.
 
 The hotel, BLUE NOTE, and pub staff batch native Three.js cylinders and rods. The ice cream van batches its round exterior supports, cab controls, and rear utensils with the body. Park pines and signposts use native cylinders with the original facet palettes.
 

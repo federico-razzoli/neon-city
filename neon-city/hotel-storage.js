@@ -19,7 +19,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 import {Vector2} from './vendor/three/three.module.js';
 import {doorwayTarget,nearestSurfaceTarget} from './three-floor-targets.js';
-import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
+import {floorBounds,hotelPersonBlocks,stepHotelMovement} from './three-hotel-spatial.js';
 import {drawCylinder,drawRod} from './pub-interior.js?v=taps-turned-1';
 import {HOTEL_NOTE,TAKEN} from './inventory.js?v=hotel-note-1';
 
@@ -74,9 +74,10 @@ export function interactStorage(player,hotel,inventory){
 
 const storageAisle=floorBounds(shelf.depth,0,width-2*shelf.depth,depth).expandByScalar(-.3);
 const crateBounds=floorBounds(crate.x,crate.z,crate.w,crate.d);
-export function moveInHotelStorage(player,dx,dz){
+export function moveInHotelStorage(player,dx,dz,people){
   const point=new Vector2();
-  const clear=(x,z)=>storageAisle.containsPoint(point.set(x,z))&&crateBounds.distanceToPoint(point)>=.3;
+  const clear=(x,z)=>storageAisle.containsPoint(point.set(x,z))&&crateBounds.distanceToPoint(point)>=.3&&
+    !hotelPersonBlocks(player,{x,z},people);
   stepHotelMovement(dx,dz,.1,(stepX,stepZ)=>{
     if(stepX&&clear(player.x+stepX,player.z))player.x+=stepX;
     if(stepZ&&clear(player.x,player.z+stepZ))player.z+=stepZ;

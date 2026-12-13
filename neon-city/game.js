@@ -802,13 +802,33 @@ function debugLisa(){
 // Debug spawns have no previous doorway. Use the room entrance for their departure.
 const companionRooms={cafe:CAFE,'blue-note':{spawn:blueNoteSpawn},hotel:HOTEL,stairs:HOTEL_STAIRWELL,corridor:HOTEL_CORRIDOR,
   storage:HOTEL_STORAGE,lavatory:LAVATORY,cubicle:CUBICLE,bookshop:BOOKSHOP,arcade:ARCADE};
+function hotelActorHeight(actor,room){
+  if(room==='stairs')return stairwellHeight(actor,actor===player?hotelStairs:actor.stairs);
+  return room==='hotel'?hotelFloorHeight(actor.x,actor.z):0;
+}
+function hotelBody(actor,room){
+  return {x:actor.x,z:actor.z,y:hotelActorHeight(actor,room)};
+}
+function hotelCompanion(room){
+  return activeCompanion?.visible&&activeCompanion.room===room?hotelBody(activeCompanion,room):null;
+}
+function moveHotelActor(actor,room,dx,dz){
+  if(!dx&&!dz)return false;
+  const people=hotelGuests();
+  const other=actor===player?hotelCompanion(room):hotelBody(player,room);
+  if(other)people.push(other);
+  if(room==='hotel')return moveInHotel(actor,dx,dz,people,currentHotel);
+  if(room==='stairs')moveInHotelStairwell(actor,dx,dz,actor===player?hotelStairs:actor.stairs,people);
+  else if(room==='corridor')moveInHotelCorridor(actor,dx,dz,people);
+  else moveInHotelStorage(actor,dx,dz,people);
+}
 function moveIndoorCompanion(actor,dx,dz){
   const x=actor.x,z=actor.z;
   switch(actor.room){
-    case 'hotel': moveInHotel(actor,dx,dz,hotelGuests(),currentHotel);actor.y=hotelFloorHeight(actor.x,actor.z);break;
-    case 'stairs': moveInHotelStairwell(actor,dx,dz,actor.stairs,hotelGuests());actor.y=stairwellHeight(actor,actor.stairs);break;
-    case 'corridor': moveInHotelCorridor(actor,dx,dz,hotelGuests());break;
-    case 'storage': moveInHotelStorage(actor,dx,dz);break;
+    case 'hotel': case 'stairs': case 'corridor': case 'storage':
+      moveHotelActor(actor,actor.room,dx,dz);
+      actor.ground=actor.y=hotelActorHeight(actor,actor.room);
+      break;
     case 'lavatory': washroomSpatial('lavatory').move(actor,dx,dz,lavatoryLife?.walker);break;
     case 'cubicle': washroomSpatial('cubicle').move(actor,dx,dz);break;
     case 'cafe': cafeSpatial.move(actor,dx,dz,cafeService?.bartender,currentVenue);break;
@@ -1416,15 +1436,15 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent=currentArcadeName;
     }else if(insideHotel){
-      advanceHotelReceptionist(currentHotel,dt,hotelGuestScene()==='lobby'?[player,...hotelGuests()]:undefined);
-      hotelLife.update(dt,player,hotelGuestScene(),hotelStairs&&!hotelCorridor?stairwellHeight(player,hotelStairs):hotelFloorHeight(player.x,player.z),canSeeHotelGuest);
+      const room=debugScene(),companion=hotelCompanion(room);
+      advanceHotelReceptionist(currentHotel,dt,room==='hotel'?[player,...hotelGuests(),...(companion?[companion]:[])]:undefined);
+      hotelLife.update(dt,player,hotelGuestScene(),hotelActorHeight(player,room),canSeeHotelGuest,companion);
       if(hotelCorridor)advanceCorridorWindow(corridorWindowState(currentHotel,hotelStairs.floor),dt);
-      if(hotelCorridor){if(!windowView)moveInHotelCorridor(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,hotelGuests());
-      }else if(hotelStorage)moveInHotelStorage(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
-      else if(hotelStairs)moveInHotelStairwell(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,hotelStairs,hotelGuests());
-
-      const bumpedClerk=!hotelStairs&&!playerSeat&&moveInHotel(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,hotelGuests(),currentHotel);
-      if(bumpedClerk)showClerkBump();
+      if(!windowView&&!playerSeat){
+        const dx=(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed;
+        const dz=(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed;
+        if(moveHotelActor(player,room,dx,dz))showClerkBump();
+      }
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent=hotelCorridor?`HOTEL / FLOOR ${hotelStairs.floor} / CORRIDOR`:hotelStorage?'HOTEL / FLOOR 2 / STORAGE':hotelStairs?`HOTEL / FLOOR ${hotelStairs.floor} / STAIRWELL`:'HOTEL / LOBBY';
     }else{

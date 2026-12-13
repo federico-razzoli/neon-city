@@ -213,7 +213,7 @@ export class HotelLife{
   // Follow the actual path by distance, including zero-distance doorway
   // transitions. Check her next step before committing his movement, so a
   // player blocking either guest holds the whole pair.
-  followStep(position,distance,player,scene,playerY,finishing=false){
+  followStep(position,distance,people,scene,finishing=false){
     const total=this.leadDistance+(finishing?0:distance);
     const trail=finishing?this.trail:[...this.trail,{...position,distance:total}];
     const progress=finishing?Math.min(total,this.followDistance+distance):Math.max(0,total-.9);
@@ -225,20 +225,22 @@ export class HotelLife{
     const next={scene:a.scene,x:positionOnTrail.x,z:positionOnTrail.z,y:positionOnTrail.y,
       facingX:b.facingX,facingZ:b.facingZ,walkTime:progress/GUEST_SPEED,hidden:total<.9};
     const follower=this.companion;
-    if(!next.hidden&&(next.scene??'lobby')===scene&&Math.abs(next.y-playerY)<1.5&&
-      hotelPersonBlocks(follower.hidden||follower.scene!==next.scene?next:follower,next,player))return false;
+    if(!next.hidden&&(next.scene??'lobby')===scene&&people.some(p=>Math.abs(next.y-p.y)<1.5&&
+      hotelPersonBlocks(follower.hidden||follower.scene!==next.scene?next:follower,next,p)))return false;
     Object.assign(follower,next);
     this.trail=trail.slice(index);this.leadDistance=total;this.followDistance=progress;
     return true;
   }
-  update(dt,player,scene='lobby',playerY=hotelFloorHeight(player?.x??0,player?.z??0),canSeeGuest=()=>false){
+  update(dt,player,scene='lobby',playerY=hotelFloorHeight(player?.x??0,player?.z??0),canSeeGuest=()=>false,companion=null){
+    const people=[{...player,y:playerY}];
+    if(companion)people.push(companion);
     this.held=false;
     if(this.walker){
       const w=this.walker;let travel=dt*GUEST_SPEED;
       if(w.done){
         while(travel>0){
           const move=Math.min(travel,.05);
-          if(!this.followStep(null,move,player,scene,playerY,true)){this.held=true;return;}
+          if(!this.followStep(null,move,people,scene,true)){this.held=true;return;}
           if(this.followDistance>=this.leadDistance){this.finishEvent();return;}
           travel-=move;
         }
@@ -253,7 +255,7 @@ export class HotelLife{
         }
         const target=(w.route??ROBOT_ROUTE)[w.leg];
         if((target.scene??'lobby')!==(w.scene??'lobby')){
-          if((target.scene??'lobby')===scene&&hotelPersonBlocks(target,target,player)){this.held=true;return;}
+          if((target.scene??'lobby')===scene&&people.some(p=>Math.abs((target.y??0)-p.y)<1.5&&hotelPersonBlocks(target,target,p))){this.held=true;return;}
           Object.assign(w,{x:target.x,z:target.z,y:target.y??hotelFloorHeight(target.x,target.z),scene:target.scene});
           if(this.companion)this.trail.push({...w,distance:this.leadDistance});
           continue;
@@ -277,9 +279,9 @@ export class HotelLife{
         const move=Math.min(d,travel,.05);
         const point=new Vector2(w.x,w.z).addScaledVector(direction,move);
         const next={x:move===d?target.x:point.x,z:move===d?target.z:point.y};
-        if((w.scene??'lobby')===scene&&Math.abs(w.y-playerY)<1.5&&hotelPersonBlocks(w,next,player)){this.held=true;return;}
+        if((w.scene??'lobby')===scene&&people.some(p=>Math.abs(w.y-p.y)<1.5&&hotelPersonBlocks(w,next,p))){this.held=true;return;}
         next.y=(w.scene??'lobby')==='lobby'?hotelFloorHeight(next.x,next.z):w.y+((target.y??0)-w.y)*(move/d);
-        if(this.companion&&!this.followStep({...w,...next},move,player,scene,playerY)){this.held=true;return;}
+        if(this.companion&&!this.followStep({...w,...next},move,people,scene)){this.held=true;return;}
         Object.assign(w,next);w.walkTime+=move/GUEST_SPEED;travel-=move;
       }
       return;
@@ -295,7 +297,7 @@ export class HotelLife{
     }
     const {type,stateKey,arriving,withCompanion,route}=this.pending,[start]=route;
     // Someone standing at that door keeps it shut until they step aside.
-    if((start.scene??'lobby')===scene&&hotelPersonBlocks(start,start,player))return;
+    if((start.scene??'lobby')===scene&&people.some(p=>Math.abs((start.y??hotelFloorHeight(start.x,start.z))-p.y)<1.5&&hotelPersonBlocks(start,start,p)))return;
     this.walker={...start,y:start.y??hotelFloorHeight(start.x,start.z),route,arriving,leg:1,type,variant:0,walkTime:0,facingX:0,facingZ:stateKey&&arriving?1:-1};
     if(stateKey)this.state[stateKey]=arriving;
     if(type===7)this.state.businessmanCompanionInside=arriving&&withCompanion;
