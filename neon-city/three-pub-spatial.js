@@ -6,6 +6,8 @@ import {PUB,pubLegScale,PUB_SEATED_BASE,PUB_SEATING_SCALE,PUB_TABLE_HEIGHT,pubCh
 
 // Gameplay coordinates have +Z forward; Three.js has reflected Z.
 // Solid volumes describe furniture rather than the old expanded clearance zones.
+export const pubWalkerRadius=type=>.32*pubLegScale(type)*characterGirth(type);
+
 export function createThreePubSpatial(){
   const geometry=new BoxGeometry(1,1,1),cylinder=new CylinderGeometry(1,1,1,32),material=new MeshBasicMaterial({side:DoubleSide});
   const fixed=[],targets=[],dynamic=[],people=new Map();
@@ -45,41 +47,35 @@ export function createThreePubSpatial(){
       entry.data=data;entry.center.set(x,0,-z);entry.mesh.position.set(x,y,-z);entry.mesh.updateMatrixWorld(true);dynamic.push(entry);
     }
     dynamic.push(bartender);
-    const radius=type=>.32*pubLegScale(type)*characterGirth(type);
     for(const chair of chairs){
       const type=patrons[chair.tableIndex]?.[chair.seat];
       if(type!=null)person(`seat-${chair.tableIndex}-${chair.seat}`,chair.x+chair.w/2,chair.z+chair.d/2,
-        radius(type),PUB_SEATED_BASE+characterHeight(type)*32/48,'patron',chair);
+        pubWalkerRadius(type),PUB_SEATED_BASE+characterHeight(type)*32/48,'patron',chair);
     }
     // Walker may be one standing person or a list of them.
     [walker].flat().filter(Boolean).forEach((w,i)=>person(i?`walker-${i}`:'walker',w.x,w.z,
-      radius(w.type),characterHeight(w.type),'walker',w));
+      pubWalkerRadius(w.type),characterHeight(w.type),'walker',w));
     // Small counter objects have wider interaction volumes for forgiving aim.
     // These are targeting proxies only; movement colliders stay unchanged.
     person('beer',beer.x,beer.z,beer.radius+.18,.32,'beer',null,PUB.bar.height+.16);
     PUB.taps.forEach((tap,i)=>person(`tap-${i}`,tap.x,tap.z,tap.radius+.2,tap.targetHeight,'tap',null,PUB.bar.height+tap.targetHeight/2));
   }
-  // Use the same furniture footprints with the patron planner's original padding.
-  const routeRadius=.18;
-  const floor=new Box3(new Vector3(routeRadius,0,-PUB.depth+routeRadius),
-    new Vector3(PUB.width-routeRadius,0,-routeRadius));
-  const routeBoxes=fixed.filter(e=>e.bounds).map(e=>({
-    chair:e.type==='chair'?e.data:null,bounds:e.bounds.clone().expandByScalar(routeRadius)
-  }));
-  const routeTables=fixed.filter(e=>e.type==='table').map(e=>new Sphere(e.center,e.radius+routeRadius));
-  const bartenderClearance=new Sphere(bartender.center,bartender.radius+routeRadius);
-  function routePointCheck(chair){
-    const boxes=routeBoxes.filter(e=>!chair||!e.chair||
-      e.chair.tableIndex!==chair.tableIndex||e.chair.seat!==chair.seat);
+  function routePointCheck(chair,radius=.18){
+    const solids=fixed.filter(e=>!chair||e.type!=='chair'||
+      e.data.tableIndex!==chair.tableIndex||e.data.seat!==chair.seat);
+    solids.push(bartender);
     return p=>{
-      position.set(p.x,0,-p.z);
-      if(!floor.containsPoint(position)||bartenderClearance.containsPoint(position))return false;
-      for(const {bounds} of boxes){
-        if(position.x>bounds.min.x&&position.x<bounds.max.x&&
-          position.z>bounds.min.z&&position.z<bounds.max.z)return false;
-      }
-      return !routeTables.some(table=>table.distanceToPoint(position)<0);
+      if(p.x<radius||p.x>PUB.width-radius||p.z<radius||p.z>PUB.depth-radius)return false;
+      position.set(p.x,.8,-p.z);
+      sphere.set(position,radius);
+      return !solids.some(entry=>intersectsBody(entry,sphere));
     };
+  }
+  function intersectsBody(entry,body){
+    if(entry.bounds)return entry.bounds.intersectsSphere(body);
+    personSphere.center.set(entry.center.x,body.center.y,entry.center.z);
+    personSphere.radius=entry.radius;
+    return body.intersectsSphere(personSphere);
   }
 
   const step=new Line3(),body=new Sphere(new Vector3(),.85),nearest=new Vector3();
@@ -94,17 +90,16 @@ export function createThreePubSpatial(){
       step.end.distanceToSquared(body.center)>step.start.distanceToSquared(body.center))return false;
     return body.distanceToPoint(step.closestPointToPoint(body.center,true,nearest))<0;
   }
-  function move(player,dx,dz,patrons,walker,bumpedSeats=[],bumpedWalkers=[]){
+  function move(player,dx,dz,patrons,walker,bumpedSeats=[],bumpedWalkers=[],radius=.18){
     sync(patrons,walker);let bumped=false;
     const solids=[...fixed,...dynamic.filter(e=>['bartender','patron','walker'].includes(e.type))];
     // A compact body, with substeps shorter than its radius to prevent tunnelling.
-    const radius=.18,count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
+    const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
     function clear(x,z){
       if(x<radius||z<radius||x>PUB.width-radius||z>PUB.depth-radius)return false;
       position.set(x,.8,-z);sphere.set(position,radius);
       for(const entry of solids){
-        const hit=entry.bounds?entry.bounds.intersectsSphere(sphere):sphere.intersectsSphere(personSphere.set(personSphere.center.set(entry.center.x,.8,entry.center.z),entry.radius));
-        if(!hit)continue;
+        if(!intersectsBody(entry,sphere))continue;
         if(!entry.bounds&&Math.hypot(player.x-entry.center.x,player.z+entry.center.z)<radius+entry.radius&&Math.hypot(x-entry.center.x,z+entry.center.z)>Math.hypot(player.x-entry.center.x,player.z+entry.center.z))continue;
         const nearby=entry.type==='chair'?entry.data:tableChair(entry,position);
         const chair=nearby&&patrons[nearby.tableIndex]?.[nearby.seat]!=null?nearby:entry.type==='patron'?entry.data:null;
@@ -137,4 +132,9 @@ export function createThreePubSpatial(){
     return hit?{type:hit.type,chair:hit.data}:null;
   }
   return {move,target,routePointCheck,blocksPerson,dispose(){geometry.dispose();cylinder.dispose();material.dispose();fixed.length=targets.length=dynamic.length=0;people.clear();}};
+}
+
+let sharedSpatial;
+export function getPubSpatial(){
+  return sharedSpatial??=createThreePubSpatial();
 }

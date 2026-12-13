@@ -1,3 +1,4 @@
+import {getLavatorySpatial} from './three-lavatory-spatial.js';
 import {randomReply} from './random-reply.js';
 import {sprite} from './sprites.js?v=bumps-1';
 /*
@@ -19,7 +20,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
-import {drawCylinder,drawRod,facingDoorway,facingNearest,pubPersonBlocks} from './pub-interior.js?v=staff-room-1';
+import {drawCylinder,drawRod,facingDoorway,facingNearest} from './pub-interior.js?v=staff-room-1';
 
 // The pub's lavatory, entered through the TOILET door at the back of the
 // lounge. Local coordinates: the way back to the pub is centred on the south
@@ -36,15 +37,7 @@ export const CUBICLE_REPLIES=["SORRY, I'M IN!",'JUST A MINUTE, PLEASE!'];
 
 // A robot walking out is in the way, as people are in the pub.
 export function moveInLavatory(player,dx,dz,walker){
-  const radius=.3,{width:W,depth:D,sinks}=LAVATORY;
-  const clear=(x,z)=>!pubPersonBlocks(player,{x,z},walker)&&x>=radius&&x<=W-radius&&z>=radius&&z<=D-radius&&
-    !sinks.some(s=>x>s.x-radius&&x<s.x+s.w+radius&&z>s.z-radius&&z<s.z+s.d+radius);
-  // Substeps keep running and diagonal motion from crossing the sinks.
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
-  for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
-  }
+  getLavatorySpatial().move(player,dx,dz,walker);
 }
 export const facingLavatoryExit=player=>player.z>LAVATORY.door.z&&facingDoorway(player,LAVATORY.door,LAVATORY.door.halfWidth);
 export const facingCubicle=player=>player.z<LAVATORY.depth&&LAVATORY.cubicles.find(c=>facingDoorway(player,{x:c.x,z:LAVATORY.depth},c.halfWidth));
@@ -88,7 +81,7 @@ export class LavatoryLife{
     if(progress===1)this.mirrorChild=null;
   }
   delay(){return 20+this.random()*10;}
-  update(dt,occupied,player,blocksPerson=pubPersonBlocks,pointClear){
+  update(dt,occupied,player,blocksPerson=getLavatorySpatial().blocksPerson,pointClear=getLavatorySpatial().robotPointClear){
     this.updateMirrorChild(dt);
     this.held=false;
     if(this.walker){
@@ -361,15 +354,7 @@ export const BLUE_NOTE_CUBICLE={
 export const blueNoteSink={x:0,z:.9+extraDepth,w:.48,d:.56};
 export const facingBlueNoteSink=player=>facingNearest(player,[{...tapStream(blueNoteSink),radius:.22}]);
 export function moveInCubicle(player,dx,dz,withSink=false){
-  const radius=.3,{width:W,depth:D,toilet:t}=withSink?BLUE_NOTE_CUBICLE:CUBICLE;
-  const clear=(x,z)=>x>=radius&&x<=W-radius&&z>=radius&&z<=D-radius&&
-    !(withSink&&x<blueNoteSink.w+radius&&z>blueNoteSink.z-radius&&z<blueNoteSink.z+blueNoteSink.d+radius)&&
-    !(x>t.x-radius&&x<t.x+t.w+radius&&z>t.z-radius&&z<t.z+t.d+radius);
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
-  for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
-  }
+  getLavatorySpatial('cubicle',withSink).move(player,dx,dz);
 }
 export const facingCubicleExit=player=>player.z>CUBICLE.door.z&&facingDoorway(player,CUBICLE.door,CUBICLE.door.halfWidth);
 export const facingToilet=(player,withSink=false)=>facingNearest(player,[(withSink?BLUE_NOTE_CUBICLE:CUBICLE).seat]);

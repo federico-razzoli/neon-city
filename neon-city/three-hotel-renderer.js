@@ -5,7 +5,7 @@ import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {arcadeSpatial} from './arcade-interior.js?v=bricks-2';
 import {cafeSpatial} from './three-cafe-spatial.js';
 import {createThreeBookshopSpatial} from './three-bookshop-spatial.js';
-import {createThreePubSpatial} from './three-pub-spatial.js';
+import {getPubSpatial} from './three-pub-spatial.js';
 import {profilePhase} from './render-profile.js';
 import {NATIVE_VIEW,OVERLAY_DIM} from './render-camera.js';
 import {createThreeStorageScene} from './three-storage-scene.js';
@@ -69,17 +69,17 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
     const autoClear=renderer.autoClear;renderer.autoClear=false;
     try{renderer.render(scene,camera);}finally{renderer.autoClear=autoClear;}
   }
-  let bookshopSpatial=null,pubSpatial=null;
+  let bookshopSpatial=null;
   let horns=null;
   let room=null,hotel=null,destination=null,floor=null;
-  function leave(){horns?.dispose();horns=null;bookshopSpatial?.dispose();bookshopSpatial=null;pubSpatial?.dispose();pubSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
+  function leave(){horns?.dispose();horns=null;bookshopSpatial?.dispose();bookshopSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
   return {
     get wineShopSpatial(){return destination==='wines'?room.spatial:undefined;},
     playBlueNoteChuckle(context){if(destination==='blue-note')room.playChuckle(context);},
     get blueNoteSpatial(){return destination==='blue-note'?room.spatial:undefined;},
     arcadeSpatial,cafeSpatial,
     get bookshopSpatial(){return bookshopSpatial??=createThreeBookshopSpatial();},
-    get pubSpatial(){return pubSpatial??=createThreePubSpatial();},
+    get pubSpatial(){return getPubSpatial();},
     hitsBenchFace(x,y){return destination==='street'&&room.hitsBenchFace(x,y);},
     render(frame){
       if(frame.cafeRearDark){

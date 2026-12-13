@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {getPubSpatial} from './three-pub-spatial.js';
 import {acrossCounterTarget as facingAcrossCounter,behindClerkDesk} from './clerk-interaction.js';
 import {COUNTER_DEPTH,HOTEL_RAIL_HEIGHT,CLERK_HEIGHT,CLERK_RADIUS} from './counter-dimensions.js';
 import {facesEntrance} from './entrances.js';
@@ -107,9 +108,9 @@ export function createPubPatrons(random=Math.random){
     return seats;
   });
 }
-export function ensureSeatedPubPatron(patrons,type,reserved){
+export function ensureSeatedPubPatron(patrons,type,...reserved){
   if(pubTypesPresent(patrons).includes(type))return;
-  const chairs=pubChairs().filter(c=>!(c.tableIndex===reserved?.tableIndex&&c.seat===reserved.seat));
+  const chairs=pubChairs().filter(c=>!reserved.some(r=>r&&c.tableIndex===r.tableIndex&&c.seat===r.seat));
   const occupant=c=>patrons[c.tableIndex][c.seat];
   const chair=chairs.find(c=>occupant(c)==null&&patrons[c.tableIndex][1-c.seat]==null)
     ??chairs.find(c=>occupant(c)==null)
@@ -231,53 +232,10 @@ export class StaffTalk{
   }
 }
 export function pubPersonBlocks(start,end,person){
-  if(Array.isArray(person))return person.some(p=>pubPersonBlocks(start,end,p));
-  if(!person)return false;
-  const clearance=.85,dx=end.x-start.x,dz=end.z-start.z;
-  const distance=Math.hypot(start.x-person.x,start.z-person.z);
-  // Allow someone already touching to move away rather than become trapped.
-  if(distance<clearance&&(start.x-person.x)*dx+(start.z-person.z)*dz>=0&&Math.hypot(end.x-person.x,end.z-person.z)>distance)return false;
-  const length=dx*dx+dz*dz,t=length?Math.max(0,Math.min(1,((person.x-start.x)*dx+(person.z-start.z)*dz)/length)):0;
-  return Math.hypot(start.x+dx*t-person.x,start.z+dz*t-person.z)<clearance;
+  return getPubSpatial().blocksPerson(start,end,person);
 }
-// Chair and table bumps report the affected occupied seat once each.
 export function moveInPub(player,dx,dz,patrons=[],walker,bumpedSeats=[],bumpedWalkers=[]){
-  const radius=.3,obstacles=[...PUB.walls,PUB.bar,PUB.shelves],chairs=pubChairs();
-  let bumpedPerson=false;
-  const overlaps=(x,z,b)=>x>b.x-radius&&x<b.x+b.w+radius&&z>b.z-radius&&z<b.z+b.d+radius;
-  const clear=(x,z)=>{
-    const hit=(Array.isArray(walker)?walker:[walker]).find(w=>pubPersonBlocks(player,{x,z},w));
-    if(hit){
-      if(!bumpedWalkers.includes(hit))bumpedWalkers.push(hit);
-      bumpedPerson=true;return false;
-    }
-    if(x<radius||x>PUB.width-radius||z<radius||z>PUB.depth-radius)return false;
-    if(obstacles.some(b=>overlaps(x,z,b)))return false;
-    const hitTable=PUB.tables.findIndex(b=>Math.hypot(x-b.x,z-b.z)<b.radius+radius);
-    if(hitTable!==-1){
-      // Only the table edge near a patron forgives an imprecise approach.
-      const nearest=chairs.filter(b=>b.tableIndex===hitTable&&patrons[b.tableIndex]?.[b.seat]!=null)
-        .sort((a,b)=>Math.hypot(x-a.x-a.w/2,z-a.z-a.d/2)-Math.hypot(x-b.x-b.w/2,z-b.z-b.d/2))[0];
-      if(nearest&&Math.hypot(x-nearest.x-nearest.w/2,z-nearest.z-nearest.d/2)<=1.6*PUB_SEATING_SCALE){
-        if(!bumpedSeats.includes(nearest))bumpedSeats.push(nearest);
-        bumpedPerson=true;
-      }
-      return false;
-    }
-    const hitChairs=chairs.filter(b=>overlaps(x,z,b));
-    const hitBartender=Math.hypot(x-PUB.bartender.x,z-PUB.bartender.z)<PUB.bartender.radius+radius;
-    const hitPatrons=hitChairs.filter(b=>patrons[b.tableIndex]?.[b.seat]!=null);
-    for(const chair of hitPatrons)if(!bumpedSeats.includes(chair))bumpedSeats.push(chair);
-    if(hitBartender||hitPatrons.length)bumpedPerson=true;
-    return !hitBartender&&!hitChairs.length;
-  };
-  // Substeps keep running and diagonal motion from crossing furniture or walls.
-  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
-  for(let i=0;i<count;i++){
-    if(dx&&clear(player.x+dx/count,player.z))player.x+=dx/count;
-    if(dz&&clear(player.x,player.z+dz/count))player.z+=dz/count;
-  }
-  return bumpedPerson;
+  return getPubSpatial().move(player,dx,dz,patrons,walker,bumpedSeats,bumpedWalkers);
 }
 // Faceted cylinders give glasses, bottles and tables actual round silhouettes.
 export function drawCylinder(face,x,y,z,r,h,color,top=color,rTop=r){

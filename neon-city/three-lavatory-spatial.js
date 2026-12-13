@@ -28,6 +28,7 @@ export function createThreeLavatorySpatial(kind='lavatory',withSink=false){
     if(!person)return false;
     const origin=new Vector3(start.x,0,-start.z),finish=new Vector3(end.x,0,-end.z),center=new Vector3(person.x,0,-person.z);
     if(origin.distanceTo(center)<clearance&&finish.distanceTo(center)>origin.distanceTo(center))return false;
+    if(origin.equals(finish))return origin.distanceTo(center)<clearance;
     segment.set(origin,finish);
     return segment.closestPointToPoint(center,true,new Vector3()).distanceTo(center)<clearance;
   }
@@ -62,4 +63,11 @@ export function createThreeLavatorySpatial(kind='lavatory',withSink=false){
     return hit?{type:hit.type,data:hit.data}:null;
   }
   return {move,target,blocksPerson,robotPointClear,dispose(){geometry.dispose();cylinder.dispose();material.dispose();entries.length=solids.length=0;}};
+}
+
+const queries=new Map();
+export function getLavatorySpatial(room='lavatory',withSink=false){
+  const key=withSink?'blue-note-cubicle':room;
+  if(!queries.has(key))queries.set(key,createThreeLavatorySpatial(room,withSink));
+  return queries.get(key);
 }

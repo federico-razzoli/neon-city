@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {blueNoteFallbackSpatial} from './three-blue-note-spatial.js';
 import {CLERK_SIDE_REPLY,facingClerkBehindDesk} from './clerk-interaction.js';
 import {Till,TILL_REPLY} from './three-till.js';
 import {createCatState} from './vendor/three-cats/cat.js';
@@ -62,35 +63,9 @@ export function fakeDoorTargetAngle(venue){
 function fakeDoorAngle(venue){
   return venue?.fakeDoorAngle??fakeDoorTargetAngle(venue);
 }
-function doorClearance(x,z,venue,angle=fakeDoorAngle(venue)){
-  const dx=x-fakeDoor.hingeX,dz=z-fakeDoor.hingeZ;
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const along=Math.abs(dx*c+dz*s-fakeDoor.w/2)-fakeDoor.w/2;
-  const across=Math.abs(dz*c-dx*s)-fakeDoor.depth/2;
-  return Math.hypot(Math.max(0,along),Math.max(0,across))+Math.min(0,Math.max(along,across));
-}
 export function facingFakeDoor(player,venue,spatial){
   if(player.blueLevel!==4||player.x>=fakeDoor.x)return false;
-  if(spatial)return spatial.facesDoor(player);
-  const angle=fakeDoorAngle(venue);
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const dx=player.x-fakeDoor.hingeX,dz=player.z-fakeDoor.hingeZ;
-  // Clip the interaction ray against the leaf in its rotating local coordinates.
-  const relative=player.angle+angle;
-  let near=0,far=2;
-  for(const [origin,direction,min,max] of [
-    [dx*c+dz*s,Math.sin(relative),0,fakeDoor.w],
-    [-dx*s+dz*c,Math.cos(relative),-fakeDoor.depth/2,fakeDoor.depth/2]
-  ]){
-    if(Math.abs(direction)<1e-8){
-      if(origin<min||origin>max)return false;
-    }else{
-      const a=(min-origin)/direction,b=(max-origin)/direction;
-      near=Math.max(near,Math.min(a,b));
-      far=Math.min(far,Math.max(a,b));
-    }
-  }
-  return near<=far;
+  return (spatial??blueNoteFallbackSpatial(fakeDoorAngle(venue))).facesDoor(player);
 }
 export const computerDesk={x:0,z:counterRear-counterDepth,w:5.5,d:counterDepth};
 export const computerTill=new Till(computerDesk.x+.88,computerDesk.z+.435);
@@ -137,20 +112,7 @@ export const blueNoteMovement={
   width:16,depth:roomDepth,radius:.28,
   fixtures:{0:groundFixtures,2:basementFixtures,4:computerFixtures}
 };
-const {width,depth,radius}=blueNoteMovement;
-const floorSpatial={
-  doorClearance,
-  onFloor(x,z){return x>=radius&&x<=width-radius&&z>=radius&&z<=depth-radius;},
-  hitsFixture(x,z,level,onClerkBump){
-    for(const r of blueNoteMovement.fixtures[level]??groundFixtures){
-      if(x>r.x-radius&&x<r.x+r.w+radius&&z>r.z-radius&&z<r.z+r.d+radius){
-        if(r.clerk)onClerkBump?.();
-        return true;
-      }
-    }
-    return false;
-  }
-};
+const {radius}=blueNoteMovement;
 // Levels 1 and 3 are the switchbacks below and above the ground floor.
 export function blueNoteFloor(actor){
   if(actor.blueLevel===2)return basementFloor;
@@ -169,15 +131,22 @@ function pushDoor(actor,x,z,venue,spatial){
   const stop=direction<0?-1.5*Math.PI:-.5*Math.PI;
   // A quarter turn exposes the hinge end even for a push right beside the pivot.
   let low=0,high=Math.min(Math.abs(stop-angle),Math.PI/2);
-  if(doorClearance(x,z,venue,angle+direction*high)<radius)return false;
+  function clearanceAt(turn){
+    spatial.setDoorAngle(angle+direction*turn);
+    return spatial.doorClearance(x,z);
+  }
+  if(clearanceAt(high)<radius){
+    spatial.setDoorAngle(angle);
+    return false;
+  }
   // Rotate only far enough for the player's collision circle to clear the leaf.
   for(let i=0;i<16;i++){
     const mid=(low+high)/2;
-    if(doorClearance(x,z,venue,angle+direction*mid)<radius)low=mid;
+    if(clearanceAt(mid)<radius)low=mid;
     else high=mid;
   }
   venue.fakeDoorAngle=venue.fakeDoorTarget=angle+direction*high;
-  spatial.setDoorAngle?.(venue.fakeDoorAngle);
+  spatial.setDoorAngle(venue.fakeDoorAngle);
   return true;
 }
 function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush,onClerkBump){
@@ -209,7 +178,7 @@ function moveBlueNoteAxis(actor,x,z,venue,spatial,canPush,onClerkBump){
   }
   actor.x=x;actor.z=z;actor.blueLevel=level;
 }
-export function moveInBlueNote(actor,dx,dz,venue,spatial=floorSpatial,canPush=true,onClerkBump){
+export function moveInBlueNote(actor,dx,dz,venue,spatial=blueNoteFallbackSpatial(fakeDoorAngle(venue)),canPush=true,onClerkBump){
   moveBlueNoteAxis(actor,actor.x+dx,actor.z,venue,spatial,canPush,onClerkBump);
   moveBlueNoteAxis(actor,actor.x,actor.z+dz,venue,spatial,canPush,onClerkBump);
 }

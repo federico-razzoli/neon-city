@@ -22,6 +22,7 @@ import {groundHeight,BLOCK,isRiverRow,RIVER_STAIRS,RIVER_WALK_HEIGHT,hasRiverSta
 import {ICE_CREAM_VAN,iceCreamVanFloor,iceCreamVanLocal} from './ice-cream-vans.js';
 import {RIVER_GRATE} from './river-grates.js';
 import {PUB,behindBar} from './pub-interior.js?v=bar-taps-1';
+import {getPubSpatial,pubWalkerRadius} from './three-pub-spatial.js';
 import {pubRoute} from './pub-life.js?v=npc-followup-1';
 
 const BENCH_DELAY=2;
@@ -53,6 +54,9 @@ export class PlayerFollower{
       routeTimer:0,pushTime:0,distanceWarned:false,inDoorway:true});
     if(room==='street'&&onRiver(this.z))this.atRiver=true;
   }
+  routeInPub(target,people,arrived){
+    return pubRoute(this,target,this.chair,getPubSpatial(),people,pubWalkerRadius(this.type),arrived);
+  }
   startLeaving(route,seconds=LEAVE_TIME){
     this.benchVisit=null;
     this.state='leaving';
@@ -61,7 +65,7 @@ export class PlayerFollower{
     if(!route.length)this.gone=true;
   }
   update(dt,context){
-    const {room,player,seated,patrons,bench,city,ground=0,door,moveIndoors}=context;
+    const {room,player,seated,patrons,bench,city,ground=0,door,moveIndoors,pubWalker}=context;
     if(this.gone)return;
     if(room!==this.room){this.gone=true;return;}
     if(this.state==='seated'){
@@ -72,7 +76,7 @@ export class PlayerFollower{
     if(this.state==='leaving'){
       const travel=WALK_SPEED*Math.min(dt,this.leaveTime);
       this.leaveTime-=dt;
-      if(room==='street'||room==='pub')this.walkRoute(travel,player,ground);
+      if(room==='street'||room==='pub')this.walkRoute(travel,player,ground,pubWalker);
       else{
         const target=this.route[0],dx=target.x-this.x,dz=target.z-this.z;
         const distance=Math.hypot(dx,dz);
@@ -92,7 +96,7 @@ export class PlayerFollower{
     }
     if(distance>=LEAVE_DISTANCE){
       if(room==='street')this.startLeaving(this.history.slice().reverse());
-      else if(room==='pub')this.startLeaving(pubRoute(this,{x:PUB.door.x,z:.4},this.chair)??[]);
+      else if(room==='pub')this.startLeaving(this.routeInPub({x:PUB.door.x,z:.4},pubWalker)??[]);
       else this.startLeaving([this.entryDoor??door]);
       return;
     }
@@ -314,7 +318,7 @@ export class PlayerFollower{
     }
     return true;
   }
-  followPlayer(dt,{player,city,moveIndoors,ground=0,bench=null,gate=null}){
+  followPlayer(dt,{player,city,moveIndoors,ground=0,bench=null,gate=null,pubWalker}){
     if(!gate)this.gateSide=0;
     if(this.room==='street'&&!this.benchSeated&&this.followRiverStairs(dt,player,city))return true;
     if(this.room==='street'&&this.updateBench(dt,bench,player,city,ground))return true;
@@ -324,17 +328,20 @@ export class PlayerFollower{
     }
     if(this.room==='street'&&!this.riverWalk&&this.followIntoVan(dt,player,city))return true;
     const room=this.room,dx=player.x-this.x,dz=player.z-this.z,distance=Math.hypot(dx,dz);
-    const travel=Math.min(dt*FOLLOW_SPEED,distance-GAP);
-    if(travel<=0)return false;
     if(room==='pub'){
-      const target={x:player.x-dx/distance*GAP,z:player.z-dz/distance*GAP};
+      const staffSide=behindBar(player);
+      const arrived=p=>behindBar(p)===staffSide&&Math.hypot(p.x-player.x,p.z-player.z)<=GAP+1e-6;
+      if(arrived(this)){this.routeTimer=0;return false;}
       this.routeTimer-=dt;
       if(this.routeTimer<=0){
         this.routeTimer=ROUTE_INTERVAL;
-        this.route=pubRoute(this,target,this.chair)??pubRoute(this,player,this.chair)??[];
+        const target={x:player.x-dx/distance*GAP,z:player.z-dz/distance*GAP};
+        this.route=this.routeInPub(target,[player,pubWalker],arrived)??[];
       }
-      this.walkRoute(travel,player,ground);
+      this.walkRoute(dt*FOLLOW_SPEED,player,ground,pubWalker);
     }else{
+      const travel=Math.min(dt*FOLLOW_SPEED,distance-GAP);
+      if(travel<=0)return false;
       const step=travel/distance;
       if(room==='street')this.moveOnStreet(city,dx*step,dz*step);
       else moveIndoors(this,dx*step,dz*step);
@@ -381,13 +388,16 @@ export class PlayerFollower{
     this.facingX=dx/distance;this.facingZ=dz/distance;
     this.walkTime+=distance/WALK_SPEED;
   }
-  walkRoute(travel,player,playerGround){
+  walkRoute(travel,player,playerGround,pubWalker){
+    const spatial=this.room==='pub'?getPubSpatial():null;
+    const clear=spatial?.routePointCheck(this.chair,pubWalkerRadius(this.type));
     while(travel>0&&this.route.length){
       const p=this.route[0],dx=p.x-this.x,dz=p.z-this.z,d=Math.hypot(dx,dz);
       if(d===0){this.route.shift();continue;}
-      const move=Math.min(d,travel),x=this.x+dx/d*move,z=this.z+dz/d*move;
+      const move=Math.min(d,travel,spatial ? .05 : Infinity),x=this.x+dx/d*move,z=this.z+dz/d*move;
       const after=Math.hypot(x-player.x,z-player.z);
-      if(Math.abs(playerGround-this.ground)<=1.5&&after<CLEARANCE[this.room]&&after<Math.hypot(this.x-player.x,this.z-player.z))return;
+      if(spatial&&(!clear({x,z})||spatial.blocksPerson(this,{x,z},[player,pubWalker])))return;
+      if(!spatial&&Math.abs(playerGround-this.ground)<=1.5&&after<CLEARANCE[this.room]&&after<Math.hypot(this.x-player.x,this.z-player.z))return;
       this.faceMovement(x-this.x,z-this.z);
       this.x=x;this.z=z;this.ground+=((p.ground??0)-this.ground)*move/d;
       travel-=move;

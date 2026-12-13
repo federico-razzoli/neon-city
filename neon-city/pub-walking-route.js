@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export function walkingRoute(start,end,clear,blocked){
+export function walkingRoute(start,end,clear,blocked,arrived){
   const step=.25;
   const segment=(a,b)=>{
     if(blocked?.(a,b))return false;
@@ -9,8 +9,10 @@ export function walkingRoute(start,end,clear,blocked){
     }
     return true;
   };
-  if(blocked?.(end,end))return null;
-  if(segment(start,end))return [end];
+  if(arrived?.(start))return [];
+  if(!blocked?.(end,end)&&(!arrived||arrived(end))){
+    if(segment(start,end))return [end];
+  }else if(!arrived)return null;
   const key=p=>`${p.x},${p.z}`,first={x:Math.round(start.x/step)*step,z:Math.round(start.z/step)*step};
   const queue=[],previous=new Map();let goal;
   function seed(p){
@@ -26,7 +28,7 @@ export function walkingRoute(start,end,clear,blocked){
   }
   for(let i=0;i<queue.length;i++){
     const p=queue[i];
-    if(Math.hypot(p.x-end.x,p.z-end.z)<.5&&segment(p,end)){goal=p;break;}
+    if(arrived?arrived(p):Math.hypot(p.x-end.x,p.z-end.z)<.5&&segment(p,end)){goal=p;break;}
     for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
       const next={x:p.x+dx,z:p.z+dz};
       if(previous.has(key(next))||!segment(p,next))continue;
@@ -34,7 +36,7 @@ export function walkingRoute(start,end,clear,blocked){
     }
   }
   if(!goal)return null;
-  const route=[end];for(let p=goal;p;p=previous.get(key(p)))route.push(p);route.push(start);route.reverse();
+  const route=arrived?[]:[end];for(let p=goal;p;p=previous.get(key(p)))route.push(p);route.push(start);route.reverse();
   const result=[];let i=0;
   while(i<route.length-1){let j=route.length-1;while(j>i+1&&!segment(route[i],route[j]))j--;result.push(route[j]);i=j;}
   return result;

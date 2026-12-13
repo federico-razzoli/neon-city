@@ -17,37 +17,31 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
-import {PUB,pubChairs,pubPersonBlocks,choosePubType,pubTypesPresent} from './pub-interior.js?v=bumps-1';
+import {PUB,pubChairs,choosePubType,pubTypesPresent} from './pub-interior.js?v=bumps-1';
+import {getPubSpatial} from './three-pub-spatial.js';
 import {walkingRoute} from './pub-walking-route.js';
-import {PUNK_GIRL_TYPE} from './world.js?v=bumps-1';
+import {LISA_TYPE,PUNK_GIRL_TYPE} from './world.js?v=bumps-1';
 const entrance={x:PUB.door.x,z:.4};
 const center=c=>({x:c.x+c.w/2,z:c.z+c.d/2});
 const sameSeat=(a,b)=>a&&b&&a.tableIndex===b.tableIndex&&a.seat===b.seat;
 const seatKey=c=>`${c.tableIndex}:${c.seat}`;
 
-function fallbackRoutePointCheck(chair){
-  const radius=.18,chairs=pubChairs().filter(c=>!sameSeat(c,chair));
-  return p=>p.x>=radius&&p.x<=PUB.width-radius&&p.z>=radius&&p.z<=PUB.depth-radius&&
-    ![...PUB.walls,PUB.bar,PUB.shelves,...chairs].some(b=>p.x>b.x-radius&&p.x<b.x+b.w+radius&&p.z>b.z-radius&&p.z<b.z+b.d+radius)&&
-    !PUB.tables.some(b=>Math.hypot(p.x-b.x,p.z-b.z)<b.radius+radius)&&
-    Math.hypot(p.x-PUB.bartender.x,p.z-PUB.bartender.z)>PUB.bartender.radius+radius;
-}
 // Shortest walking routes around the furniture, simplified to straight segments.
-export function pubRoute(start,end,chair,spatial,people){
-  const clear=spatial?.routePointCheck(chair)??fallbackRoutePointCheck(chair);
-  const blocksPerson=spatial?.blocksPerson??pubPersonBlocks;
-  return walkingRoute(start,end,clear,people?(a,b)=>blocksPerson(a,b,people):null);
+export function pubRoute(start,end,chair,spatial=getPubSpatial(),people,radius,arrived){
+  const clear=spatial.routePointCheck(chair,radius);
+  const blocksPerson=spatial.blocksPerson;
+  return walkingRoute(start,end,clear,people?(a,b)=>blocksPerson(a,b,people):null,arrived);
 }
 export class PubLife{
   constructor(random=Math.random,getSpatial){this.getSpatial=getSpatial;this.random=random;this.arrival=this.delay();this.departure=this.delay();this.walker=null;this.bumps=new Map();this.touching=new Set();}
   delay(){return 30+this.random()*30;}
   // Present lists types inside who are not seated, such as Lisa walking with the player.
   update(dt,patrons,playerSeat,player,present=[]){
-    const spatial=this.getSpatial?.(),blocksPerson=spatial?.blocksPerson??pubPersonBlocks;
+    const spatial=this.getSpatial?.()??getPubSpatial(),blocksPerson=spatial.blocksPerson;
     this.arrival-=dt;this.departure-=dt;
     if(this.walker){
       const w=this.walker,chair=w.chair??w.departureChair;
-      const clear=spatial?.routePointCheck(chair)??fallbackRoutePointCheck(chair);
+      const clear=spatial.routePointCheck(chair);
       let travel=dt*1.3;
       w.detourDelay=Math.max(0,(w.detourDelay??0)-dt);
       while(travel>0&&w.route.length){
@@ -96,7 +90,8 @@ export class PubLife{
   }
   // The patron in this chair stands up and walks out.
   leave(chair,patrons){
-    if(patrons[chair.tableIndex][chair.seat]===PUNK_GIRL_TYPE)return;
+    const type=patrons[chair.tableIndex][chair.seat];
+    if(type===PUNK_GIRL_TYPE||type===LISA_TYPE)return;
     const start=center(chair),route=pubRoute(start,entrance,chair,this.getSpatial?.());
     if(!route)return;
     this.walker={...start,departureChair:chair,type:patrons[chair.tableIndex][chair.seat],variant:patrons[chair.tableIndex].variants?.[chair.seat]??0,route,walkTime:0,facingX:0,facingZ:-1};

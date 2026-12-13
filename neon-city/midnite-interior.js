@@ -94,21 +94,4 @@ export function bookshopReply(player,life=null){
   const target=facingNearest(player,targets);
   return target?target.text:null;
 }
-export function bookshopWalkable(x,z,r=.3,staff=BOOKSHOP.bookseller){
-  return x>=r&&z>=r&&x<=BOOKSHOP.width-r&&z<=BOOKSHOP.depth-r&&
-    ![...BOOKSHOP.shelves,...BOOKSHOP.windowShelves,...BOOKSHOP.tables,BOOKSHOP.counter].some(b=>x>b.x-r&&x<b.x+b.w+r&&z>b.z-r&&z<b.z+b.d+r)&&
-    [...BOOKSHOP.chairs,...BOOKSHOP.readingTables,...(staff?[staff]:[])].every(b=>Math.hypot(x-b.x,z-b.z)>=r+b.radius);
-}
-export function moveInBookshop(player,dx,dz,staff=BOOKSHOP.bookseller,people=[],onClerkBump){
-  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));let bumpedTable=false;
-  function clear(x,z){
-    if(!bookshopWalkable(x,z,.3,staff)){
-      if(staff&&Math.hypot(x-staff.x,z-staff.z)<.3+staff.radius)onClerkBump?.();
-      if(BOOKSHOP.readingTables.some(t=>Math.hypot(x-t.x,z-t.z)<.3+t.radius))bumpedTable=true;
-      return false;
-    }
-    return people.every(p=>Math.hypot(x-p.x,z-p.z)>=.6);
-  }
-  for(let i=0;i<n;i++){if(dx&&clear(player.x+dx/n,player.z))player.x+=dx/n;if(dz&&clear(player.x,player.z+dz/n))player.z+=dz/n;}
-  return bumpedTable;
-}
+export {bookshopWalkable,moveInBookshop} from './three-bookshop-spatial.js';

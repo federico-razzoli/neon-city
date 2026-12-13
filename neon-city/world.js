@@ -161,6 +161,7 @@ export const placeLines=(type,place)=>CHARACTER_TRAITS[type]?.[PLACE_LINES[place
 const walkerPlace=(chunk,p)=>chunk.river?'river':p.detour?'footpath':null;
 export const PUB_TYPES=Array.from({length:PEDESTRIAN_TYPES},(_,type)=>type).filter(goesToPub);
 export const PUNK_GIRL_TYPE=3;
+export const LISA_TYPE=15;
 export const OTHER_PUB_TYPES=PUB_TYPES.filter(type=>type!==PUNK_GIRL_TYPE);
 // How many of a character may be in one pub at once.
 export const pubLimit=type=>CHARACTER_TRAITS[type]?.pubLimit??1;

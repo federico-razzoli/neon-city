@@ -14,9 +14,7 @@ The hotel uses Three.js interaction targets for doors, staff, guests, seats, and
 
 The hotel, BLUE NOTE, and pub staff batch native Three.js cylinders and rods. The ice cream van batches its round exterior supports, cab controls, and rear utensils with the body. Park pines and signposts use native cylinders with the original facet palettes.
 
-| Where | What should be fixed |
-|---|---|
-| Indoor companions and movement fallbacks | Route companion movement and fallback collision checks through the same spatial queries used for the player, with clearance appropriate to each actor. |
+Indoor companions use the player’s venue collision queries. Pub companions plan routes and check each step with clearance for their character size. Movement before a venue renderer is ready uses the same collision geometry in MIDNITE BOOKS, BLUE NOTE, the pub, and the washrooms.
 
 WINES already uses native Three.js geometry and ray-tests the clerk’s model bounds for the behind-counter reply. Its clerk interaction and room geometry need no changes for these items.
 

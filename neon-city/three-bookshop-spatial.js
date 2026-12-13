@@ -7,15 +7,20 @@ import {BOOKSHOP as B,BOOKSHOP_BOOKS,BOOK_CATEGORIES} from './midnite-interior.j
 
 // Gameplay +Z is reflected into Three.js -Z, as in the rendered room.
 const routeRadius=.35;
-const boxes=[...B.shelves,...B.windowShelves,...B.tables,B.counter].map(b=>
-  new Box3(new Vector3(b.x,0,-b.z-b.d),new Vector3(b.x+b.w,1,-b.z)));
-// Allow routes tangent to a padded face.
-const paddedBoxes=boxes.map(box=>box.clone().expandByScalar(routeRadius-1e-9));
-const rounds=[...B.chairs,...B.readingTables].map(data=>({
-  data,bounds:new Sphere(new Vector3(data.x,.5,-data.z),data.radius)
-}));
-const routeFloor=new Box3(new Vector3(routeRadius,0,-B.depth+routeRadius),
-  new Vector3(B.width-routeRadius,1,-routeRadius));
+let floorBounds;
+function bookshopBounds(){
+  if(floorBounds)return floorBounds;
+  const boxes=[...B.shelves,...B.windowShelves,...B.tables,B.counter].map(b=>
+    new Box3(new Vector3(b.x,0,-b.z-b.d),new Vector3(b.x+b.w,1,-b.z)));
+  // Allow routes tangent to a padded face.
+  const paddedBoxes=boxes.map(box=>box.clone().expandByScalar(routeRadius-1e-9));
+  const rounds=[...B.chairs,...B.readingTables].map(data=>({
+    data,bounds:new Sphere(new Vector3(data.x,.5,-data.z),data.radius)
+  }));
+  const routeFloor=new Box3(new Vector3(routeRadius,0,-B.depth+routeRadius),
+    new Vector3(B.width-routeRadius,1,-routeRadius));
+  return floorBounds={boxes,paddedBoxes,rounds,routeFloor};
+}
 const line=new Line3(),ray=new Ray(),nearest=new Vector3(),person=new Sphere();
 
 function personBounds(actor){
@@ -25,6 +30,7 @@ function personBounds(actor){
 }
 
 export function bookshopSegmentClear(a,b,people=[]){
+  const {routeFloor,paddedBoxes,rounds}=bookshopBounds();
   line.start.set(a.x,.5,-a.z);line.end.set(b.x,.5,-b.z);
   if(!routeFloor.containsPoint(line.start)||!routeFloor.containsPoint(line.end))return false;
   const lengthSq=line.distanceSq();
@@ -46,6 +52,39 @@ export function bookshopSegmentClear(a,b,people=[]){
     return false;
   }
   return true;
+}
+
+const position=new Vector3(),sphere=new Sphere();
+function furnitureAt(x,z,radius){
+  const {boxes,rounds}=bookshopBounds();
+  sphere.set(position.set(x,.5,-z),radius);
+  if(x<radius||z<radius||x>B.width-radius||z>B.depth-radius)return true;
+  if(boxes.some(box=>box.intersectsSphere(sphere)))return true;
+  return rounds.find(({bounds})=>sphere.intersectsSphere(bounds))?.data;
+}
+export function bookshopWalkable(x,z,radius=.3,staff=B.bookseller){
+  return !furnitureAt(x,z,radius)&&(!staff||!sphere.intersectsSphere(personBounds(staff)));
+}
+export function moveInBookshop(player,dx,dz,staff=B.bookseller,people=[],onClerkBump){
+  const actors=staff?[staff,...people]:people;
+  let bumpedTable=false;
+  const radius=.3,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
+  function clear(x,z){
+    const furniture=furnitureAt(x,z,radius);
+    if(furniture){
+      if(B.readingTables.includes(furniture))bumpedTable=true;
+      return false;
+    }
+    for(const actor of actors){
+      if(sphere.intersectsSphere(personBounds(actor))&&Math.hypot(x-actor.x,z-actor.z)<=Math.hypot(player.x-actor.x,player.z-actor.z)){
+        if(actor===staff)onClerkBump?.();
+        return false;
+      }
+    }
+    return true;
+  }
+  for(let i=0;i<n;i++){if(dx&&clear(player.x+dx/n,player.z))player.x+=dx/n;if(dz&&clear(player.x,player.z+dz/n))player.z+=dz/n;}
+  return bumpedTable;
 }
 
 export function createThreeBookshopSpatial(){
@@ -75,31 +114,7 @@ export function createThreeBookshopSpatial(){
     for(const b of BOOKSHOP_BOOKS)if(!life||life.onDisplay(b))round(dynamic,b,.16,'book',b,1.08);
     for(const b of life?.visitorBooks??[])if(b.state==='reading')round(dynamic,{...B.readingTables[b.seat],radius:.3},.16,'leftBook',b,.76);
   }
-  const position=new Vector3(),sphere=new Sphere(),ray=new Raycaster();
-  function move(player,dx,dz,staff=B.bookseller,people=[],onClerkBump){
-    const actors=staff?[staff,...people]:people;
-    let bumpedTable=false;
-    const radius=.3,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
-    function clear(x,z){
-      if(x<radius||z<radius||x>B.width-radius||z>B.depth-radius)return false;
-      sphere.set(position.set(x,.5,-z),radius);
-      if(boxes.some(box=>box.intersectsSphere(sphere)))return false;
-      for(const {data,bounds} of rounds){
-        if(!sphere.intersectsSphere(bounds))continue;
-        if(B.readingTables.includes(data))bumpedTable=true;
-        return false;
-      }
-      for(const actor of actors){
-        if(sphere.intersectsSphere(personBounds(actor))&&Math.hypot(x-actor.x,z-actor.z)<=Math.hypot(player.x-actor.x,player.z-actor.z)){
-          if(actor===staff)onClerkBump?.();
-          return false;
-        }
-      }
-      return true;
-    }
-    for(let i=0;i<n;i++){if(dx&&clear(player.x+dx/n,player.z))player.x+=dx/n;if(dz&&clear(player.x,player.z+dz/n))player.z+=dz/n;}
-    return bumpedTable;
-  }
+  const ray=new Raycaster();
   function target(player,life){
     sync(life);
     const entries=[...fixed,...dynamic],lookup=new Map(entries.map(e=>[e.mesh,e])),meshes=entries.map(e=>e.mesh),hits=[];
@@ -116,5 +131,5 @@ export function createThreeBookshopSpatial(){
     if(hit?.type==='seller'&&life?.atDesk!==false&&!crossesCounterFront(player,B.counter,life?.seller??B.bookseller))return null;
     return hit;
   }
-  return {move,target,dispose(){cube.dispose();cylinder.dispose();material.dispose();fixed.length=dynamic.length=0;}};
+  return {move:moveInBookshop,target,dispose(){cube.dispose();cylinder.dispose();material.dispose();fixed.length=dynamic.length=0;}};
 }

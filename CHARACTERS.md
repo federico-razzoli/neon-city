@@ -23,4 +23,4 @@ Behind the till, Dora rolls up her sleeves and tilts her head slightly, as if sh
 - An Egyptian mummy wrapped in bandages with glowing green eyes.
 - A short, fat bald man with wide-open eyes, a teal Hawaiian shirt, khaki shorts and sandals. He cheerfully shares his unusual family arrangements before offering another pint.
 - A teen nerd with messy black or blonde hair, big glasses, a pocket protector and high-water cords. He enthuses about Perl.
-- Lisa, a tall, beautiful Black woman with waist-length hair, a pink shirt, blue jeans and pink sneakers. You can meet her in a riverside pub, where she confides how being judged hurts her. [Companion behaviour](COMPANIONS.md#lisa)
+- Lisa, a tall, beautiful Black woman with waist-length hair, a pink shirt, blue jeans and pink sneakers. You can meet her in any pub, where she confides how being judged hurts her. [Companion behaviour](COMPANIONS.md#lisa)

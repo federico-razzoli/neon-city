@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box2,Vector2,Vector3,Ray,Matrix4} from './vendor/three/three.module.js';
+import {Box2,Vector2,Vector3,Ray,Matrix4,Group,Mesh,BoxGeometry} from './vendor/three/three.module.js';
 import {blueNoteMovement,computerFloor,fakeDoor} from './blue-note-interior.js';
 
 export function createThreeBlueNoteSpatial(doorLeaf){
@@ -51,4 +51,17 @@ export function createThreeBlueNoteSpatial(doorLeaf){
       return false;
     }
   };
+}
+
+let fallback;
+export function blueNoteFallbackSpatial(angle){
+  if(!fallback){
+    const hinge=new Group(),leaf=new Mesh(new BoxGeometry(fakeDoor.w,fakeDoor.h,fakeDoor.depth));
+    hinge.position.set(fakeDoor.hingeX,computerFloor,-fakeDoor.hingeZ);
+    leaf.position.set(fakeDoor.w/2,fakeDoor.h/2,0);
+    hinge.add(leaf);
+    fallback=createThreeBlueNoteSpatial(leaf);
+  }
+  fallback.setDoorAngle(angle);
+  return fallback;
 }

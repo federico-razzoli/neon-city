@@ -18,7 +18,7 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {randomReply} from './random-reply.js';
-import {BLOCK,RIVER_WALK_WIDTH,RIVER_STAIRS,riverWalkPosition,groundHeight,hasBridge,vanAtStreetPosition} from './world.js?v=start-pub-1';
+import {LISA_TYPE,BLOCK,RIVER_WALK_WIDTH,RIVER_STAIRS,riverWalkPosition,groundHeight,hasBridge,vanAtStreetPosition} from './world.js?v=start-pub-1';
 import {ICE_CREAM_VAN,iceCreamVanFloor} from './ice-cream-vans.js';
 import {facingRiverGrate} from './river-grates.js';
 import {pubChairs} from './pub-interior.js?v=bar-taps-1';
@@ -41,7 +41,7 @@ const bridgeLines=["HOW BEAUTIFUL...","SOME SAY NIGHT RIVER IS ENDLESS.","SHALL 
 const gateLines=["I HEAR STRANGE NOISES...","I SEE STRANGE LIGHTS...","THIS ANCIENT GATE GIVES ME THE FEAR..."];
 
 // Lisa, the tall girl, walking with the player to Night River.
-export const LISA_TYPE=15;
+export {LISA_TYPE};
 const block=v=>Math.floor(v/BLOCK);
 const centre=c=>({x:c.x+c.w/2,z:c.z+c.d/2});
 
