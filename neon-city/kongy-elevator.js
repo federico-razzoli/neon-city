@@ -48,7 +48,7 @@ export class KongElevator{
       {kind:'heel',x:371,y:landing.y,request:'WHERE ARE MY SHOES?'},
       {kind:'lipstick',x:farLedge.right-8,y:farLedge.y,request:"WHERE'S MY LIPSTICK?"}
     ];
-    this.fires=patrols.map(path=>({path,x:path[0][0],y:path[0][1],next:1}));
+    this.fires=patrols.map(path=>({path,x:path[0][0],y:path[0][1],next:1,direction:1}));
     this.springs=[];
     this.spawnIn=.7;
   }
@@ -114,7 +114,11 @@ export class KongElevator{
     for(const fire of this.fires){
       const [x,y]=fire.path[fire.next],dx=x-fire.x,dy=y-fire.y,distance=Math.hypot(dx,dy);
       const travel=(dy===0?speed:climbSpeed)*dt;
-      if(distance<=travel){fire.x=x;fire.y=y;fire.next=(fire.next+1)%fire.path.length;}
+      if(distance<=travel){
+        fire.x=x;fire.y=y;
+        if(Math.random()<.25)fire.direction*=-1;
+        fire.next=(fire.next+fire.direction+fire.path.length)%fire.path.length;
+      }
       else{fire.x+=dx/distance*travel;fire.y+=dy/distance*travel;}
       if(Math.abs(fire.x-p.x)<9&&p.y>fire.y-13&&p.y-14<fire.y){game.die();return;}
     }

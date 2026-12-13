@@ -1,4 +1,4 @@
-import {KongElevator} from './kongy-elevator.js';
+import {KongElevator} from './kongy-elevator.js?v=kong-flames-2';
 const LEFT=32,RIGHT=608;
 const HORIZONTAL_SPEED=70; // pixels per second for the player and rolling barrels
 const CLIMB_SPEED=52;
@@ -310,29 +310,16 @@ export class KongyKong{
       return;
     }
     for(const flame of this.flames){
-      if(flame.targetFloor!==undefined){
-        const target=rivetY(flame.targetFloor),distance=target-flame.y;
-        flame.y+=Math.sign(distance)*Math.min(Math.abs(distance),CLIMB_SPEED*dt);
-        if(flame.y===target){flame.floor=flame.targetFloor;flame.targetFloor=undefined;}
-      }else{
-        const [left,right]=rivetSpan(flame.floor);
-        let minX=left+6,maxX=right-6;
-        for(const hole of this.rivets){
-          if(!hole.removed||hole.floor!==flame.floor)continue;
-          if(hole.x<flame.x)minX=Math.max(minX,hole.x+11);
-          else maxX=Math.min(maxX,hole.x-11);
-        }
-        const from=flame.x;
-        flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*HORIZONTAL_SPEED*dt));
-        if(flame.x===minX)flame.direction=1;
-        if(flame.x===maxX)flame.direction=-1;
-        const ladder=RIVET_LADDERS.find(l=>(l.floor===flame.floor||l.floor+1===flame.floor)&&
-          l.x!==from&&l.x>=Math.min(from,flame.x)&&l.x<=Math.max(from,flame.x));
-        if(ladder){
-          flame.x=ladder.x;
-          flame.targetFloor=ladder.floor===flame.floor?flame.floor+1:flame.floor-1;
-        }
+      const [left,right]=rivetSpan(flame.floor);
+      let minX=left+6,maxX=right-6;
+      for(const hole of this.rivets){
+        if(!hole.removed||hole.floor!==flame.floor)continue;
+        if(hole.x<flame.x)minX=Math.max(minX,hole.x+11);
+        else maxX=Math.min(maxX,hole.x-11);
       }
+      flame.x=Math.max(minX,Math.min(maxX,flame.x+flame.direction*HORIZONTAL_SPEED*dt));
+      if(flame.x===minX)flame.direction=1;
+      if(flame.x===maxX)flame.direction=-1;
       const y=flame.y;
       if(Math.abs(flame.x-p.x)<10&&p.y>y-FLAME_HEIGHT&&p.y-14<y){this.die();return;}
     }
