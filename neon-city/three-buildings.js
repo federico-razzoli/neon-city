@@ -158,8 +158,6 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         const image=imageFor(side);let artwork=entry.artwork.get(image);
         if(!artwork){
           const texture=new THREE.CanvasTexture(image);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
-          // High-resolution storefronts are mipmapped so their detail does not shimmer at a distance.
-          if(image.width>160){texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;}
           atlas??=createWindowAtlas();
           const material=wallMaterial(texture,atlas,building);
           artwork={texture,material};entry.artwork.set(image,artwork);
