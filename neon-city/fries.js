@@ -6,6 +6,7 @@ import {eatFries} from './carried-fries.js';
 import {pedestrian} from './world.js?v=start-pub-1';
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {nearestSurfaceTarget} from './three-floor-targets.js';
+import {drawFriesDoor} from './fries-door.js';
 import {Till,TILL_REPLY} from './three-till.js';
 
 const width=7,depth=6.5,height=3,doorWidth=1.4;
@@ -234,8 +235,13 @@ export function createFriesScene(venue){
   return createThreeInteriorScene({name:'fries',viewport:CLOSE_WALL_VIEW,actorsFor:()=>venue.friesShop.people,drawRoom({box,face}){
     box(0,-.1,0,width,.1,depth,'#b8a994');box(0,height,0,width,.12,depth,'#eadac4');
     for(const wall of walls)box(...wall,'#e8d5b9');
-    box(...entrance,'#8c3d32');box(doorLeft+.11,.95,0,doorWidth-.22,1.14,.018,'#688388');
-    box(doorRight-.22,.88,0,.12,.04,.04,'#dcc78b');
+    // Looking back toward the street reverses X on screen. The pull stays
+    // on the same physical edge of the leaf when seen from either side.
+    const yScale=entrance[4]/31,reliefScale=yScale*9;
+    drawFriesDoor((color,x,y,w,h,back,front)=>{
+      box(friesDoor.x+x*doorWidth/19,-(y+h)*yScale,(back-.044)*reliefScale,
+        w*doorWidth/19,h*yScale,(front-back)*reliefScale,color);
+    });
     box(...counter,'#aa4235','#ded3bd');
     till.draw(box,1.02);
     for(const {x,z,color} of sauces){
@@ -272,6 +278,8 @@ export function createFriesScene(venue){
       box(-.24,.78,-.14,.48,.62,.29,'#f0e3c7');
       box(-.16,.8,-.155,.32,.48,.015,'#a43d32');
       box(-.15,1.4,-.15,.3,.34,.28,skin[style]);box(-.16,1.69,-.16,.32,.09,.3,hair[style]);
+      const nape=style===1?1.36:1.49;
+      box(-.156,nape,.119,.312,1.69-nape,.022,hair[style]);
       for(const x of [-.157,.135])box(x,style===1?1.36:1.58,-.12,.025,style===1?.34:.12,.24,hair[style]);
       for(const x of [-.09,.06])box(x,1.58,-.157,.035,.024,.007,'#342e2c');
     });

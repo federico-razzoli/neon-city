@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
+import {createFriesFrontage} from './three-fries-frontage.js';
 import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
@@ -111,6 +112,7 @@ function wallMaterial(texture,atlas,building){
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
+  const friesFrontages=new Map();
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
@@ -168,6 +170,12 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
             const door=flank?wineShopEntrance(building):cafeEntrance(building);
+            if(!friesFrontages.has(flank))friesFrontages.set(flank,createFriesFrontage(flank));
+            const frontage=friesFrontages.get(flank).clone();
+            frontage.position.set((door.x-x)/w,0,(z-door.z)/d);
+            frontage.rotation.y=Math.atan2(door.nx,-door.nz);
+            frontage.scale.set(1/160,1/(9*h),1/(flank?w:d));
+            group.add(frontage);
             friesSign??=createFriesSign();
             const blade=friesSign.clone();
             blade.position.set((door.x-x)/w,3.65/h,(z-door.z)/d);
@@ -211,6 +219,10 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     dispose(){
       if(disposed)return;disposed=true;
       signModel?.dispose();
+      for(const frontage of friesFrontages.values())for(const mesh of frontage.children){
+        mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
+      }
+      friesFrontages.clear();
       friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
