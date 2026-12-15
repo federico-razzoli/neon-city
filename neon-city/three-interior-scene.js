@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
+import {friesStage} from './carried-fries.js';
 import {carriedIceCreamStage} from './carried-ice-cream.js';
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {createThreeArtwork} from './three-artwork.js';
@@ -155,9 +156,9 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
       const base=seated?(view.seatBase??.67):(guest.y??0);
       mesh.scale.set(24*pixelSize*characterGirth(guest.type),drawnHeight,1);
       mesh.position.set(guest.x,base+drawnHeight/2,-guest.z);mesh.rotation.y=-frame.player.angle;
-      if(guest.iceCream)carriedCones.draw({position:{x:guest.x,y:mesh.position.y-drawnHeight/2,z:guest.z},
-        height:drawnHeight,width:mesh.scale.x,stage:carriedIceCreamStage(guest.iceCream),
-        flavour:guest.iceCream.flavour,angle:frame.player.angle,back});
+      if(guest.iceCream||guest.fries)carriedCones.draw({position:{x:guest.x,y:mesh.position.y-drawnHeight/2,z:guest.z},
+        height:drawnHeight,width:mesh.scale.x,stage:friesStage(guest.fries)??carriedIceCreamStage(guest.iceCream),
+        flavour:guest.fries?.topping??guest.iceCream?.flavour,angle:frame.player.angle,back});
     }
     carriedCones.endFrame();
     for(const [guest,mesh] of actors)if(!presentActors.has(guest)){scene.remove(mesh);actors.delete(guest);}

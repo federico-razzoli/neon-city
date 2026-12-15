@@ -587,7 +587,7 @@ export class City {
       for(let i=chunk.people.length-1;i>=0;i--){
         const walker=chunk.people[i];
         if(walker===speaker||walker.crossing||walker.yielding||
-            walker.iceCream||walker.riverMotion?.mode==='ice-cream')continue;
+            walker.fries||walker.iceCream||walker.riverMotion?.mode==='ice-cream')continue;
         const at=pedestrian(chunk,walker,time);
         if(populationActive(centre,at.x,at.z,firstVisit?pedestrianArea.activate:pedestrianArea.retire))continue;
         walker.walkTime??=time;

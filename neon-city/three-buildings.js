@@ -5,6 +5,7 @@ import {buildingTemplate} from './building-geometry.js';
 import {cafeAwningDepth} from './cafe.js';
 
 import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
+import {frontageVenue} from './takeaway-frontage.js';
 import {cafeEntrance} from './cafe-interior.js';
 
 function createCafeAwning(){
@@ -119,7 +120,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
         let sign=null;
-        if(building.sign==='CAFE'){
+        if(building.sign==='CAFE'&&frontageVenue(building,false)==='CAFE'){
           signModel??=createCafeSignModel();
           const door=cafeEntrance(building);
           sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);

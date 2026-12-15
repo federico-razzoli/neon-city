@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
+import {friesStage} from './carried-fries.js';
+import {createFriesScene} from './fries.js';
 import {carriedIceCreamStage} from './carried-ice-cream.js';
 import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
 import {arcadeSpatial} from './arcade-interior.js?v=bricks-2';
@@ -29,6 +31,7 @@ const streetWindowVenues=new Map([['cafe',createThreeCafeScene],['bookshop',crea
 function createScene(destination,hotel,floor,streetScene){
   const windowVenue=streetWindowVenues.get(destination);
   if(windowVenue)return windowVenue({streetScene,venue:hotel});
+  if(destination==='fries')return createFriesScene(hotel);
   if(destination==='wines')return createThreeWineShopScene();
   if(destination==='street')return createThreeStreetScene();
   if(destination==='lavatory')return createThreeLavatoryScene();
@@ -87,8 +90,8 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
         renderer.clear();
         return;
       }
-      const nextDestination=!frame.indoors?'street':frame.insideCubicle?'cubicle':frame.insideLavatory?'lavatory':frame.insideWineShop?'wines':frame.insideCafe?'cafe':frame.insidePub?'pub':frame.insideBookshop?'bookshop':frame.insideBlueNote?'blue-note':frame.insideArcade?'arcade':frame.hotelCorridor?'corridor':frame.hotelStorage?'storage':frame.hotelStairs?'stairs':'hotel';
-      const nextHotel=nextDestination==='street'?null:['wines','cafe','arcade','blue-note','bookshop','pub','lavatory','cubicle'].includes(nextDestination)?frame.currentVenue:frame.currentHotel;
+      const nextDestination=!frame.indoors?'street':frame.insideCubicle?'cubicle':frame.insideLavatory?'lavatory':frame.insideFries?'fries':frame.insideWineShop?'wines':frame.insideCafe?'cafe':frame.insidePub?'pub':frame.insideBookshop?'bookshop':frame.insideBlueNote?'blue-note':frame.insideArcade?'arcade':frame.hotelCorridor?'corridor':frame.hotelStorage?'storage':frame.hotelStairs?'stairs':'hotel';
+      const nextHotel=nextDestination==='street'?null:['fries','wines','cafe','arcade','blue-note','bookshop','pub','lavatory','cubicle'].includes(nextDestination)?frame.currentVenue:frame.currentHotel;
       const nextFloor=nextDestination==='corridor'?frame.hotelStairs.floor:null;
       if(!room||hotel!==nextHotel||destination!==nextDestination||floor!==nextFloor){
         // Registered window venues inherit outdoor resources. Their extras
@@ -115,10 +118,10 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
           room.scene.background=null;
           try{composite(room.scene,room.camera);}finally{room.scene.background=background;}
         }else renderer.render(room.scene,room.camera);
-        const stage=carriedIceCreamStage(frame.player.iceCream);
+        const stage=friesStage(frame.player.fries)??carriedIceCreamStage(frame.player.iceCream);
         if(stage){
           heldCones.beginFrame();
-          heldCones.drawHeld(stage,frame.player.iceCream.flavour);
+          heldCones.drawHeld(stage,frame.player.fries?.topping??frame.player.iceCream?.flavour);
           renderer.clearDepth();
           composite(heldScene,heldCamera);
         }

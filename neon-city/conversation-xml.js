@@ -54,6 +54,7 @@ export async function loadConversations(url,items=[],signal,purchases={}){
       for(const key of ['needs','unless','marks','starts']){
         if(element.hasAttribute(key))choice[key]=element.getAttribute(key);
       }
+      if(element.hasAttribute('unlessAllMarks'))choice.unlessAllMarks=element.getAttribute('unlessAllMarks').trim().split(/\s+/);
       if(element.hasAttribute('needsMarks'))choice.needsMarks=element.getAttribute('needsMarks').trim().split(/\s+/);
       if(element.getAttribute('ends')==='true')choice.ends=true;
       const next=element.getAttribute('next');

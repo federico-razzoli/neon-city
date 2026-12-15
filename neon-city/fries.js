@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {Box3,Group,Mesh,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
+import {acrossCounterTarget,facingClerkBehindDesk,CLERK_SIDE_REPLY} from './clerk-interaction.js';
+import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
+import {eatFries} from './carried-fries.js';
+import {pedestrian} from './world.js?v=start-pub-1';
+import {createThreeCarriedIceCreams} from './three-carried-ice-creams.js';
+import {nearestSurfaceTarget} from './three-floor-targets.js';
+import {Till,TILL_REPLY} from './three-till.js';
+
+const width=7,depth=6.5,height=3,doorWidth=1.4;
+export const friesDoor={x:1.2,z:0,halfWidth:doorWidth/2};
+export const friesSpawn={x:friesDoor.x+.61,z:.9,angle:.65};
+const desk={x:0,z:3.25,w:5.7,d:.7};
+const servingPoint={x:4.8,z:4.3,radius:.34};
+const toppings=['KETCHUP','MAYO','CHEESE','BBQ'];
+const customers=[0,2,6,15,3];
+const doorLeft=friesDoor.x-doorWidth/2,doorRight=doorLeft+doorWidth;
+const walls=[
+  [-.12,0,0,.12,height,depth],[width,0,0,.12,height,depth],
+  [0,0,depth,width,height,.12],[0,0,-.12,doorLeft,height,.12],
+  [doorRight,0,-.12,width-doorRight,height,.12],[doorLeft,2.25,-.12,doorWidth,height-2.25,.12]
+];
+const entrance=[doorLeft,0,-.12,doorWidth,2.25,.12];
+const counter=[desk.x,0,desk.z,desk.w,1.02,desk.d];
+const fryers=[.48,1.12].map(x=>[x,0,depth-.58,.61,.95,.56]);
+const till=new Till(servingPoint.x-.75,desk.z+.35);
+const sauces=['#ad2826','#f8e6b7','#df9131','#62372d'].map((color,i)=>({
+  x:1.9+i*.28,z:desk.z+.47,color
+}));
+const tillBox=till.floorBounds();
+const fixtures=[
+  {minX:tillBox.min.x,maxX:tillBox.max.x,minZ:tillBox.min.z,maxZ:tillBox.max.z},
+  ...sauces.map(({x,z})=>({minX:x-.025,maxX:x+.155,minZ:z-.025,maxZ:z+.155})),
+  ...fryers.map(([x,,z,w,,d])=>({minX:x,maxX:x+w,minZ:z,maxZ:z+d}))
+];
+const bodies=[...walls,entrance,counter,...fryers].map(([x,y,z,w,h,d])=>new Box3(new Vector3(x,y,z),new Vector3(x+w,y+h,z+d)));
+const probe=new Sphere(new Vector3(),.24);
+const delta=new Vector2();
+const queueZ=desk.z-.48;
+const queueX=index=>servingPoint.x-index*.95;
+
+export class FriesShop{
+  constructor(chunk,door){
+    this.clerk={...servingPoint,yaw:0,stride:0,working:0};
+    this.order=null;
+    this.chunk=chunk;
+    this.door=door;
+    this.threshold={x:door.x+.28*door.nx,z:door.z+.28*door.nz};
+    this.pavement=[];
+    this.people=[];this.queue=[];
+    this.nextPassCheck=0;
+    this.considered=new WeakSet();
+  }
+  invitePassers(time,companion,speaker){
+    const {people}=this.chunk;
+    for(let i=people.length-1;i>=0;i--){
+      const walker=people[i];
+      if(!customers.includes(walker.type)||walker.crossing||walker.detour||walker.yielding||walker.riverMotion)continue;
+      const at=pedestrian(this.chunk,walker,time);
+      const dx=at.x-this.door.x,dz=at.z-this.door.z;
+      const alongside=Math.abs(dx*this.door.nz-dz*this.door.nx);
+      const outside=dx*this.door.nx+dz*this.door.nz;
+      if(alongside>2||outside<0||outside>4){
+        this.considered.delete(walker);
+        continue;
+      }
+      if(this.considered.has(walker))continue;
+      this.considered.add(walker);
+      if(walker===speaker||walker.type===companion?.type||walker.fries||walker.iceCream||
+        this.queue.length+this.pavement.filter(p=>p.phase==='approach').length>=3||Math.random()>=.45)continue;
+      // Freeze this exact point of the walker's route until they rejoin it.
+      walker.walkTime??=time;
+      people.splice(i,1);
+      this.pavement.push({...at,walker,resume:at,walkTime:walker.walkTime,wait:3+Math.random()*4,phase:'approach'});
+    }
+  }
+  leave(player){
+    if(this.order?.customer===player){
+      this.order.wallet.pence+=this.order.price;
+      this.order={steps:[this.returnStep()],applied:0};
+    }
+    this.queue=this.queue.filter(person=>person!==player);
+    this.served=false;
+  }
+  move(actor,dx,dz,player){
+    const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14));
+    let bumped=false;
+    const others=actor===player?this.people:[player,...this.people];
+    for(let i=0;i<count;i++)for(const [ax,az] of [[dx/count,0],[0,dz/count]]){
+      if(!ax&&!az)continue;
+      const x=actor.x+ax,z=actor.z+az;
+      probe.center.set(x,.5,z);
+      if(bodies.some(box=>box.intersectsSphere(probe)))continue;
+      if(actor!==this.clerk&&Math.hypot(x-this.clerk.x,z-this.clerk.z)<.24+this.clerk.radius){bumped=true;continue;}
+      if(others.some(p=>p&&p!==actor&&Math.hypot(x-p.x,z-p.z)<.49))continue;
+      actor.x=x;actor.z=z;
+    }
+    return bumped;
+  }
+  returnStep(){
+    return {x:servingPoint.x,z:servingPoint.z,yaw:0,wait:.3};
+  }
+  startOrder(customer,topping,wallet=null,price=0){
+    const [x,,z,w]=fryers[1];
+    const steps=[{x:x+w/2,z:z-.36,yaw:Math.PI,wait:.85,collect:true}];
+    sauces.forEach((sauce,i)=>{
+      const bit=1<<i;
+      if(topping&bit)steps.push({x:sauce.x+.065,z:desk.z+desk.d+.34,yaw:0,wait:.65,bit});
+    });
+    steps.push(this.returnStep());
+    this.order={customer,wallet,price,steps,applied:0,carrying:false};
+  }
+  prepare(dt,player){
+    const order=this.order;
+    if(!order)return;
+    const clerk=this.clerk,step=order.steps[0];
+    delta.set(step.x-clerk.x,step.z-clerk.z);
+    const distance=delta.length();
+    if(distance>.025){
+      delta.multiplyScalar(Math.min(1,1.65*dt/distance));
+      clerk.yaw=Math.atan2(delta.x,-delta.y);
+      const x=clerk.x,z=clerk.z;
+      this.move(clerk,delta.x,delta.y,player);
+      clerk.stride+=Math.hypot(clerk.x-x,clerk.z-z)*6;
+      clerk.working=0;
+      return;
+    }
+    clerk.yaw=step.yaw;clerk.stride=0;
+    step.wait-=dt;
+    clerk.working=step.collect||step.bit?Math.sin(Math.max(0,step.wait)*Math.PI/.85):0;
+    if(step.wait>0)return;
+    if(step.collect)order.carrying=true;
+    if(step.bit)order.applied|=step.bit;
+    if(order.steps.length>1){order.steps.shift();return;}
+    const customer=order.customer;
+    if(customer){
+      if(Math.hypot(customer.x-servingPoint.x,customer.z-queueZ)>.95||customer.z>=desk.z)return;
+      customer.fries={age:0,topping:order.applied};
+      this.queue=this.queue.filter(p=>p!==customer);
+      if(customer===player)this.served=true;
+      else customer.phase='depart';
+    }
+    this.order=null;
+  }
+  update(dt,time,player,companion,streetPlayer=null,speaker=null){
+    const index=this.queue.indexOf(player);
+    const atLine=player&&Math.abs(player.z-queueZ)<.68&&player.x>queueX(2)-.75&&player.x<queueX(0)+.7;
+    if(!atLine){
+      if(index>=0&&this.order?.customer!==player)this.queue.splice(index,1);
+      this.served=false;
+    }
+    else if(index<0&&!this.served&&this.queue.length<3&&Math.abs(player.x-queueX(this.queue.length))<.8)this.queue.push(player);
+    this.prepare(dt,player);
+    this.nextPassCheck-=dt;
+    if(this.nextPassCheck<=0){
+      this.nextPassCheck=.6;
+      this.invitePassers(time,companion,speaker);
+    }
+    for(const guest of [...this.pavement]){
+      eatFries(guest,dt);
+      const goal=guest.phase==='approach'?this.threshold:guest.resume;
+      delta.set(goal.x-guest.x,goal.z-guest.z);
+      const distance=delta.length();
+      if(distance>.04){
+        delta.multiplyScalar(Math.min(1,dt*guest.walker.speed/distance));
+        if(streetPlayer&&Math.hypot(guest.x+delta.x-streetPlayer.x,guest.z+delta.y-streetPlayer.z)<.49&&
+          Math.hypot(guest.x-streetPlayer.x,guest.z-streetPlayer.z)>=.49)continue;
+        guest.x+=delta.x;guest.z+=delta.y;
+        guest.facingX=delta.x;guest.facingZ=delta.y;guest.walkTime+=dt;
+        guest.frame=Math.floor(guest.walkTime*6)%4;
+      }else if(guest.phase==='approach'){
+        if(this.queue.length>=3){guest.phase='return';continue;}
+        if([player,...this.people].some(p=>p&&Math.hypot(p.x-friesDoor.x,p.z-.28)<.5))continue;
+        this.pavement.splice(this.pavement.indexOf(guest),1);
+        this.queue.push(guest);
+        Object.assign(guest,{x:friesDoor.x,z:.28,phase:'enter'});this.people.push(guest);
+      }else{
+        if(this.chunk.people.some(walker=>{
+          const at=pedestrian(this.chunk,walker,time);
+          return Math.hypot(at.x-goal.x,at.z-goal.z)<.5;
+        }))continue;
+        if(guest.fries)guest.walker.fries=guest.fries;
+        this.chunk.people.push(guest.walker);
+        this.pavement.splice(this.pavement.indexOf(guest),1);
+      }
+    }
+    for(const guest of [...this.people]){
+      eatFries(guest,dt);
+      const place=this.queue.indexOf(guest);
+      let x=queueX(place),z=queueZ;
+      if(guest.phase==='enter'){x=friesDoor.x;z=queueZ;}
+      if(guest.phase==='depart'){x=servingPoint.x+.75;z=.85;}
+      if(guest.phase==='exit'){x=friesDoor.x;z=.28;}
+      delta.set(x-guest.x,z-guest.z);
+      const distance=delta.length();
+      if(distance>.06){
+        delta.multiplyScalar(Math.min(1,dt*guest.walker.speed/distance));
+        const oldX=guest.x,oldZ=guest.z;
+        this.move(guest,delta.x,delta.y,player);
+        if(guest.x!==oldX||guest.z!==oldZ){
+          guest.walkTime+=dt;guest.facingX=delta.x;guest.facingZ=delta.y;
+        }
+      }else if(guest.phase==='enter')guest.phase='queue';
+      else if(guest.phase==='depart')guest.phase='exit';
+      else if(guest.phase==='exit'){
+        this.people.splice(this.people.indexOf(guest),1);
+        Object.assign(guest,this.threshold,{phase:'return'});
+        this.pavement.push(guest);
+      }
+      else{
+        guest.facingX=0;guest.facingZ=1;
+        if(!this.order&&place===0&&(guest.wait-=dt)<=0)this.startOrder(guest,Math.floor(Math.random()*16));
+      }
+    }
+  }
+  clerkTarget(player){
+    if(nearestSurfaceTarget(player,fixtures,1.65))return TILL_REPLY;
+    if(facingClerkBehindDesk(player,desk,this.clerk))return CLERK_SIDE_REPLY;
+    if(!this.order&&this.queue[0]===player&&acrossCounterTarget(player,desk,this.clerk))return 'fries-clerk';
+    return null;
+  }
+  buy(player,wallet,price,marks){
+    if(this.order||this.queue[0]!==player||wallet.pence<price)return false;
+    const topping=toppings.reduce((mask,name,index)=>marks?.has(name)?mask|(1<<index):mask,0);
+    wallet.pence-=price;
+    this.startOrder(player,topping,wallet,price);
+    return true;
+  }
+}
+
+export function createFriesScene(venue){
+  return createThreeInteriorScene({name:'fries',viewport:CLOSE_WALL_VIEW,actorsFor:()=>venue.friesShop.people,drawRoom({box,face}){
+    box(0,-.1,0,width,.1,depth,'#b8a994');box(0,height,0,width,.12,depth,'#eadac4');
+    for(const wall of walls)box(...wall,'#e8d5b9');
+    box(...entrance,'#8c3d32');box(doorLeft+.11,.95,0,doorWidth-.22,1.14,.018,'#688388');
+    box(doorRight-.22,.88,0,.12,.04,.04,'#dcc78b');
+    box(...counter,'#aa4235','#ded3bd');
+    till.draw(box,1.02);
+    for(const {x,z,color} of sauces){
+      box(x,1.02,z,.13,.25,.13,color);box(x+.04,1.27,z+.04,.05,.07,.05,'#eee7cb');
+    }
+    // Twin fry baskets behind the serving hatch.
+    for(const fryer of fryers){
+      const x=fryer[0];
+      box(...fryer,'#777f80','#394347');
+      box(x+.07,.95,depth-.49,.47,.05,.37,'#bf9949');
+      for(let i=0;i<5;i++)box(x+.09+i*.083,1,depth-.45,.04,.04,.24,'#eab94e');
+    }
+    const menu=document.createElement('canvas');
+    menu.width=384;menu.height=96;
+    const ink=menu.getContext('2d');
+    ink.fillStyle='#9a362c';ink.fillRect(0,0,384,96);
+    ink.strokeStyle='#f5d98f';ink.strokeRect(4,4,376,88);
+    ink.textAlign='center';ink.fillStyle='#fff0c8';ink.font='bold 28px monospace';
+    ink.fillText('FRIES',192,31);
+    ink.font='bold 16px monospace';ink.fillText('PLAIN £1   /   WITH TOPPINGS £2',192,57);
+    ink.font='14px monospace';ink.fillText('KETCHUP · MAYO · CHEESE · BBQ',192,80);
+    face([{x:2.15,y:1.92,z:depth-.01,u:0,v:96},{x:5.75,y:1.92,z:depth-.01,u:384,v:96},
+      {x:5.75,y:2.82,z:depth-.01,u:384,v:0},{x:2.15,y:2.82,z:depth-.01,u:0,v:0}],'#fff',menu);
+  },createExtras({scene,builder,material}){
+    const model=new Group();
+    scene.add(model);
+    const skin=['#764a33','#ecba98','#c49372'],hair=['#e9e7db','#b74d21','#513629'];
+    const style=Math.floor(venue.seed/3)%3;
+    function section(draw,x=0,y=0,z=0){
+      const mesh=new Mesh(builder.build(({box})=>draw(box)),material);
+      mesh.position.set(x,y,z);model.add(mesh);return mesh;
+    }
+    section(box=>{
+      box(-.24,.78,-.14,.48,.62,.29,'#f0e3c7');
+      box(-.16,.8,-.155,.32,.48,.015,'#a43d32');
+      box(-.15,1.4,-.15,.3,.34,.28,skin[style]);box(-.16,1.69,-.16,.32,.09,.3,hair[style]);
+      for(const x of [-.157,.135])box(x,style===1?1.36:1.58,-.12,.025,style===1?.34:.12,.24,hair[style]);
+      for(const x of [-.09,.06])box(x,1.58,-.157,.035,.024,.007,'#342e2c');
+    });
+    const legs=[-.2,.04].map(x=>section(box=>box(0,-.79,-.1,.16,.79,.22,'#42464b'),x,.79));
+    const arms=[-.34,.24].map(x=>section(box=>{
+      box(0,-.38,-.11,.1,.38,.21,'#eee0c5');box(0,-.58,-.1,.1,.2,.15,skin[style]);
+    },x,1.35));
+    const carton=new Group();carton.position.set(.05,-.55,.05);arms[1].add(carton);
+    const food=createThreeCarriedIceCreams(carton);
+    return {update(){
+      const {clerk,order}=venue.friesShop;
+      model.position.set(clerk.x,0,-clerk.z);model.rotation.y=clerk.yaw;
+      const swing=.29*Math.sin(clerk.stride);
+      legs[0].rotation.x=swing;legs[1].rotation.x=-swing;
+      arms[0].rotation.x=-swing-clerk.working*.95;
+      arms[1].rotation.x=order?.carrying?-.95:swing-clerk.working*.85;
+      carton.rotation.x=-arms[1].rotation.x;
+      food.beginFrame();
+      if(order?.carrying)food.draw({position:{x:0,y:0,z:0},height:0,width:0,stage:'fries-full',flavour:order.applied,angle:0});
+      food.endFrame();
+    },dispose(){
+      food.dispose();
+      for(const child of model.children)child.geometry.dispose();
+      scene.remove(model);
+    }};
+  }});
+}

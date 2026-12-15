@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {frontageVenue} from './takeaway-frontage.js';
 const graffiti=await Promise.all(['cat','koi','boombox','moth','ufo','octopus','window','chase'].map(async name=>{
   const image=new Image();
   image.src=new URL(`./assets/cafe-graffiti-${name}.png`,import.meta.url).href;
@@ -17,6 +18,15 @@ export function drawCafeExterior(g,height,b,side){
   g.save();
   g.translate(0,height);
   function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h);}
+  function fries(){
+    rect('#ae4034',0,-50,80,50);
+    rect('#ffe5a3',3,-47,74,14);
+    g.font='bold 13px monospace';g.textAlign='center';g.fillStyle='#972e27';g.fillText('FRIES',40,-35);
+    rect('#ebc98b',5,-29,44,24);rect('#544244',7,-27,40,17);
+    for(let x=11;x<46;x+=8){rect('#ffc956',x,-21,2,6);rect('#e8a534',x+3,-23,2,8);rect('#c44938',x-1,-17,7,5);}
+    rect('#533d38',54,-30,20,30);rect('#adbdad',56,-28,16,17);rect('#f2d7a0',69,-9,2,4);
+    g.restore();
+  }
   if(side===front){
     const doorCenter=cornerHalfX+halfWidth/2;
     rect('#514653',cornerHalfX,-3,halfWidth,3);
@@ -29,6 +39,7 @@ export function drawCafeExterior(g,height,b,side){
     rect('#d3ad75',doorCenter-3,-13,1,4);
     rect('#d3ad75',doorCenter+2,-13,1,4);
     g.translate(farHalfX,0);
+    if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
     rect('#25483f',0,-50,80,50);
     rect('#ebcb92',3,-47,74,14);
     g.font='bold 13px serif';g.textAlign='center';g.fillStyle='#273e35';
@@ -74,6 +85,7 @@ export function drawCafeExterior(g,height,b,side){
     g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
     g.imageSmoothingEnabled=true;
     g.translate(farHalfX,0);
+    if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
     rect('#24493e',4,-50,72,50);
     rect('#ccc8ac',7,-48,66,15);
     rect('#173c32',8,-47,64,13);

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {eatFries} from './carried-fries.js';
 import {ageCarriedIceCream,iceCreamView} from './carried-ice-cream.js';
 import {riverIceCreamVan} from './world.js';
 export {carriedIceCreamStage} from './carried-ice-cream.js';
 export const ICE_CREAM_STOP_CHANCE=1/3;
 export function ageCarriedIceCreams(city,dt){
-  for(const chunk of city.chunks.values())for(const p of chunk.people)ageCarriedIceCream(p,dt);
+  for(const chunk of city.chunks.values())for(const p of chunk.people){ageCarriedIceCream(p,dt);eatFries(p,dt);}
 }
 const active=m=>m?.mode==='ice-cream'&&m.stage!=='leave'&&m.stage!=='retreat';
 export function startIceCreamVisit(city,p,before,after,resume,actors){

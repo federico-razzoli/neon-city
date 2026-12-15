@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <interactive id="fries-clerk" label="Talk to the chip shop clerk">
+    <insufficientFunds>
+      <line>YOU'RE A BIT SHORT. COME BACK ANY TIME.</line>
+    </insufficientFunds>
+    <block id="counter">
+      <choice ask="PLAIN FRIES, PLEASE. (£1)" buy="plain-fries" count="1" pricePence="100" ends="true">
+        <line>ONE PLAIN FRIES. I'LL GET THOSE FOR YOU.</line>
+      </choice>
+      <choice ask="FRIES WITH TOPPINGS, PLEASE. (£2)" next="toppings">
+        <line>WHAT WOULD YOU LIKE ON THEM?</line>
+      </choice>
+      <choice ask="NO THANKS." ends="true"><line>SEE YOU!</line></choice>
+    </block>
+    <block id="toppings">
+      <choice ask="KETCHUP, PLEASE." marks="KETCHUP" unlessAllMarks="KETCHUP" next="finish"><line>KETCHUP IT IS.</line></choice>
+      <choice ask="SOME MAYO, PLEASE." marks="MAYO" unlessAllMarks="MAYO" next="finish"><line>A LITTLE MAYO COMING UP.</line></choice>
+      <choice ask="CHEESE, PLEASE." marks="CHEESE" unlessAllMarks="CHEESE" next="finish"><line>GRATED CHEDDAR. GOOD CHOICE.</line></choice>
+      <choice ask="BBQ SAUCE, PLEASE." marks="BBQ" unlessAllMarks="BBQ" next="finish"><line>ONE SQUIRT OF BBQ.</line></choice>
+      <choice ask="ACTUALLY, I'LL LEAVE IT." ends="true"><line>NO PROBLEM.</line></choice>
+    </block>
+    <block id="finish">
+      <choice ask="THAT'S EVERYTHING, THANKS. (£2)" buy="topped-fries" count="1" pricePence="200" ends="true">
+        <line>I'LL GET THOSE READY FOR YOU.</line>
+      </choice>
+      <choice ask="COULD I ADD ANOTHER TOPPING?" unlessAllMarks="KETCHUP MAYO CHEESE BBQ" next="toppings"><line>OF COURSE. WHICH ONE?</line></choice>
+      <choice ask="ACTUALLY, I'LL LEAVE IT." ends="true"><line>NO PROBLEM.</line></choice>
+    </block>
+  </interactive>
+</conversations>

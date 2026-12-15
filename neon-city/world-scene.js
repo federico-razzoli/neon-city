@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {friesStage} from './carried-fries.js';
 import {signTexture,riveGaucheTexture} from './sign-artwork.js';
 import {profilePhase} from './render-profile.js';
 import {buildingGeometry} from './building-geometry.js';
@@ -343,7 +344,14 @@ export function createWorldScene(renderer,{reduced=false}={}){
         // Benches and trees are small, layered objects; order them at real overlaps.
         renderer.withStyle({detail:true,textureSmooth:true},()=>drawParkStructures(chunk,{face,signTexture,drawTrees:renderer.drawTrees,drawFingerpost:renderer.drawFingerpost,nativeCones:!!renderer.drawCollectibles,drawParkScenery:renderer.drawParkScenery},{x:player.x,y:eye,z:player.z}));
       }
-      for(const p of chunk.people)person(pedestrian(chunk,p,time));
+      for(const b of chunk.buildings)for(const guest of b.friesShop?.pavement??[]){
+        person({...guest,frame:guest.frame??0,iceCreamStage:friesStage(guest.fries),iceCreamFlavour:guest.fries?.topping});
+      }
+      for(const p of chunk.people){
+        const view=pedestrian(chunk,p,time);
+        if(p.fries){view.iceCreamStage=friesStage(p.fries);view.iceCreamFlavour=p.fries.topping;}
+        person(view);
+      }
     }
     if(activeCompanion?.visible&&activeCompanion.room==='street')person(activeCompanion.view());
     drawDroppedItems(visibleChunks);
