@@ -14,6 +14,7 @@ export const friesSpawn={x:friesDoor.x+.61,z:.9,angle:.65};
 const desk={x:0,z:3.25,w:5.7,d:.7};
 const servingPoint={x:4.8,z:4.3,radius:.34};
 const toppings=['KETCHUP','MAYO','CHEESE','BBQ'];
+const portions=[0,...toppings.map((_,index)=>1<<index)];
 const customers=[0,2,6,15,3];
 const doorLeft=friesDoor.x-doorWidth/2,doorRight=doorLeft+doorWidth;
 const walls=[
@@ -23,7 +24,7 @@ const walls=[
 ];
 const entrance=[doorLeft,0,-.12,doorWidth,2.25,.12];
 const counter=[desk.x,0,desk.z,desk.w,1.02,desk.d];
-const fryers=[.48,1.12].map(x=>[x,0,depth-.58,.61,.95,.56]);
+const fryers=Array.from({length:4},(_,slot)=>[.48+slot*.64,0,depth-.58,.61,.95,.56]);
 const till=new Till(servingPoint.x-.75,desk.z+.35);
 const sauces=['#ad2826','#f8e6b7','#df9131','#62372d'].map((color,i)=>({
   x:1.9+i*.28,z:desk.z+.47,color
@@ -106,7 +107,7 @@ export class FriesShop{
     const steps=[{x:x+w/2,z:z-.36,yaw:Math.PI,wait:.85,collect:true}];
     sauces.forEach((sauce,i)=>{
       const bit=1<<i;
-      if(topping&bit)steps.push({x:sauce.x+.065,z:desk.z+desk.d+.34,yaw:0,wait:.65,bit});
+      if(topping===bit)steps.push({x:sauce.x+.065,z:desk.z+desk.d+.34,yaw:0,wait:.65,bit});
     });
     steps.push(this.returnStep());
     this.order={customer,wallet,price,steps,applied:0,carrying:false};
@@ -210,7 +211,7 @@ export class FriesShop{
       }
       else{
         guest.facingX=0;guest.facingZ=1;
-        if(!this.order&&place===0&&(guest.wait-=dt)<=0)this.startOrder(guest,Math.floor(Math.random()*16));
+        if(!this.order&&place===0&&(guest.wait-=dt)<=0)this.startOrder(guest,portions[Math.floor(Math.random()*portions.length)]);
       }
     }
   }
@@ -222,7 +223,7 @@ export class FriesShop{
   }
   buy(player,wallet,price,marks){
     if(this.order||this.queue[0]!==player||wallet.pence<price)return false;
-    const topping=toppings.reduce((mask,name,index)=>marks?.has(name)?mask|(1<<index):mask,0);
+    const topping=portions[1+toppings.findIndex(name=>marks?.has(name))];
     wallet.pence-=price;
     this.startOrder(player,topping,wallet,price);
     return true;
@@ -240,7 +241,7 @@ export function createFriesScene(venue){
     for(const {x,z,color} of sauces){
       box(x,1.02,z,.13,.25,.13,color);box(x+.04,1.27,z+.04,.05,.07,.05,'#eee7cb');
     }
-    // Twin fry baskets behind the serving hatch.
+    // Fry baskets behind the serving hatch.
     for(const fryer of fryers){
       const x=fryer[0];
       box(...fryer,'#777f80','#394347');
@@ -254,7 +255,7 @@ export function createFriesScene(venue){
     ink.strokeStyle='#f5d98f';ink.strokeRect(4,4,376,88);
     ink.textAlign='center';ink.fillStyle='#fff0c8';ink.font='bold 28px monospace';
     ink.fillText('FRIES',192,31);
-    ink.font='bold 16px monospace';ink.fillText('PLAIN £1   /   WITH TOPPINGS £2',192,57);
+    ink.font='bold 16px monospace';ink.fillText('PLAIN £1   /   ONE TOPPING £2',192,57);
     ink.font='14px monospace';ink.fillText('KETCHUP · MAYO · CHEESE · BBQ',192,80);
     face([{x:2.15,y:1.92,z:depth-.01,u:0,v:96},{x:5.75,y:1.92,z:depth-.01,u:384,v:96},
       {x:5.75,y:2.82,z:depth-.01,u:384,v:0},{x:2.15,y:2.82,z:depth-.01,u:0,v:0}],'#fff',menu);

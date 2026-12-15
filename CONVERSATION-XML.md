@@ -44,7 +44,7 @@ The interactive entry’s `label` names the conversation for accessibility. Play
 | `unless` | Hides the choice if this global event key exists. |
 | `marks` | Sets one conversation-local mark when the player selects the choice. |
 | `needsMarks` | Requires all listed local marks. Separate their names with spaces. |
-| `unlessAllMarks` | Hides the choice once all listed conversation-local marks have been set. FRIES uses this to hide toppings already ordered. |
+| `unlessAllMarks` | Hides the choice once all listed conversation-local marks have been set. |
 | `starts` | Names a follow-up handled by game code. Lisa’s invitation uses `ends="true" starts="lisa-date"`. A new follow-up needs a matching handler. |
 | `id` | Optional unique name for looking up a choice in code. Block navigation uses block IDs. |
 
