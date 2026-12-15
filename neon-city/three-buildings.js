@@ -6,7 +6,35 @@ import {cafeAwningDepth} from './cafe.js';
 
 import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
 import {frontageVenue} from './takeaway-frontage.js';
+import {wineShopEntrance} from './wine-shop.js';
 import {cafeEntrance} from './cafe-interior.js';
+
+// Double-sided projecting carton sign, readable along either pavement approach.
+function createFriesSign(){
+  const positions=[],colors=[];
+  function plate(points,thickness,face,edge){
+    const shape=new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y)));
+    const source=new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false});
+    const vertices=source.attributes.position;
+    for(const group of source.groups){
+      const tint=new THREE.Color(group.materialIndex===0?face:edge);
+      for(let i=group.start;i<group.start+group.count;i++){
+        positions.push(vertices.getX(i),vertices.getY(i),vertices.getZ(i)-thickness/2);
+        colors.push(tint.r,tint.g,tint.b);
+      }
+    }
+    source.dispose();
+  }
+  plate([[0,.34],[.62,.34],[.62,.42],[0,.42]],.08,'#707d7b','#39474a');
+  for(const [x,tip,lean] of [[.42,.83,-.12],[.56,1.02,-.07],[.71,.94,.02],[.85,1.08,.07],[.99,.85,.14]])
+    plate([[x,.37],[x+.11,.37],[x+.11+lean,tip],[x+lean,tip]],.09,'#ffd26e','#bf7b37');
+  plate([[.29,.66],[.5,.56],[.85,.53],[1.21,.66],[1.06,-.08],[.43,-.08]],.15,'#be4433','#742e2f');
+  plate([[.4,.31],[1.12,.31],[1.1,.23],[.42,.23]],.158,'#ffebbc','#eeb380');
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  return new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));
+}
 
 function createCafeAwning(){
   const canvas=document.createElement('canvas');
@@ -83,7 +111,7 @@ function wallMaterial(texture,atlas,building){
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
-  const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,signModel=null,disposed=false;
+  const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
   function geometry(side){
@@ -136,6 +164,18 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           if(building.j===1)awning.rotation.y=Math.PI;
           group.add(awning);
         }
+        if(building.sign==='CAFE'){
+          const flank=frontageVenue(building,true)==='FRIES';
+          if(flank||frontageVenue(building,false)==='FRIES'){
+            const door=flank?wineShopEntrance(building):cafeEntrance(building);
+            friesSign??=createFriesSign();
+            const blade=friesSign.clone();
+            blade.position.set((door.x-x)/w,3.65/h,(z-door.z)/d);
+            blade.rotation.y=Math.atan2(door.nz,door.nx);
+            blade.scale.set(1/(flank?w:d),1/h,1/(flank?d:w));
+            group.add(blade);
+          }
+        }
         entry={group,sign,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
       }
       // Previous version, which allocated an array and a callback every frame:
@@ -171,6 +211,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     dispose(){
       if(disposed)return;disposed=true;
       signModel?.dispose();
+      friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
         for(const mesh of awningModel.children){mesh.geometry.dispose();mesh.material.dispose();}
