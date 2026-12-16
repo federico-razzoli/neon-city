@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box3,Group,Mesh,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
+import {menuLetters} from './fries-menu-letters.js';
+import {Box3,Group,Mesh,ShapeUtils,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
 import {acrossCounterTarget,facingClerkBehindDesk,CLERK_SIDE_REPLY} from './clerk-interaction.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {eatFries} from './carried-fries.js';
@@ -254,17 +255,39 @@ export function createFriesScene(venue){
       box(x+.07,.95,depth-.49,.47,.05,.37,'#bf9949');
       for(let i=0;i<5;i++)box(x+.09+i*.083,1,depth-.45,.04,.04,.24,'#eab94e');
     }
-    const menu=document.createElement('canvas');
-    menu.width=384;menu.height=96;
-    const ink=menu.getContext('2d');
-    ink.fillStyle='#9a362c';ink.fillRect(0,0,384,96);
-    ink.strokeStyle='#f5d98f';ink.strokeRect(4,4,376,88);
-    ink.textAlign='center';ink.fillStyle='#fff0c8';ink.font='bold 28px monospace';
-    ink.fillText('FRIES',192,31);
-    ink.font='bold 16px monospace';ink.fillText('PLAIN £1   /   ONE TOPPING £2',192,57);
-    ink.font='14px monospace';ink.fillText('KETCHUP · MAYO · CHEESE · BBQ',192,80);
-    face([{x:2.15,y:1.92,z:depth-.01,u:0,v:96},{x:5.75,y:1.92,z:depth-.01,u:384,v:96},
-      {x:5.75,y:2.82,z:depth-.01,u:384,v:0},{x:2.15,y:2.82,z:depth-.01,u:0,v:0}],'#fff',menu);
+    const unit=3.6/384,menuZ=depth-.01;
+    function menuRect(x,y,w,h,color,z){
+      const left=2.15+x*unit,top=2.82-y*unit;
+      face([{x:left,y:top-h*unit,z},{x:left+w*unit,y:top-h*unit,z},
+        {x:left+w*unit,y:top,z},{x:left,y:top,z}],color);
+    }
+    menuRect(0,0,384,96,'#9a362c',menuZ);
+    for(const rect of [[3.5,3.5,377,1],[3.5,91.5,377,1],[3.5,4.5,1,87],[379.5,4.5,1,87]])
+      menuRect(...rect,'#f5d98f',menuZ-.001);
+    for(const [line,size,baseline,letters] of [
+      ['FRIES',28,31,menuLetters.bold],
+      ['PLAIN £1   /   ONE TOPPING £2',16,57,menuLetters.bold],
+      [toppings.join(' · '),14,80,menuLetters.regular]
+    ]){
+      const advance=size*.6;
+      let x=192-line.length*advance/2;
+      for(const letter of line){
+        if(letter!==' '){
+          const rings=letters[letter].map(coords=>{
+            const ring=[];
+            for(let i=0;i<coords.length;i+=2)ring.push(new Vector2(coords[i],coords[i+1]));
+            return ring;
+          });
+          rings.sort((a,b)=>Math.abs(ShapeUtils.area(b))-Math.abs(ShapeUtils.area(a)));
+          const triangles=ShapeUtils.triangulateShape(rings[0],rings.slice(1));
+          const points=rings.flat().map(point=>({
+            x:2.15+(x+point.x*size/100)*unit,y:2.82-(baseline-point.y*size/100)*unit,z:menuZ-.001
+          }));
+          for(const triangle of triangles)face(triangle.map(i=>points[i]),'#fff0c8');
+        }
+        x+=advance;
+      }
+    }
   },createExtras({scene,builder,material}){
     const model=new Group();
     scene.add(model);
