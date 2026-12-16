@@ -295,7 +295,10 @@ function buildStandardClerk(section,skin,hair){
 export function createFriesScene(venue){
   return createThreeInteriorScene({name:'fries',viewport:CLOSE_WALL_VIEW,actorsFor:()=>venue.friesShop.people,drawRoom({box,face}){
     box(0,-.1,0,width,.1,depth,'#b8a994');box(0,height,0,width,.12,depth,'#eadac4');
-    for(const wall of walls)box(...wall,'#e8d5b9');
+    for(const wall of walls){
+      const spansRoomDepth=wall[5]===depth;
+      box(...wall,spansRoomDepth?'#cbb69a':'#e8d5b9');
+    }
     // Looking back toward the street reverses X on screen. The pull stays
     // on the same physical edge of the leaf when seen from either side.
     const yScale=entrance[4]/31,reliefScale=yScale*9;

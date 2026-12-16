@@ -4,6 +4,7 @@ Every interior and exterior venue element **MUST** be created with Three.js. Bui
 
 ## Walls and doors
 
+- Walls that meet at a corner MUST have visibly different shades so players can see where one wall ends and the next begins. In a rectangular room, give the two side walls a lighter or darker shade than the front and back walls.
 - Define each wall and doorway once in venue-local coordinates. Use those dimensions for the visible surfaces, movement bounds, and door interaction target. Cut the wall mesh around the doorway so the wall and door faces do not overlap and flicker.
 - Where two pieces meet, only one should draw each exposed surface. Check junctions between walls, floors, stairs, and trim for overlapping coplanar faces. For example, if the landing floor covers the top of a trim piece, omit that top face.
 - For a flush entrance like the café’s, align the inside face of the closed door with the wall and use one continuous movement boundary across both. Keep the handle and sign within the player’s wall clearance. For a door that intentionally projects into the room, derive its collision bounds from the model, including the handle, as WINES does.
