@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {NEWSPAPER_LOOKS} from './newspaper-artwork.js';
+import {drawSpilledFries} from './carried-fries.js';
 import {drawFlower} from './flowers.js';
 import {drawDroppedToken} from './inventory.js?v=backpack-reward-1';
 import {drawDroppedNote} from './hotel-storage.js?v=hotel-note-3';
@@ -13,7 +14,8 @@ import {drawArbreMagique} from './arbre-magique.js';
 // A null viewer emits complete geometry for a retained renderer. Canvas passes
 // its current viewpoint to retain the existing pine-cone visibility optimization.
 export function drawDroppedObject(item,{face,quad,box},viewer=null){
-  if(item.item.id==='flower')drawFlower({...item.item,...item},quad);
+  if(item.item.id==='spilled-fries')drawSpilledFries(item,face);
+  else if(item.item.id==='flower')drawFlower({...item.item,...item},quad);
   else if(['hotel-note','ticket'].includes(item.item.id))drawDroppedNote(item,face);
   else if(item.item.newspaper){
     const {x,z,ground}=item,y=ground+.015;

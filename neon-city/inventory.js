@@ -138,11 +138,14 @@ export function takeDroppedItem(player,chunks,inventory,room='street',ground=0,u
   let nearest=null,owner=null,distance=3.5;
   for(const chunk of chunks)for(const dropped of chunk.droppedItems??[]){
     if(dropped.room!==room||Math.abs(dropped.ground-ground)>1)continue;
-    const gap=droppedTargetDistance(player,dropped,underfoot);
+    const gap=dropped.item.id==='spilled-fries'
+      ?Math.min(...dropped.chips.map(chip=>droppedTargetDistance(player,chip,underfoot)))
+      :droppedTargetDistance(player,dropped,underfoot);
     if(gap>distance)continue;
     nearest=dropped;owner=chunk;distance=gap;
   }
   if(!nearest)return null;
+  if(nearest.item.id==='spilled-fries')return 'NOT GONNA EAT THESE FRIES.';
   const reply=inventory.take(nearest.item);
   if(reply===TAKEN)owner.droppedItems.splice(owner.droppedItems.indexOf(nearest),1);
   return reply;
