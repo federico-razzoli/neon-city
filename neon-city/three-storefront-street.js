@@ -42,7 +42,7 @@ export function storefrontStreetView(frame,doorX,wallFor=entranceWall){
   // Keep loaded chunks cached even outside the window view; draw culling
   // handles visibility. Omit the shop shell supplied by the interior.
   const chunks=new Map([...frame.city.chunks].map(([key,chunk])=>[key,{...chunk,buildings:chunk.buildings.filter(b=>b!==frame.currentVenue)}]));
-  return {transform,frame:{...frame,player,city:{...frame.city,chunks},indoors:false,insideCafe:false,insideBookshop:false,insideBlueNote:false,
+  return {transform,frame:{...frame,player,city:{...frame.city,chunks},indoors:false,insideFries:false,insideCafe:false,insideBookshop:false,insideBlueNote:false,
     playerSeat:null,windowView:{pitch:frame.playerSeat?.pitch??0},
     skyView:{...frame.skyView,angle:player.angle,pitch:frame.playerSeat?.pitch??0}}};
 }

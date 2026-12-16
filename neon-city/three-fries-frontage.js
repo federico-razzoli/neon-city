@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {drawFriesWindowFrame} from './fries-window.js';
 import {drawFriesDoor} from './fries-door.js';
 import * as THREE from './vendor/three/three.module.js';
 
@@ -18,12 +19,6 @@ export function createFriesFrontage(door){
       colors.push(tint.r,tint.g,tint.b);
     }
   }
-  function rim(color,x,y,w,h,inset,back,front){
-    panel(color,x,y,w,inset,back,front);
-    panel(color,x,y+h-inset,w,inset,back,front);
-    panel(color,x,y+inset,inset,h-2*inset,back,front);
-    panel(color,x+w-inset,y+inset,inset,h-2*inset,back,front);
-  }
   // Fascia, crown trim and enamel pinstripes.
   panel(frame,0,-50,80,18,0,.022);
   panel('#56272c',0,-49,80,16,.022,.068);
@@ -36,8 +31,7 @@ export function createFriesFrontage(door){
   }
 
   // Window reveals surround the recessed kitchen display.
-  rim(chrome,29,-31,48,23,1,.002,.13);
-  rim(frame,30,-30,46,21,1,.002,.108);
+  drawFriesWindowFrame(panel);
   panel('#ffe7a6',31,-29,44,18,.001,.012,'#ae7f57');
   for(let y=-26;y<-15;y+=3)panel('#cbac80',31,y,44,.25,.012,.017);
   for(let x=9;x<49;x+=5)panel('#cbac80',x+26,-29,.25,14,.017,.02);
@@ -56,8 +50,6 @@ export function createFriesFrontage(door){
   }
   panel('#f4dec2',31,-14,44,1,.021,.098);
   panel('#536466',31,-13,44,3,.021,.088);
-  panel(frame,52,-30,1,21,.108,.124);
-  panel(chrome,28,-8,50,1.4,.001,.18);
 
   drawFriesDoor((color,x,y,w,h,back,front)=>panel(color,door+x,y,w,h,back,front));
 

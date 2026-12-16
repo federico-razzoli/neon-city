@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {drawFriesWindowFrame,friesWindow} from './fries-window.js';
+import {frontageDoorCenter,frontageVenue} from './takeaway-frontage.js';
+import {createStorefrontStreet} from './three-storefront-street.js';
 import {menuLetters} from './fries-menu-letters.js';
-import {Box3,Group,Mesh,ShapeUtils,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
+import {Box3,DoubleSide,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
 import {acrossCounterTarget,facingClerkBehindDesk,CLERK_SIDE_REPLY} from './clerk-interaction.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {eatFries} from './carried-fries.js';
@@ -19,10 +22,11 @@ const toppings=['KETCHUP','MAYO','CHEESE','BBQ'];
 const portions=[0,...toppings.map((_,index)=>1<<index)];
 const customers=[0,2,6,15,3];
 const doorLeft=friesDoor.x-doorWidth/2,doorRight=doorLeft+doorWidth;
+const displayWall=[doorRight,0,-.12,width-doorRight,height,.12];
 const walls=[
   [-.12,0,0,.12,height,depth],[width,0,0,.12,height,depth],
   [0,0,depth,width,height,.12],[0,0,-.12,doorLeft,height,.12],
-  [doorRight,0,-.12,width-doorRight,height,.12],[doorLeft,2.25,-.12,doorWidth,height-2.25,.12]
+  displayWall,[doorLeft,2.25,-.12,doorWidth,height-2.25,.12]
 ];
 const entrance=[doorLeft,0,-.12,doorWidth,2.25,.12];
 const counter=[desk.x,0,desk.z,desk.w,1.02,desk.d];
@@ -292,16 +296,32 @@ function buildStandardClerk(section,skin,hair){
   return {legs,arms,grip:[.05,-.55,.05]};
 }
 
-export function createFriesScene(venue){
+export function createFriesScene({venue,streetScene}){
+  const center=frontageDoorCenter(venue,frontageVenue(venue,true)==='FRIES');
+  const xScale=doorWidth/19,yScale=entrance[4]/31;
+  const roomX=x=>friesDoor.x+(x-center)*xScale;
+  const pane={x:roomX(friesWindow.x),y:-(friesWindow.y+friesWindow.h)*yScale,z:0,
+    w:friesWindow.w*xScale,h:friesWindow.h*yScale};
+  const storefront={panes:[pane],doorX:friesDoor.x,wallFor:b=>b.friesShop.door,
+    preparationPoints:[[pane.x+pane.w/2,friesSpawn.z]]};
   return createThreeInteriorScene({name:'fries',viewport:CLOSE_WALL_VIEW,actorsFor:()=>venue.friesShop.people,drawRoom({box,face}){
     box(0,-.1,0,width,.1,depth,'#b8a994');box(0,height,0,width,.12,depth,'#eadac4');
     for(const wall of walls){
+      if(wall===displayWall)continue;
       const spansRoomDepth=wall[5]===depth;
       box(...wall,spansRoomDepth?'#cbb69a':'#e8d5b9');
     }
+    const right=pane.x+pane.w,top=pane.y+pane.h;
+    for(const [x,y,w,h] of [[doorRight,0,pane.x-doorRight,height],[right,0,width-right,height],
+      [pane.x,0,pane.w,pane.y],[pane.x,top,pane.w,height-top]]){
+      box(x,y,-.12,w,h,.12,'#e8d5b9');
+    }
+    drawFriesWindowFrame((color,x,y,w,h,back,front)=>{
+      box(roomX(x),-(y+h)*yScale,back,w*xScale,h*yScale,front-back,color);
+    });
     // Looking back toward the street reverses X on screen. The pull stays
     // on the same physical edge of the leaf when seen from either side.
-    const yScale=entrance[4]/31,reliefScale=yScale*9;
+    const reliefScale=yScale*9;
     drawFriesDoor((color,x,y,w,h,back,front)=>{
       box(friesDoor.x+x*doorWidth/19,-(y+h)*yScale,(back-.044)*reliefScale,
         w*doorWidth/19,h*yScale,(front-back)*reliefScale,color);
@@ -352,6 +372,12 @@ export function createFriesScene(venue){
       }
     }
   },createExtras({scene,builder,material}){
+    const street=createStorefrontStreet(scene,storefront,{streetScene});
+    const glass=new Mesh(new PlaneGeometry(pane.w,pane.h),new MeshBasicMaterial({
+      color:'#9cb6b1',transparent:true,opacity:.27,side:DoubleSide,depthWrite:false
+    }));
+    glass.position.set(pane.x+pane.w/2,pane.y+pane.h/2,0);
+    scene.add(glass);
     const model=new Group();
     scene.add(model);
     const style=Math.floor(venue.seed/3)%3;
@@ -368,7 +394,8 @@ export function createFriesScene(venue){
       carton.scale.setScalar(1/scale);
     }
     const food=createThreeCarriedIceCreams(carton);
-    return {update(){
+    return {prepare:(renderer,frame)=>street.prepare(renderer,frame),update(frame){
+      street.update(frame);
       const {clerk,order}=venue.friesShop;
       model.position.set(clerk.x,0,-clerk.z);model.rotation.y=clerk.yaw;
       const swing=.29*Math.sin(clerk.stride);
@@ -380,6 +407,7 @@ export function createFriesScene(venue){
       if(order?.carrying)food.draw({position:{x:0,y:0,z:0},height:0,width:0,stage:'fries-full',flavour:order.applied,angle:0});
       food.endFrame();
     },dispose(){
+      street.dispose();glass.geometry.dispose();glass.material.dispose();scene.remove(glass);
       food.dispose();
       for(const child of model.children)child.geometry.dispose();
       scene.remove(model);
