@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {frontageDoorCenter} from './takeaway-frontage.js';
 import {facingDoorway} from './pub-interior.js';
 
 export const wineShopSpawn={x:4.85,z:.8,angle:0};
@@ -9,7 +10,7 @@ export const wineShelfReplies=[
 
 export function wineShopEntrance(b){
   // On the west facade the texture runs south to north, and on the east it runs north to south.
-  const u=((b.i!==b.j?80:0)+62.5)/160;
+  const u=((b.i!==b.j?80:0)+frontageDoorCenter(b,true))/160;
   return {x:b.x+b.i*b.w,z:b.z+b.d*(b.i===0?1-u:u),nx:b.i===0?-1:1,nz:0};
 }
 

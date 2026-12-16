@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {frontageDoorCenter} from './takeaway-frontage.js';
 import {CLERK_SIDE_REPLY,facingClerkBehindDesk,acrossCounterTarget} from './clerk-interaction.js';
 import {PUB} from './pub-interior.js';
 
@@ -159,7 +160,7 @@ CAFE.chairs=CAFE.tables.flatMap(({x,z})=>[-1,1].map(side=>({
 })));
 
 export function cafeEntrance(b){
-  const u=(b.i===b.j?80:0)+64.5;
+  const u=(b.i===b.j?80:0)+frontageDoorCenter(b,false);
   return {x:b.x+b.w*(b.j===0?u/160:1-u/160),z:b.z+b.j*b.d,nx:0,nz:b.j===0?-1:1};
 }
 export function facingCafeDoor(player,buildings){

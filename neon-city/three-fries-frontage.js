@@ -4,8 +4,7 @@ import * as THREE from './vendor/three/three.module.js';
 
 // X and Y follow the original 80 by 50 storefront artwork. Relief is in
 // world units so a deep sill doesn't distort when the building is scaled.
-export function createFriesFrontage(flank){
-  const door=flank?62.5:64.5;
+export function createFriesFrontage(door){
   const frame='#293d42',chrome='#b6c4bb',cream='#fff1c9';
   const positions=[],colors=[];
   const cube=new THREE.BoxGeometry(1,1,1).toNonIndexed();
@@ -37,28 +36,28 @@ export function createFriesFrontage(flank){
   }
 
   // Window reveals surround the recessed kitchen display.
-  rim(chrome,3,-31,48,23,1,.002,.13);
-  rim(frame,4,-30,46,21,1,.002,.108);
-  panel('#ffe7a6',5,-29,44,18,.001,.012,'#ae7f57');
-  for(let y=-26;y<-15;y+=3)panel('#cbac80',5,y,44,.25,.012,.017);
-  for(let x=9;x<49;x+=5)panel('#cbac80',x,-29,.25,14,.017,.02);
-  panel('#697273',7,-28,31,2,.021,.064);
-  panel('#a8aca0',9,-26,27,1,.021,.061);
-  panel('#fff4bd',10,-25,25,.7,.021,.059);
+  rim(chrome,29,-31,48,23,1,.002,.13);
+  rim(frame,30,-30,46,21,1,.002,.108);
+  panel('#ffe7a6',31,-29,44,18,.001,.012,'#ae7f57');
+  for(let y=-26;y<-15;y+=3)panel('#cbac80',31,y,44,.25,.012,.017);
+  for(let x=9;x<49;x+=5)panel('#cbac80',x+26,-29,.25,14,.017,.02);
+  panel('#697273',33,-28,31,2,.021,.064);
+  panel('#a8aca0',35,-26,27,1,.021,.061);
+  panel('#fff4bd',36,-25,25,.7,.021,.059);
   for(let i=0;i<4;i++){
     const x=8+i*7;
-    panel('#665d50',x,-17,6,3,.021,.075);
-    panel('#efb04e',x+.6,-16.5,4.8,1,.075,.081);
-    panel('#4a4742',x+4.8,-20,.7,3.5,.06,.087);
+    panel('#665d50',x+26,-17,6,3,.021,.075);
+    panel('#efb04e',x+26+.6,-16.5,4.8,1,.075,.081);
+    panel('#4a4742',x+26+4.8,-20,.7,3.5,.06,.087);
   }
   for(const [i,color] of ['#ae4433','#f2dbae','#bc842f','#654138'].entries()){
-    panel(color,39+i*2,-18,1.4,4,.025,.065);
-    panel(cream,39.4+i*2,-19,.6,1,.036,.057);
+    panel(color,65+i*2,-18,1.4,4,.025,.065);
+    panel(cream,65.4+i*2,-19,.6,1,.036,.057);
   }
-  panel('#f4dec2',5,-14,44,1,.021,.098);
-  panel('#536466',5,-13,44,3,.021,.088);
-  panel(frame,26,-30,1,21,.108,.124);
-  panel(chrome,2,-8,50,1.4,.001,.18);
+  panel('#f4dec2',31,-14,44,1,.021,.098);
+  panel('#536466',31,-13,44,3,.021,.088);
+  panel(frame,52,-30,1,21,.108,.124);
+  panel(chrome,28,-8,50,1.4,.001,.18);
 
   drawFriesDoor((color,x,y,w,h,back,front)=>panel(color,door+x,y,w,h,back,front));
 

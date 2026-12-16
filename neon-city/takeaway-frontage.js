@@ -4,3 +4,8 @@ export function frontageVenue(building,flank){
   const pair=building.seed%3;
   return flank?(pair===1?'FRIES':'WINES'):(pair===2?'FRIES':'CAFE');
 }
+
+export function frontageDoorCenter(building,flank){
+  const center=flank?62.5:64.5;
+  return frontageVenue(building,flank)==='FRIES'?80-center:center;
+}

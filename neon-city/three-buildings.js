@@ -6,7 +6,7 @@ import {buildingTemplate} from './building-geometry.js';
 import {cafeAwningDepth} from './cafe.js';
 
 import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
-import {frontageVenue} from './takeaway-frontage.js';
+import {frontageDoorCenter,frontageVenue} from './takeaway-frontage.js';
 import {wineShopEntrance} from './wine-shop.js';
 import {cafeEntrance} from './cafe-interior.js';
 
@@ -170,7 +170,8 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
             const door=flank?wineShopEntrance(building):cafeEntrance(building);
-            if(!friesFrontages.has(flank))friesFrontages.set(flank,createFriesFrontage(flank));
+            const doorCenter=frontageDoorCenter(building,flank);
+            if(!friesFrontages.has(flank))friesFrontages.set(flank,createFriesFrontage(doorCenter));
             const frontage=friesFrontages.get(flank).clone();
             frontage.position.set((door.x-x)/w,0,(z-door.z)/d);
             frontage.rotation.y=Math.atan2(door.nx,-door.nz);
@@ -178,7 +179,12 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
             group.add(frontage);
             friesSign??=createFriesSign();
             const blade=friesSign.clone();
-            blade.position.set((door.x-x)/w,3.65/h,(z-door.z)/d);
+            // Mount two artwork pixels inside the left edge of the fascia.
+            const offset=(2-doorCenter)/160;
+            blade.position.copy(frontage.position);
+            blade.position.x-=door.nz*offset;
+            blade.position.z-=door.nx*offset;
+            blade.position.y=3.65/h;
             blade.rotation.y=Math.atan2(door.nz,door.nx);
             blade.scale.set(1/(flank?w:d),1/h,1/(flank?d:w));
             group.add(blade);
