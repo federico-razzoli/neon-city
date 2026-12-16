@@ -1,5 +1,7 @@
 # How to create a venue
 
+Every interior and exterior venue element **MUST** be created with Three.js. Build signs and menus entirely from Three.js geometry, including their borders, lettering, and prices.
+
 ## Walls and doors
 
 - Define each wall and doorway once in venue-local coordinates. Use those dimensions for the visible surfaces, movement bounds, and door interaction target. Cut the wall mesh around the doorway so the wall and door faces do not overlap and flicker.
