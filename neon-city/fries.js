@@ -232,6 +232,66 @@ export class FriesShop{
   }
 }
 
+function buildGingerClerk(section){
+  const skin='#f0bc99',copper='#cb5422',highlight='#ec7830',auburn='#943813';
+  section((box,face)=>{
+    // Fitted cream shirt and a burgundy bib apron.
+    box(-.16,.72,-.095,.32,.42,.20,'#f2e4cb');
+    box(-.095,1.14,-.065,.19,.08,.14,skin);
+    // Shape the apron over the bust, tapering back to the waist and straps.
+    const bibRows=[[.80,.098,-.113,-.113],[.94,.11,-.119,-.135],
+      [1.025,.124,-.131,-.162],[1.10,.10,-.109,-.115]];
+    let previous;
+    for(const [y,half,edge,peak] of bibRows){
+      const row=[[-half,-.094],[-half,edge],[-half*.5,peak],[0,(edge+peak)/2],
+        [half*.5,peak],[half,edge],[half,-.094]].map(([x,z])=>({x,y,z}));
+      if(previous)for(let i=1;i<row.length;i++)
+        face([previous[i-1],previous[i],row[i],row[i-1]],'#a43d32');
+      previous=row;
+    }
+    face(previous,'#a43d32');
+    for(const x of [-.095,.068])box(x,1.06,-.103,.027,.08,.016,'#a43d32');
+    box(-.155,.59,-.113,.31,.21,.024,'#92372f');
+    box(-.115,1.20,-.112,.23,.26,.215,skin);
+    for(const x of [-.072,.045])box(x,1.34,-.118,.027,.017,.009,'#403331');
+    // Side-swept fringe, temples and a copper braid down her back.
+    box(-.128,1.42,-.121,.256,.075,.24,copper);
+    box(-.124,1.393,-.125,.15,.032,.024,highlight);
+    box(-.125,1.369,-.123,.072,.027,.024,copper);
+    box(-.128,1.25,.077,.256,.17,.051,auburn);
+    for(const x of [-.131,.110])box(x,1.30,-.089,.021,.122,.169,copper);
+    for(let i=0;i<4;i++)
+      box(-.046+(i%2)*.021,1.23-i*.057,.118,.082-i*.008,.069,.073,i%2?highlight:copper);
+    box(-.022,1.046,.128,.051,.026,.054,'#76382d');
+  });
+  const legs=[-.134,.038].map(x=>section(box=>{
+    box(0,-.63,-.068,.096,.63,.145,'#45444a');
+    box(-.009,-.73,-.12,.114,.10,.21,'#322e31');
+  },x,.73));
+  const arms=[-.236,.16].map(x=>section(box=>{
+    box(0,-.19,-.071,.076,.19,.15,'#f2e4cb');
+    box(.008,-.44,-.054,.06,.25,.11,skin);
+  },x,1.12));
+  return {legs,arms,grip:[.038,-.42,.035]};
+}
+
+function buildStandardClerk(section,skin,hair){
+  section(box=>{
+    box(-.24,.78,-.14,.48,.62,.29,'#f0e3c7');
+    box(-.16,.8,-.155,.32,.48,.015,'#a43d32');
+    box(-.15,1.4,-.15,.3,.34,.28,skin);box(-.16,1.69,-.16,.32,.09,.3,hair);
+    const nape=1.49;
+    box(-.156,nape,.119,.312,1.69-nape,.022,hair);
+    for(const x of [-.157,.135])box(x,1.58,-.12,.025,.12,.24,hair);
+    for(const x of [-.09,.06])box(x,1.58,-.157,.035,.024,.007,'#342e2c');
+  });
+  const legs=[-.2,.04].map(x=>section(box=>box(0,-.79,-.1,.16,.79,.22,'#42464b'),x,.79));
+  const arms=[-.34,.24].map(x=>section(box=>{
+    box(0,-.38,-.11,.1,.38,.21,'#eee0c5');box(0,-.58,-.1,.1,.2,.15,skin);
+  },x,1.35));
+  return {legs,arms,grip:[.05,-.55,.05]};
+}
+
 export function createFriesScene(venue){
   return createThreeInteriorScene({name:'fries',viewport:CLOSE_WALL_VIEW,actorsFor:()=>venue.friesShop.people,drawRoom({box,face}){
     box(0,-.1,0,width,.1,depth,'#b8a994');box(0,height,0,width,.12,depth,'#eadac4');
@@ -291,26 +351,19 @@ export function createFriesScene(venue){
   },createExtras({scene,builder,material}){
     const model=new Group();
     scene.add(model);
-    const skin=['#764a33','#ecba98','#c49372'],hair=['#e9e7db','#b74d21','#513629'];
     const style=Math.floor(venue.seed/3)%3;
     function section(draw,x=0,y=0,z=0){
-      const mesh=new Mesh(builder.build(({box})=>draw(box)),material);
+      const mesh=new Mesh(builder.build(({box,face})=>draw(box,face)),material);
       mesh.position.set(x,y,z);model.add(mesh);return mesh;
     }
-    section(box=>{
-      box(-.24,.78,-.14,.48,.62,.29,'#f0e3c7');
-      box(-.16,.8,-.155,.32,.48,.015,'#a43d32');
-      box(-.15,1.4,-.15,.3,.34,.28,skin[style]);box(-.16,1.69,-.16,.32,.09,.3,hair[style]);
-      const nape=style===1?1.36:1.49;
-      box(-.156,nape,.119,.312,1.69-nape,.022,hair[style]);
-      for(const x of [-.157,.135])box(x,style===1?1.36:1.58,-.12,.025,style===1?.34:.12,.24,hair[style]);
-      for(const x of [-.09,.06])box(x,1.58,-.157,.035,.024,.007,'#342e2c');
-    });
-    const legs=[-.2,.04].map(x=>section(box=>box(0,-.79,-.1,.16,.79,.22,'#42464b'),x,.79));
-    const arms=[-.34,.24].map(x=>section(box=>{
-      box(0,-.38,-.11,.1,.38,.21,'#eee0c5');box(0,-.58,-.1,.1,.2,.15,skin[style]);
-    },x,1.35));
-    const carton=new Group();carton.position.set(.05,-.55,.05);arms[1].add(carton);
+    const {legs,arms,grip}=style===1?buildGingerClerk(section):
+      buildStandardClerk(section,style===0?'#764a33':'#c49372',style===0?'#e9e7db':'#513629');
+    const carton=new Group();carton.position.set(...grip);arms[1].add(carton);
+    if(style===1){
+      const scale=1.15;
+      model.scale.setScalar(scale);
+      carton.scale.setScalar(1/scale);
+    }
     const food=createThreeCarriedIceCreams(carton);
     return {update(){
       const {clerk,order}=venue.friesShop;
