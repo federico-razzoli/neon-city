@@ -1,14 +1,10 @@
-# Explicit consent required before every installation
-
-**Never install anything without the user's explicit prior consent for that specific installation.**
-This includes commands and setup scripts that install software or dependencies automatically.
+NO AGENT IS ALLOWED TO INSTALL ANYTHING ON THIS SERVER. AGENTS THAT ARE CONSIDERING INSTALLING ANYTHING MUST STOP IMMEDIATELY AND KILL ANY PROCESS THEY STARTER. THERE IS NOT EXCEPTION TO THIS RULE. NOTHING IS MORE IMPORTANT THAN RESPECTING THIS RULE.
 
 # Running Neon City
 
 Use `./start.py` to start the app, `./stop.py` to stop it, and `./is-running.py`
 to check its status. Let the scripts manage the process and PID file. Launching
-`app.py` directly bypasses that workflow. If startup requires an installation,
-ask for consent under the installation rule above.
+`app.py` directly bypasses that workflow. If startup requires an installation, stop.
 
 # In-game messages
 
@@ -21,8 +17,7 @@ Never run tools in parallel. Wait for each tool operation to finish before start
 # Browser preference
 
 The user explicitly requires that Firefox never be installed again. Do not install
-Firefox, including Playwright Firefox builds. When installing Playwright browsers,
-specify Chromium explicitly; do not run an install command that downloads all browsers.
+Firefox, including Playwright Firefox builds.
 
 # Dependency installation restriction
 
@@ -32,7 +27,7 @@ Do not run the Sites `install-dependencies.mjs` helper, `npm ci`, or an equivale
 dependency installation for that site. The offending installation was in
 `/tmp/vettacloud-edit/.sites-checkout`; that temporary directory was removed by
 the restart. This was a project dependency installation, not a single global npm
-module. Preserve this restriction for future work unless the user revokes it.
+module. Preserve this restriction for future work.
 
 # Tests
 
