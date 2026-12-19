@@ -773,11 +773,16 @@ async function prepareThreeRenderer(){
   })();
   try{await threeRendererLoading;}finally{threeRendererLoading=null;}
 }
+let startWhenReady=false;
 async function prepareRendererAtStartup(){
   try{
     await Promise.all([prepareThreeRenderer(),city.update(player.x,player.z)]);
     start.innerHTML='STEP INTO THE NIGHT <span>→</span>';
     start.disabled=false;
+    if(startWhenReady&&browserFocused){
+      if(optionsDialog.open)optionsDialog.close();
+      play();
+    }
     painted=false; // Show the dimmed starting scene behind the title, as when paused.
   }catch(error){
     document.querySelector('#description').textContent=error.message;
@@ -974,10 +979,53 @@ const debugMenu=DEBUG_MODE?createDebugMenu({
 }):null;
 // The header button shows what it will do: pause while playing, play otherwise.
 const pauseButton=document.querySelector('#pause');
-function syncPauseButton(){pauseButton.textContent=running?'Ⅱ':'▶\uFE0E';pauseButton.setAttribute('aria-label',running?'Pause game':'Resume game');}
+function syncPauseButton(){pauseButton.textContent=running?'Ⅱ':'▶\uFE0E';pauseButton.title=running?'Pause':'Play';pauseButton.setAttribute('aria-label',pauseButton.title+' game');}
 function pause(){if(banshee||pubMenu.open||inventoryBox.open||staffTalk)return;cubicleKnock?.stopAudio();startSpaceHeld=false;running=false;ping?.syncInput?.(canvas,false);arcadeAmbience.mute();parkBirds.mute();tapWater.mute();muteBackgroundMusic();keys.clear();shiftKeys.clear();coverPressed=false;document.querySelector('#pace').hidden=true;overlay.hidden=false;start.innerHTML='BACK TO THE NIGHT <span>→</span>';document.querySelector('#description').textContent='The night can wait.';syncPauseButton();start.focus();}
 function play(){if(start.disabled||debugMenu?.open)return;if(pubMenu.open||inventoryBox.open||staffTalk)return;enableSound();running=true;started=true;overlay.hidden=true;document.querySelector('#game').classList.remove('first-load');syncPauseButton();keys.clear();shiftKeys.clear();coverPressed=false;canvas.focus();last=performance.now();}
 start.addEventListener('click',play);pauseButton.addEventListener('click',()=>running?pause():play());syncPauseButton();
+const optionsButton=document.querySelector('#options-button');
+const optionsDialog=document.querySelector('#options');
+const themeSelect=document.querySelector('#theme');
+function applyTheme(){
+  document.querySelector('.scanlines').classList.toggle('crt',themeSelect.value==='CRT');
+}
+try{
+  themeSelect.value=localStorage.getItem('neon-city-theme')==='Clean'?'Clean':'CRT';
+}catch{/* Storage may be unavailable. */}
+let savedTheme=themeSelect.value;
+applyTheme();
+themeSelect.addEventListener('change',applyTheme);
+document.querySelector('#apply-options').addEventListener('click',()=>{
+  savedTheme=themeSelect.value;
+  try{localStorage.setItem('neon-city-theme',savedTheme);}catch{/* Keep the selection for this session. */}
+});
+optionsButton.addEventListener('click',()=>{
+  keys.clear();
+  shiftKeys.clear();
+  coverPressed=false;
+  optionsDialog.showModal();
+});
+// Handle Space before focused controls can activate or consume it.
+window.addEventListener('keydown',e=>{
+  if(e.code!=='Space'&&e.key!==' ')return;
+  if(debugMenu?.open||(running&&!startSpaceHeld))return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if(e.repeat||running)return;
+  if(optionsDialog.open)optionsDialog.close();
+  startSpaceHeld=true;
+  if(start.disabled)startWhenReady=true;
+  else play();
+},{capture:true});
+optionsDialog.addEventListener('keydown',e=>e.stopPropagation());
+optionsButton.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' ')e.stopPropagation();
+});
+optionsDialog.addEventListener('close',()=>{
+  themeSelect.value=savedTheme;
+  applyTheme();
+  if(running)canvas.focus();
+});
 let hotelEventPresses=0,hotelEventKey=null;
 const valid=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Shift','Escape',' ']);
 window.addEventListener('keydown',e=>{if(debugMenu?.open||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(debugMenu?.handleKey(e))return;if(banshee){e.preventDefault();return;}const k=e.code==='Space'||e.key==='Enter'?' ':e.key.length===1?e.key.toLowerCase():e.key;
