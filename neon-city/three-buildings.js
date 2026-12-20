@@ -70,7 +70,7 @@ function createWindowAtlas(){
   canvas.width=160;canvas.height=26*33;
   const ctx=canvas.getContext('2d');
   for(let seed=0;seed<33;seed++){
-    const y=26*seed+8;
+    const y=26*seed;
     for(let x=9;x<155;x+=25){
       const lit=(x*17+8*13+seed)%11>4;
       ctx.fillStyle=lit?((x+8+seed)%3?'#777086':'#b2968b'):'#14172a';
@@ -98,7 +98,7 @@ function wallMaterial(texture,atlas,building){
       if (fromBottom < wallLayout.y) {
         diffuseColor *= texture2D(map, vec2(vMapUv.x, fromBottom / wallLayout.y));
       } else {
-        float y = floor(clamp(wallLayout.x - fromBottom, 0.0, wallLayout.x - 1.0));
+        float y = floor(wallLayout.x - fromBottom - 5.5);
         float band = mod(wallLayout.z + 8.0 * floor(y / 26.0), 33.0);
         float atlasY = band * 26.0 + mod(y, 26.0) + 0.5;
         vec4 pane = texture2D(windowAtlas, vec2(vMapUv.x, 1.0 - atlasY / 858.0));

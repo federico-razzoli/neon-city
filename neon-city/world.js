@@ -632,6 +632,13 @@ export class City {
     }
     // The building beside the starting position is always a pub.
     if(x===0&&z===0)buildings[0].sign='NEON PUB';
+    // Fit whole rows above the storefront, with an 11px gap and half a gap at the roof.
+    for(const b of buildings){
+      const storefront=b.sign==='CAFE'?50:65;
+      const firstRoof=storefront+11+15+5.5;
+      const extraRows=Math.round((b.h*9-firstRoof)/26);
+      b.h=(firstRoof+26*extraRows)/9;
+    }
     // Jitter separated slots so new pedestrians never spawn inside each other.
     // Assign speed once, using a separate random draw from appearance.
     const population=isRiverRow(z)&&z===riverStart(z)&&hasBridge(x)?14:7;

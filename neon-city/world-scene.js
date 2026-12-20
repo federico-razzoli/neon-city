@@ -113,14 +113,26 @@ export function createWorldScene(renderer,{reduced=false}={}){
     const height=b.h*9,c=document.createElement('canvas');
     // Café storefronts are drawn at four texels per wall unit so their murals keep their detail.
     const scale=cropped&&b.sign==='CAFE'?4:1;
-    const shown=cropped?Math.min(height,b.sign==='HOTEL'&&height>=137?137:72):height;
-    c.width=160*scale;c.height=shown*scale;
+    // Split the artwork and atlas in the gap between rows, including above the hotel sign.
+    const tallSign=b.sign==='HOTEL'&&height>=137;
+    const shown=cropped?(tallSign?144:b.sign==='CAFE'?55:72):height;
+    c.width=160*scale;c.height=Math.round(shown*scale);
     const top=height-shown,g=c.getContext('2d');
-    g.scale(scale,scale);
+    g.scale(scale,c.height/shown);
     g.translate(0,-top);
     g.fillStyle=b.color;g.fillRect(0,0,c.width,height);
-    const windowLimit=height-42-(b.sign==='CAFE'?26:0);
-    for(let y=8+26*Math.max(0,Math.ceil((top-22)/26));y<windowLimit;y+=26)for(let x=9;x<155;x+=25){const lit=mod(x*17+y*13+b.seed,11)>4;g.fillStyle=lit?(mod(x+y+b.seed,3)?'#777086':'#b2968b'):'#14172a';g.fillRect(x,y,12,15);g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);}
+    const firstBottom=(b.sign==='CAFE'?50:65)+11;
+    for(let bottom=firstBottom;bottom+15<=shown;bottom+=26){
+      const y=height-bottom-15;
+      const seed=b.seed+8*Math.round((y-5.5)/26);
+      for(let x=9;x<155;x+=25){
+        if(tallSign&&x>=132&&bottom<137)continue;
+        const lit=mod(x*17+8*13+seed,11)>4;
+        g.fillStyle=lit?(mod(x+8+seed,3)?'#777086':'#b2968b'):'#14172a';
+        g.fillRect(x,y,12,15);
+        g.fillStyle='#252238';g.fillRect(x+5,y,2,15);g.fillRect(x,y+7,12,2);
+      }
+    }
     if(b.sign==='CAFE'){
       drawCafeExterior(g,height,b,side);
       textures[side]=c;return c;
@@ -134,7 +146,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
     if(b.sign==='HOTEL')drawHotel(g,height,b,side);
     g.fillStyle='#100a20';g.fillRect(3,height-65,154,23);g.strokeStyle=b.neon;g.lineWidth=1;g.strokeRect(3,height-65,154,23);g.font='bold 16px monospace';g.textAlign='center';g.shadowColor=b.neon;g.shadowBlur=5;g.fillStyle=b.neon;g.fillText(b.sign==='ARCADE'?arcadeName(b):b.sign==='NEON PUB'?pubName(b):b.sign==='HOTEL'?hotelLook(b).sign:b.sign,80,height-48,146);g.shadowBlur=0;
     // The vertical hotel sign must fit entirely below the roofline.
-    if(b.sign==='HOTEL'&&height>=137){g.fillStyle='#160c24';g.fillRect(132,height-137,24,72);g.fillStyle=b.neon;g.font='bold 12px monospace';for(let i=0;i<5;i++)g.fillText('HOTEL'[i],144,height-124+i*13);}
+    if(tallSign){g.fillStyle='#160c24';g.fillRect(132,height-137,24,72);g.fillStyle=b.neon;g.font='bold 12px monospace';for(let i=0;i<5;i++)g.fillText('HOTEL'[i],144,height-124+i*13);}
     textures[side]=c;return c;
   }
   function building(b){
@@ -142,6 +154,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
     const cafe=b.sign==='CAFE';
     const overhang=cafe?cafeAwningDepth:0;
     if(!boundsVisible(x,0,z-(b.j===0?overhang:0),x+w,h,z+d+(b.j===1?overhang:0)))return;
+    if(eye>h)quad(x,h,z,w,d,b.color);
     if(renderer.drawBuilding){renderer.drawBuilding(b,side=>wallTexture(b,side,true),player);return;}
     const panels=buildingGeometry(b);
     function wall(side){
