@@ -153,7 +153,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
     const x=b.x,z=b.z,w=b.w,d=b.d,h=b.h;
     const cafe=b.sign==='CAFE';
     const overhang=cafe?cafeAwningDepth:0;
-    if(!boundsVisible(x,0,z-(b.j===0?overhang:0),x+w,h,z+d+(b.j===1?overhang:0)))return;
+    if(!boundsVisible(x,0,z-(b.j===0?overhang:0),x+w,h+2.8,z+d+(b.j===1?overhang:0)))return;
     if(eye>h)quad(x,h,z,w,d,b.color);
     if(renderer.drawBuilding){renderer.drawBuilding(b,side=>wallTexture(b,side,true),player);return;}
     const panels=buildingGeometry(b);

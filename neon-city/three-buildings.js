@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {createFriesFrontage} from './three-fries-frontage.js';
+import {createInteriorGeometryBuilder} from './three-interior-scene.js';
 import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
@@ -108,10 +109,41 @@ function wallMaterial(texture,atlas,building){
   return material;
 }
 
+// Centered on the lot so each shared roof can face any of the four streets.
+function drawRoof({box},kind,w,d){
+  const edge='#38364b',cap='#625d72',shade='#262639';
+  for(const z of [-d/2,d/2-.2])box(-w/2,0,z,w,.38,.2,edge,cap,shade);
+  for(const x of [-w/2,w/2-.2])box(x,0,-d/2+.2,.2,.38,d-.4,shade,cap,edge);
+
+  if(kind===0){
+    // Ventilation cabinet with a recessed grille.
+    box(-5,0,2,2.4,.18,1.6,shade);
+    box(-4.9,.18,2.1,2.2,.85,1.4,'#49495c','#727084',edge);
+    box(-4.72,1.03,2.28,1.84,.025,1.04,shade);
+    for(let i=0;i<7;i++)box(-4.62+i*.25,1.055,2.3,.07,.04,1,'#646779');
+  }else if(kind===1){
+    // Aerial on a weighted foot.
+    box(3,0,-4,.9,.28,.9,edge,cap,shade);
+    box(3.41,.28,-3.59,.08,2.52,.08,'#888397');
+    for(let i=0;i<3;i++){
+      const span=1.8-i*.35;
+      box(3.45-span/2,1.85+i*.4,-3.58,span,.06,.06,'#9891a5');
+    }
+  }else if(kind===2){
+    // Raised access hatch with a lipped cover and pull handle.
+    box(-3,0,-5,1.5,.24,2,shade);
+    box(-3.06,.24,-5.06,1.62,.1,2.12,edge,cap);
+    for(const x of [-2.48,-2.08])box(x,.34,-3.3,.06,.1,.06,shade);
+    box(-2.48,.44,-3.3,.46,.05,.06,shade);
+  }
+}
+
 // Artwork differs by building, while all wall sides share four unit meshes.
 // The GPU handles projection and back-face culling; transforms and vertex/UV
 // buffers are retained until the building unloads or the street scene closes.
 export function createThreeBuildings(scene,{boundsVisible}={}){
+  const roofBuilder=createInteriorGeometryBuilder(),roofs=new Map();
+  const roofMaterial=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
   const friesFrontages=new Map();
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
@@ -149,6 +181,14 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       let entry=buildings.get(building);
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
+        // Half the roofs have only a parapet. Reuse geometry across lots.
+        const kind=Math.min(building.seed%6,3),key=`${w}:${d}:${kind}`;
+        if(!roofs.has(key))roofs.set(key,roofBuilder.build(parts=>drawRoof(parts,kind,w,d)));
+        const roof=new THREE.Mesh(roofs.get(key),roofMaterial);
+        roof.position.set(.5,1,-.5);
+        roof.scale.set(1/w,1/h,1/d);
+        if(w===d)roof.rotation.y=Math.floor(building.seed/6)%4*Math.PI/2;
+        group.add(roof);
         let sign=null;
         if(building.sign==='CAFE'&&frontageVenue(building,false)==='CAFE'){
           signModel??=createCafeSignModel();
@@ -224,6 +264,8 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
     },
     dispose(){
       if(disposed)return;disposed=true;
+      for(const geometry of roofs.values())geometry.dispose();
+      roofs.clear();roofBuilder.dispose();roofMaterial.dispose();
       signModel?.dispose();
       for(const frontage of friesFrontages.values())for(const mesh of frontage.children){
         mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
