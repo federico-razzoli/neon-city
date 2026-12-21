@@ -99,6 +99,12 @@ If not, see <https://www.gnu.org/licenses/>.
 #game.cafe-rear-dark :is(header,footer,.scanlines,#message,#touch){opacity:0}
 
 .scanlines.crt{--scanlines:repeating-linear-gradient(transparent 0 3px,#0002 3px 4px)}
+.fog-theme body,.fog-theme dialog:modal{filter:contrast(.84) saturate(.8) brightness(1.12)}
+.fog-theme #view,.fog-theme #three-view{filter:blur(1.5px)}
+.fog-theme body::after{
+  content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:.12;
+  background:#dceaf0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23grain)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+}
 .green-theme body,.green-theme dialog:modal,.green-theme dialog::backdrop{
   /* Map luminance to green and preserve alpha, including on modal backdrops. */
   filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='green' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix values='0 0 0 0 0 .2126 .7152 .0722 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#green");

@@ -1156,6 +1156,7 @@ for(const tab of optionsTabs){
 }
 function applyTheme(){
   document.querySelector('.scanlines').classList.toggle('crt',themeSelect.value==='CRT');
+  document.documentElement.classList.toggle('fog-theme',themeSelect.value==='Fog');
   document.documentElement.classList.toggle('green-theme',themeSelect.value==='Green');
 }
 try{
