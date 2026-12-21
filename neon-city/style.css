@@ -103,34 +103,43 @@ If not, see <https://www.gnu.org/licenses/>.
 #pause{display:inline-grid;place-items:center}
 #options-button{margin-right:8px;padding-inline:9px}
 #options-button:hover,#options button:hover{color:#6effed}
-#options{width:min(340px,90vw);padding:22px;background:#140e24;color:#eee5ff;border:1px solid #ff83cc;box-shadow:0 0 24px #ff50aa33}
+#options{width:min(380px,90vw);height:min(380px,92dvh);padding:22px;background:#140e24;color:#eee5ff;border:1px solid #ff83cc;box-shadow:0 0 24px #ff50aa33}
 #options::backdrop{background:#09071366}
 #options h2{margin:0 0 18px;letter-spacing:2px}
 #options button{background:none;border:0}
-#options form>button:first-child{float:right;font-size:24px}
+#options form{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.options-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:12px}
+#options #cancel-options{padding:8px 16px;border:1px solid #947394}
 #options [role=tablist]{border-bottom:1px solid #775075}
 #options [role=tab]{padding:8px 12px;border-bottom:2px solid transparent}
 #options [aria-selected=true]{color:#6effed;border-bottom-color:currentColor}
-#audio-panel input[type=range]{width:min(120px,30vw);margin:0;accent-color:#6effed}
-#audio-panel input[type=range]:disabled{opacity:.45}
-#options [role=tabpanel]{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:12px;padding-top:20px}
-#audio-panel input[type=checkbox]{
-  appearance:none;display:grid;place-items:center;justify-self:end;
-  width:24px;height:24px;margin:0;border:1px solid #ad81b5;border-radius:4px;
-  background:#261833;cursor:pointer;
+#options [role=tabpanel]{overflow:auto;align-content:start;display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:12px;padding-top:20px}
+#audio-panel button[aria-pressed]{
+  min-width:54px;padding:4px 10px;border:1px solid #947394;background:#281a34;
+  color:#d2c1d8;text-transform:uppercase;font-weight:bold;
 }
-#audio-panel input[type=checkbox]:checked{
-  border-color:#6effed;background:#6effed;box-shadow:0 0 8px #6effed55;
+#audio-panel button[aria-pressed=true]{color:#6effed;border-color:#6effed;background:#123139}
+#audio-panel input[type=range]{
+  --volume:100%;appearance:none;grid-column:1/-1;width:100%;height:24px;margin:0;
+  background:linear-gradient(to right,#6effed var(--volume),#51405f var(--volume)) center / 100% 4px no-repeat;
+  cursor:pointer;
 }
-#audio-panel input[type=checkbox]:checked::after{
-  content:"";width:6px;height:12px;border:solid #140e24;border-width:0 3px 3px 0;
-  transform:translateY(-2px) rotate(45deg);
+#audio-panel input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:16px;height:16px;border:2px solid #ff83cc;border-radius:0;background:#261833;
 }
-#audio-panel input[type=checkbox]:focus-visible{outline:2px solid #ff83cc;outline-offset:3px}
+#audio-panel input[type=range]::-moz-range-thumb{
+  box-sizing:border-box;width:16px;height:16px;border:2px solid #ff83cc;border-radius:0;background:#261833;
+}
+#audio-panel input[type=range]::-moz-range-track{background:transparent}
+#audio-panel input[type=range]:disabled{opacity:.45;cursor:default}
+#audio-panel input:focus-visible{outline:2px solid #ff83cc;outline-offset:2px}
 @media(forced-colors:active){
-  #audio-panel input[type=checkbox]{appearance:auto;display:block}
-  #audio-panel input[type=checkbox]:checked::after{content:none}
+  #audio-panel input[type=range]{appearance:auto}
+  #audio-panel input[type=range]::-webkit-slider-thumb{appearance:auto}
 }
-#theme{font:inherit;color:inherit;background:#261833;border:1px solid #ad81b5;padding:7px 16px}
-#options #apply-options{display:block;margin:22px 0 0 auto;padding:8px 20px;background:#6effed;color:#140e24;font-weight:bold}
+#video-panel{padding-inline-end:6px}
+.theme-select{position:relative}
+.theme-select::after{content:"";position:absolute;right:12px;top:50%;transform:translateY(-50%);border:4px solid transparent;border-top:5px solid currentColor;border-bottom:0;pointer-events:none}
+#theme{appearance:none;font:inherit;color:inherit;background:#261833;border:1px solid #ad81b5;border-radius:5px;padding:7px 32px 7px 16px}
+#options #apply-options{padding:8px 20px;background:#6effed;color:#140e24;font-weight:bold}
 #options #apply-options:hover{background:#ff83cc;color:#140e24}

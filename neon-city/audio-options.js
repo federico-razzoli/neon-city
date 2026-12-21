@@ -16,11 +16,15 @@ export function audioEnabled(name){return channels[name].enabled;}
 
 export function audioVolume(name){return channels[name].volume;}
 
-export function saveAudioSettings(name,enabled,volume){
+export function setAudioSettings(name,enabled,volume){
   const channel=channels[name];
   channel.enabled=enabled;
   channel.volume=volume;
   if(channel.output)channel.output.gain.value=enabled?volume/100:0;
+}
+
+export function saveAudioSettings(name){
+  const {enabled,volume}=channels[name];
   try{
     localStorage.setItem('neon-city-'+name,enabled?'on':'off');
     localStorage.setItem('neon-city-'+name+'-volume',String(volume));

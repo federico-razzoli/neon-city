@@ -32,7 +32,6 @@ If not, see <https://www.gnu.org/licenses/>.
     <header><div class="brand">NEON<span>CITY</span><small>AN ENDLESS NIGHT / 1987</small></div><span id="money" title="Money" role="status" aria-label="Money">£0.00</span><span id="pace" hidden>RUNNING ×3</span><button id="options-button" title="Options" aria-label="Options" aria-haspopup="dialog">⚙︎</button><button id="pause" title="Play" aria-label="Play game"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3v18l15-9z"/></svg></button></header>
     <dialog id="options" aria-labelledby="options-title">
       <form method="dialog">
-        <button aria-label="Close options">×</button>
         <h2 id="options-title">Options</h2>
         <div role="tablist" aria-label="Options">
           <button type="button" role="tab" id="video-tab" aria-selected="true" aria-controls="video-panel">Video</button>
@@ -40,22 +39,23 @@ If not, see <https://www.gnu.org/licenses/>.
         </div>
         <div role="tabpanel" id="video-panel" aria-labelledby="video-tab">
           <label for="theme">Theme</label>
-          <select id="theme" autofocus>
+          <div class="theme-select"><select id="theme" autofocus>
             <option selected>CRT</option>
             <option>Clean</option>
-          </select>
+          </select></div>
         </div>
         <div role="tabpanel" id="audio-panel" aria-labelledby="audio-tab" hidden>
-          <label for="music">Music</label>
-          <input type="checkbox" id="music" checked>
-          <label for="fx">FX</label>
-          <input type="checkbox" id="fx" checked>
-          <label for="music-volume">Music volume</label>
-          <input type="range" id="music-volume" min="0" max="100" value="100">
-          <label for="fx-volume">FX volume</label>
-          <input type="range" id="fx-volume" min="0" max="100" value="100">
+          <label id="music-label" for="music">Music</label>
+          <button type="button" id="music" aria-labelledby="music-label" aria-pressed="true">On</button>
+          <input type="range" id="music-volume" aria-label="Music volume" min="0" max="100" value="100">
+          <label id="fx-label" for="fx">FX</label>
+          <button type="button" id="fx" aria-labelledby="fx-label" aria-pressed="true">On</button>
+          <input type="range" id="fx-volume" aria-label="FX volume" min="0" max="100" value="100">
         </div>
-        <button id="apply-options" type="submit">Apply</button>
+        <div class="options-actions">
+          <button id="cancel-options" type="submit" value="cancel">Cancel</button>
+          <button id="apply-options" type="submit" value="apply">Apply</button>
+        </div>
       </form>
     </dialog>
     <footer><span id="location">MIDNIGHT DISTRICT</span><span id="hint">↑ ↓ WALK &nbsp; ← → TURN &nbsp; A D SIDESTEP &nbsp; SHIFT RUN &nbsp; SPACE INTERACT &nbsp; I INVENTORY</span><span class="clock">02:17 AM</span></footer>

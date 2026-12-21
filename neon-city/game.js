@@ -1,4 +1,4 @@
-import {audioEnabled,audioVolume,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
+import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -999,10 +999,24 @@ const optionsButton=document.querySelector('#options-button');
 const optionsDialog=document.querySelector('#options');
 const themeSelect=document.querySelector('#theme');
 const audioControls=['music','fx'].map(name=>{
-  const checkbox=document.getElementById(name);
+  const toggle=document.getElementById(name);
   const slider=document.getElementById(name+'-volume');
-  checkbox.addEventListener('change',()=>{slider.disabled=!checkbox.checked;});
-  return {name,checkbox,slider};
+  function setEnabled(enabled){
+    toggle.setAttribute('aria-pressed',String(enabled));
+    toggle.textContent=enabled?'On':'Off';
+    slider.disabled=!enabled;
+  }
+  function updateFill(){slider.style.setProperty('--volume',slider.value+'%');}
+  function preview(){setAudioSettings(name,!slider.disabled,slider.valueAsNumber);}
+  toggle.addEventListener('click',()=>{
+    setEnabled(slider.disabled);
+    preview();
+  });
+  slider.addEventListener('input',()=>{
+    updateFill();
+    preview();
+  });
+  return {name,slider,setEnabled,updateFill};
 });
 const optionsTabs=Array.from(optionsDialog.querySelectorAll('[role=tab]'));
 function selectOptionsTab(selected){
@@ -1033,22 +1047,24 @@ try{
 let savedTheme=themeSelect.value;
 applyTheme();
 themeSelect.addEventListener('change',applyTheme);
-document.querySelector('#apply-options').addEventListener('click',()=>{
+let originalAudio=[];
+optionsDialog.querySelector('form').addEventListener('submit',event=>{
+  if(event.submitter?.value!=='apply')return;
+  originalAudio=[];
   savedTheme=themeSelect.value;
-  for(const {name,checkbox,slider} of audioControls){
-    saveAudioSettings(name,checkbox.checked,slider.valueAsNumber);
-  }
+  for(const {name} of audioControls)saveAudioSettings(name);
   try{localStorage.setItem('neon-city-theme',savedTheme);}catch{/* Keep the selection for this session. */}
 });
 optionsButton.addEventListener('click',()=>{
   keys.clear();
   shiftKeys.clear();
   coverPressed=false;
+  originalAudio=audioControls.map(({name})=>({name,enabled:audioEnabled(name),volume:audioVolume(name)}));
   selectOptionsTab(optionsTabs[0]);
-  for(const {name,checkbox,slider} of audioControls){
-    checkbox.checked=audioEnabled(name);
+  for(const {name,slider,setEnabled,updateFill} of audioControls){
+    setEnabled(audioEnabled(name));
     slider.value=audioVolume(name);
-    slider.disabled=!checkbox.checked;
+    updateFill();
   }
   optionsDialog.showModal();
 });
@@ -1069,6 +1085,8 @@ optionsButton.addEventListener('keydown',e=>{
   if(e.key==='Enter'||e.key===' ')e.stopPropagation();
 });
 optionsDialog.addEventListener('close',()=>{
+  for(const {name,enabled,volume} of originalAudio)setAudioSettings(name,enabled,volume);
+  originalAudio=[];
   themeSelect.value=savedTheme;
   applyTheme();
   if(running)canvas.focus();
