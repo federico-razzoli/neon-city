@@ -279,7 +279,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       }
       else if(hotelStorage)profilePhase('neon:canvas:geometry',()=>drawHotelStorage({face,quad,box,noteTaken:currentHotel.storageNoteTaken}));
       else if(hotelStairs){
-        drawHotelStairwell({floors:currentHotel.upperFloors,face,quad,box,look:hotelLook(currentHotel)});
+        drawHotelStairwell({face,quad,box,look:hotelLook(currentHotel)});
         renderer.withStyle({textureSmooth:true,textureOverlay:{color:[9,7,21],alpha:.2}},()=>drawMoneyNote(stairwellNote(currentHotel),face));
       }
       else drawHotelInterior({face,quad,box,look:hotelLook(currentHotel),receptionist:currentHotel.receptionist,lampOn:currentHotel.lampOn,lampTaken:currentHotel.lampTaken,receptionistPosition:hotelReceptionistPosition(currentHotel)});

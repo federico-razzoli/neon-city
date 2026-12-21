@@ -188,7 +188,7 @@ function useDoor(forceCubicleExit=false){
     if(!facingStairwellExit(player,hotelStairs))return false;
     Object.assign(player,{x:HOTEL_STAIR_DOOR.x,z:HOTEL_STAIR_DOOR.z-.9,angle:Math.PI});hotelStairs=null;
   }else if(insideHotel&&facingHotelStairDoor(player)){
-    hotelStairs=createHotelStairwell(currentHotel);Object.assign(player,HOTEL_STAIRWELL.spawn);
+    hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
   }else if(insideBlueNote&&facingFakeDoor(player,currentVenue,threeRenderer?.blueNoteSpatial)){
     currentVenue.fakeDoorOpen=!currentVenue.fakeDoorOpen;
     delete currentVenue.fakeDoorTarget;
@@ -940,7 +940,7 @@ async function debugTravel(id,park){
     Object.assign(player,{x:wall.x+wall.nx,z:wall.z+wall.nz,angle:Math.atan2(-wall.nx,-wall.nz)});
     enterVenue(venue,flank);
     if(['stairs','storage','corridor'].includes(id)){
-      hotelStairs=createHotelStairwell(currentHotel);Object.assign(player,HOTEL_STAIRWELL.spawn);
+      hotelStairs=createHotelStairwell();Object.assign(player,HOTEL_STAIRWELL.spawn);
       if(id==='storage'){hotelStairs.floor=2;hotelStorage=true;Object.assign(player,HOTEL_STORAGE.spawn);}
       if(id==='corridor'){hotelCorridor=true;Object.assign(player,HOTEL_CORRIDOR.spawn);}
     }

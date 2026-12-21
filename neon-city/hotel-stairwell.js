@@ -31,7 +31,7 @@ const {depth:D,rise:R,steps:N,stairStart:S,stairEnd:E}=HOTEL_STAIRWELL;
 const RUN=E-S;
 // Each hotel keeps its own cash pickup in the first-floor recess beyond the upward flight.
 export const stairwellNote=hotel=>hotel.stairwellNote??={x:6.5,z:14.5,ground:0,taken:false};
-export const createHotelStairwell=hotel=>({floor:1,flight:null,floors:hotel.upperFloors});
+export const createHotelStairwell=()=>({floor:1,flight:null,floors:HOTEL_STAIRWELL.floors});
 // A flight is numbered after its lower floor. Odd flights climb on the east side.
 const eastFlight=flight=>flight%2===1;
 const climbDistance=(z,flight)=>eastFlight(flight)?z-S:E-z;
@@ -122,8 +122,9 @@ export function moveInHotelStairwell(player,dx,dz,state,guest){
   });
 }
 
-export function drawHotelStairwell({floors,face,quad,box,look:facade,cylinder,rod=(a,b,r,color)=>drawRod(face,a,b,r,color)}){
+export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,r,color)=>drawRod(face,a,b,r,color)}){
   const look=hotelInteriorLook(facade);
+  const {floors}=HOTEL_STAIRWELL;
   const slabDepth=.12,W=HOTEL_STAIRWELL.width;
   const verticalFace=(x0,z0,x1,z1,bottom,top,color)=>face([
     {x:x0,y:bottom,z:z0},{x:x1,y:bottom,z:z1},{x:x1,y:top,z:z1},{x:x0,y:top,z:z0}
