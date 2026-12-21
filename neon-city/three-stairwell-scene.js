@@ -7,7 +7,7 @@ import {hotelLook} from './hotel.js?v=park-entrances-1';
 
 export function createThreeStairwellScene(hotel,{createCashNote=createThreeMoneyNote}={}){
   return createThreeInteriorScene({name:'stairs',viewport:CLOSE_WALL_VIEW,
-    drawRoom:withRoundPrimitives(helpers=>drawHotelStairwell({...helpers,look:hotelLook(hotel)})),
+    drawRoom:withRoundPrimitives(helpers=>drawHotelStairwell({...helpers,floors:hotel.upperFloors,look:hotelLook(hotel)})),
     createExtras({scene}){
       const note=stairwellNote(hotel),cash=createCashNote(note);scene.add(cash.mesh);
       return {update(){cash.mesh.visible=!note.taken;},dispose(){cash.dispose();}};

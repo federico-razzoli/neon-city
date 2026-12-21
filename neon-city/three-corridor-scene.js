@@ -2,9 +2,8 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
 import {createThreeStreetScene} from './three-street-scene.js';
-import {HOTEL_STAIRWELL} from './hotel-layout.js';
 import {createRenderCamera} from './render-camera.js';
-import {HOTEL_CORRIDOR,drawHotelCorridor,drawCorridorCasement,corridorWindowAngle,corridorWindowState} from './hotel-corridor.js?v=businessman-door-1';
+import {HOTEL_CORRIDOR,corridorElevation,drawHotelCorridor,drawCorridorCasement,corridorWindowAngle,corridorWindowState} from './hotel-corridor.js?v=businessman-door-1';
 import {hotelLook} from './hotel.js?v=park-entrances-1';
 import {hotelInteriorLook} from './hotel-interior.js?v=street-lights-1';
 export function createThreeCorridorScene(hotel,floor,{imageFor}={}){
@@ -33,7 +32,7 @@ export function createThreeCorridorScene(hotel,floor,{imageFor}={}){
     }
   });
   const {depth,window:{x,y,w,h}}=HOTEL_CORRIDOR;
-  const elevation=6+(floor-1)*HOTEL_STAIRWELL.rise;
+  const elevation=corridorElevation(floor);
   const visibility=createRenderCamera();
   const clip=new THREE.Plane(),planes=[clip];
   let street=null;

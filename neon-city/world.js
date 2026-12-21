@@ -405,6 +405,9 @@ export function random(seed) {
 }
 // Each vending machine sells one of these papers; game.js styles them.
 export const NEWSPAPERS = ['DAILY BUGLE', 'NEON NEWS', 'THE RECORD'];
+// Total floors, including the storefront, in seeded generation order.
+const buildingFloorCounts = [2, 3, 5, 6, 7, 8, 9, 10];
+const cafeFloorCounts = [3, 4, 5, 6, 7, 8, 9, 10];
 const signs = ['HOTEL', 'COCKTAILS', 'NEON PUB', 'BLUE NOTE', 'DREAMS', 'ARCADE', 'MIDNITE BOOKS', 'CLUB 87', 'CAFE'];
 const neon = ['#ff46b5', '#55e8ef', '#af78ff', '#ffbc57'];
 const CROSSING_CHANCE=.5;
@@ -628,16 +631,22 @@ export class City {
   generate(x, z) {
     const r = this.rng, buildings = [], people = [];
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-      buildings.push({x: x * BLOCK + 14 + i * 18, z: z * BLOCK + 14 + j * 18, w:18, d:18, h:12 + Math.floor(r() * 8) * 3, color:['#24233c','#30233c','#1f303b','#38283c'][Math.floor(r()*4)], sign:signs[Math.floor(r()*signs.length)], neon:neon[Math.floor(r()*neon.length)], seed:Math.floor(r()*10000), i, j});
-    }
-    // The building beside the starting position is always a pub.
-    if(x===0&&z===0)buildings[0].sign='NEON PUB';
-    // Fit whole rows above the storefront, with an 11px gap and half a gap at the roof.
-    for(const b of buildings){
-      const storefront=b.sign==='CAFE'?50:65;
-      const firstRoof=storefront+11+15+5.5;
-      const extraRows=Math.round((b.h*9-firstRoof)/26);
-      b.h=(firstRoof+26*extraRows)/9;
+      const floorIndex=Math.floor(r()*buildingFloorCounts.length);
+      const color=['#24233c','#30233c','#1f303b','#38283c'][Math.floor(r()*4)];
+      let sign=signs[Math.floor(r()*signs.length)];
+      if(x===0 && z===0 && i===0 && j===0)sign='NEON PUB';
+      const isCafe=sign==='CAFE';
+      const floors=(isCafe?cafeFloorCounts:buildingFloorCounts)[floorIndex];
+      const upperFloors=floors-1;
+      if(sign==='HOTEL' && upperFloors<3)sign='COCKTAILS';
+
+      // Facades use 9 pixels per world unit. Each upper floor has a 15px
+      // window and an 11px gap below it, with half a gap above the top row.
+      const storefrontPixels=isCafe?50:65;
+      const h=(storefrontPixels+upperFloors*(15+11)+5.5)/9;
+      const building={x:x*BLOCK+14+i*18, z:z*BLOCK+14+j*18, w:18, d:18, h, color, sign, neon:neon[Math.floor(r()*neon.length)], seed:Math.floor(r()*10000), i, j};
+      if(sign==='HOTEL')building.upperFloors=upperFloors;
+      buildings.push(building);
     }
     // Jitter separated slots so new pedestrians never spawn inside each other.
     // Assign speed once, using a separate random draw from appearance.

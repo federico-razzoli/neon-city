@@ -31,26 +31,29 @@ const {depth:D,rise:R,steps:N,stairStart:S,stairEnd:E}=HOTEL_STAIRWELL;
 const RUN=E-S;
 // Each hotel keeps its own cash pickup in the first-floor recess beyond the upward flight.
 export const stairwellNote=hotel=>hotel.stairwellNote??={x:6.5,z:14.5,ground:0,taken:false};
-export const createHotelStairwell=()=>({floor:1,flight:null});
+export const createHotelStairwell=hotel=>({floor:1,flight:null,floors:hotel.upperFloors});
+// A flight is numbered after its lower floor. Odd flights climb on the east side.
+const eastFlight=flight=>flight%2===1;
+const climbDistance=(z,flight)=>eastFlight(flight)?z-S:E-z;
 export function stairwellHeight(player,state){
-  if(state.flight===1)return (player.z-S)*R/RUN;
-  if(state.flight===2)return R+(E-player.z)*R/RUN;
-  return (state.floor-1)*R;
+  if(state.flight==null)return (state.floor-1)*R;
+  return (state.flight-1+climbDistance(player.z,state.flight)/RUN)*R;
 }
-// Where a dropped item comes to rest: on the tread underfoot, centred along
-// it, just above the carpet, rather than on the smooth ramp the view follows.
+// Rest dropped items on the centre of the tread beneath the player.
 export function stairwellDropSpot(player,state){
-  const tread=RUN/N,lift=.015,step=z=>Math.max(0,Math.min(N-1,Math.floor(z/tread)));
-  if(state.flight===1){const i=step(player.z-S);return {x:player.x,z:S+(i+.5)*tread,ground:(i+1)*R/N+lift};}
-  if(state.flight===2){const i=step(E-player.z);return {x:player.x,z:E-(i+.5)*tread,ground:R+(i+1)*R/N+lift};}
-  return {x:player.x,z:player.z,ground:(state.floor-1)*R+lift};
+  const {flight,floor}=state,lift=.015;
+  if(flight===null)return {x:player.x,z:player.z,ground:(floor-1)*R+lift};
+  const tread=RUN/N,i=Math.max(0,Math.min(N-1,Math.floor(climbDistance(player.z,flight)/tread)));
+  const offset=(i+.5)*tread;
+  return {x:player.x,z:eastFlight(flight)?S+offset:E-offset,ground:(flight-1)*R+(i+1)*R/N+lift};
 }
 export const facingStairwellExit=(player,state)=>state.floor===1&&state.flight===null&&doorwayTarget(player,{x:4,z:0},1.2);
 export const facingHotelCorridor=(player,state)=>state.flight===null&&doorwayTarget(player,{x:4,z:D},1.2);
 
 const landingPalm={x:7,z:1,radius:.45};
-const onStorageLanding=state=>state.floor===2&&state.flight===null;
-export const stairwellPlantReply=(player,state)=>onStorageLanding(state)&&nearestFloorTarget(player,[landingPalm])?HOTEL_PLANT_REPLY:null;
+const hasLandingPalm=(floor,floors)=>floor>1&&floor<floors;
+const onPlantLanding=state=>state.flight===null&&hasLandingPalm(state.floor,state.floors);
+export const stairwellPlantReply=(player,state)=>onPlantLanding(state)&&nearestFloorTarget(player,[landingPalm])?HOTEL_PLANT_REPLY:null;
 
 // The storage door stands on the west wall, so swap axes to reuse the doorway test.
 const STORAGE_DOOR={z:1.5,halfWidth:.5};
@@ -67,8 +70,7 @@ export function interactStairwellLight(player,state,record=register){
   return STAIRWELL_LIGHT_REPLY;
 }
 
-// The two flights share one continuous space: east rises northwards to floor 2,
-// west rises southwards to floor 3. Railings prevent entering either from the side.
+// Flights alternate sides, sharing a landing at each turn.
 const stairwellBounds=floorBounds(0,0,HOTEL_STAIRWELL.width,D).expandByScalar(-.3);
 // Each flight has a solid back face on its lower floor. Keep the
 // camera clear of it across the full width, up to the adjoining wall.
@@ -85,26 +87,30 @@ export function moveInHotelStairwell(player,dx,dz,state,guest){
     z=Math.min(point.y,D-hotelWallClearance(x,4,1.3,.23));
     if(state.floor===1&&state.flight===null)z=Math.max(z,hotelWallClearance(x,4,1.3,.26));
     if([guest].flat().some(g=>g&&Math.abs(stairwellHeight(player,state)-g.y)<1.5&&hotelPersonBlocks(player,{x,z},g)))return;
-    if(onStorageLanding(state)&&hotelPersonBlocks(player,{x,z},landingPalm,landingPalm.radius+.3))return;
+    if(onPlantLanding(state)&&hotelPersonBlocks(player,{x,z},landingPalm,landingPalm.radius+.3))return;
     point.set(x,z);
     if(state.flight!==null){
-      if(state.flight===1&&x<5.3||state.flight===2&&x>2.7)return;
-      if(z<=S){state.floor=state.flight===1?1:3;state.flight=null;}
-      else if(z>=E){state.floor=2;state.flight=null;}
+      const east=eastFlight(state.flight);
+      if(east?x<5.3:x>2.7)return;
+      if(z<=S||z>=E){
+        state.floor=state.flight+(climbDistance(z,state.flight)>=RUN?1:0);
+        state.flight=null;
+      }
     }else{
-      if(flightBacks[state.floor-1]?.containsPoint(point))return;
-      const east=state.floor<3,west=state.floor>1;
-      // Guard the open sides and the closed ends of the upper-floor wells.
-      if(z>S-.3&&z<E+.3&&((east&&Math.abs(x-5)<.3)||(west&&Math.abs(x-3)<.3)))return;
-      if(state.floor===2&&x>5&&z>S-.3&&z<=S+.3)return;
-      if(state.floor===3&&x<3&&z>=E-.3&&z<E+.3)return;
+      const {floor,floors}=state,upEast=eastFlight(floor);
+      if(floor<floors&&flightBacks[upEast?0:1].containsPoint(point))return;
+      const east=upEast?floor:floor-1,west=upEast?floor-1:floor;
+      // Guard the open sides and the closed ends of the descending wells.
+      if(z>S-.3&&z<E+.3){
+        if(east>0&&east<floors&&Math.abs(x-5)<.3)return;
+        if(west>0&&west<floors&&Math.abs(x-3)<.3)return;
+        if(floor>1&&(upEast?x<3&&z>=E-.3:x>5&&z<=S+.3))return;
+      }
       if(z>S&&z<E){
-        if(east&&x>=5.3){
-          if(!(state.floor===1&&player.z<=S||state.floor===2&&player.z>=E))return;
-          state.flight=1;
-        }else if(west&&x<=2.7){
-          if(!(state.floor===2&&player.z>=E||state.floor===3&&player.z<=S))return;
-          state.flight=2;
+        const flight=x>=5.3?east:x<=2.7?west:0;
+        if(flight>0&&flight<floors){
+          if(upEast?player.z>S:player.z<E)return;
+          state.flight=flight;
         }
       }
     }
@@ -116,23 +122,24 @@ export function moveInHotelStairwell(player,dx,dz,state,guest){
   });
 }
 
-export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,r,color)=>drawRod(face,a,b,r,color)}){
+export function drawHotelStairwell({floors,face,quad,box,look:facade,cylinder,rod=(a,b,r,color)=>drawRod(face,a,b,r,color)}){
   const look=hotelInteriorLook(facade);
   const slabDepth=.12,W=HOTEL_STAIRWELL.width;
   const verticalFace=(x0,z0,x1,z1,bottom,top,color)=>face([
     {x:x0,y:bottom,z:z0},{x:x1,y:bottom,z:z1},{x:x1,y:top,z:z1},{x:x0,y:top,z:z0}
   ],color);
-  for(let level=0;level<3;level++){
+  for(let level=0;level<floors;level++){
     const y=level*R;
+    if(hasLandingPalm(level+1,floors))drawHotelPalm(face,landingPalm,y,look,cylinder);
     // Floor openings follow the descending flight, including its lower end.
-    const west=level===1?W-flightWidth:0,east=west+flightWidth;
+    const west=eastFlight(level)?W-flightWidth:0,east=west+flightWidth;
     for(let x=0;x<W;x++)for(let z=0;z<D;z++){
       if(level>0&&z>=S&&z<E&&x>=west&&x<east)continue;
       quad(x,y,z,1,1,look.floor[(x+z)%2]);
       quad(x,y-slabDepth,z,1,1,look.column[1]);
     }
     if(level>0){
-      const aisle=level===1?west:east;
+      const aisle=eastFlight(level)?west:east;
       verticalFace(aisle,S,aisle,E,y-slabDepth,y,look.column[1]);
       for(const z of [S,E])verticalFace(west,z,east,z,y-slabDepth,y,look.column[1]);
     }
@@ -147,7 +154,8 @@ export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,
     // Every corridor has the same double doors as the lobby entrance.
     drawHotelDoubleDoor(box,4,y,D-.08,look);
     box(3.65,y+2.76,D-.11,.7,.25,.05,look.wood[0]);
-    for(let i=0;i<=level;i++)box(4-level*.07+i*.14-.02,y+2.8,D-.18,.04,.16,.04,look.metal);
+    const spacing=Math.min(.14,.56/Math.max(1,level));
+    for(let i=0;i<=level;i++)box(4+(i-level/2)*spacing-.02,y+2.8,D-.18,.04,.16,.04,look.metal);
     // Warm wall lights and a coffered border use the lobby's own finishes.
     for(const {x} of stairwellLights()){
       box(x-.1,y+1.75,D-.17,.2,.45,.06,look.metal);
@@ -156,10 +164,10 @@ export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,
     // The wood border hangs below the slab. Its old box top lay
     // directly on the upstairs floor along both side walls.
     for(const wallX of [0,W]){
-      const besideOpening=level===0&&wallX===W||level===1&&wallX===0;
+      const besideOpening=level+1<floors&&wallX===(eastFlight(level+1)?W:0);
       const spans=besideOpening?[[0,S],[E,D]]:[[0,D]];
       const innerX=wallX===0?.15:W-.15;
-      const bottom=y+R-.15,top=level===2?y+R:y+R-slabDepth;
+      const bottom=y+R-.15,top=level+1===floors?y+R:y+R-slabDepth;
       for(const [from,to] of spans){
         quad(Math.min(wallX,innerX),bottom,from,.15,to-from,look.wood[0]);
         verticalFace(innerX,from,innerX,to,bottom,top,look.wood[0]);
@@ -168,10 +176,9 @@ export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,
       }
     }
   }
-  for(let x=0;x<8;x++)for(let z=0;z<D;z++)quad(x,3*R,z,1,1,look.panel);
+  for(let x=0;x<8;x++)for(let z=0;z<D;z++)quad(x,floors*R,z,1,1,look.panel);
   drawHotelDoubleDoor(box,4,0,.06,look,1);
   // A plain service door on the west wall of the recess beyond the upward flight on floor 2.
-  drawHotelPalm(face,landingPalm,R,look,cylinder);
   const storageZ=STORAGE_DOOR.z;
   box(.015,R,storageZ-.57,.1,2.4,1.14,'#514d46');
   box(.12,R+.025,storageZ-.5,.045,2.3,1,'#777568');
@@ -191,12 +198,13 @@ export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,
     face([{x:.2,y,z},{x:.2,y,z:z+size},{x:.2,y:y+size,z:z+size},{x:.2,y:y+size,z}],'#30332e');
   }
 
-  for(const flight of [1,2]){
-    const x=flight===1?HOTEL_STAIRWELL.width-flightWidth:0,base=(flight-1)*R,railX=flight===1?5.04:2.96;
+  for(let flight=1;flight<floors;flight++){
+    const east=eastFlight(flight);
+    const x=east?HOTEL_STAIRWELL.width-flightWidth:0,base=(flight-1)*R,railX=east?5.04:2.96;
     for(let i=0;i<N;i++){
-      const z=flight===1?S+i*RUN/N:E-(i+1)*RUN/N,h=(i+1)*R/N;
-      const insideX=flight===1?x:x+flightWidth;
-      const left=x,right=x+flightWidth,front=flight===1?z:z+RUN/N;
+      const z=east?S+i*RUN/N:E-(i+1)*RUN/N,h=(i+1)*R/N;
+      const insideX=east?x:x+flightWidth;
+      const left=x,right=x+flightWidth,front=east?z:z+RUN/N;
       const topY=base+h,lowY=topY-R/N;
       // Only the tread, riser and aisle side are exposed. The room wall
       // already supplies the outside face along the whole flight.
@@ -208,15 +216,15 @@ export function drawHotelStairwell({face,quad,box,look:facade,cylinder,rod=(a,b,
         {x:insideX,y:sideTop,z:z+RUN/N},{x:insideX,y:sideTop,z}],look.column[1]);
       if(i===N-1){
         // The landing slab supplies the upper strip of the rear face.
-        const back=flight===1?E:S,underLanding=base+R-slabDepth;
+        const back=east?E:S,underLanding=base+R-slabDepth;
         face([{x:left,y:base,z:back},{x:right,y:base,z:back},
           {x:right,y:underLanding,z:back},{x:left,y:underLanding,z:back}],look.column[1]);
       }
       box(x+.45,base+h-R/N,z-.005,2.1,R/N+.012,RUN/N+.01,...STAIR_CARPET);
-      box(x+.4,base+h+.014,flight===1?z+.02:z+RUN/N-.04,2.2,.025,.025,look.metal);
+      box(x+.4,base+h+.014,east?z+.02:z+RUN/N-.04,2.2,.025,.025,look.metal);
       if(i%2===0)box(railX-.025,base+h,z+RUN/N/2,.05,.95,.05,look.metal);
     }
-    const bottom=flight===1?S:E,top=flight===1?E:S;
+    const bottom=east?S:E,top=east?E:S;
     rod({x:railX,y:base+1,z:bottom},{x:railX,y:base+R+1,z:top},.045,look.wood[0]);
     // Upper landing guardrails along the well and across its far end.
     for(let z=S;z<=E;z+=.5)box(railX-.025,base+R,z,.05,1,.05,look.metal);

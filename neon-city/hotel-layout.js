@@ -17,4 +17,4 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
-export const HOTEL_STAIRWELL={width:8,depth:16,rise:4.675,floors:3,steps:24,stairStart:3,stairEnd:13,spawn:{x:4,z:1.2,angle:0}};
+export const HOTEL_STAIRWELL={width:8,depth:16,rise:4.675,steps:24,stairStart:3,stairEnd:13,spawn:{x:4,z:1.2,angle:0}};

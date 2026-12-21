@@ -37,11 +37,12 @@ const pictureTitles=[
   ['NIGHT RIVER, BY MR ART','NEON CITY STREETS, BY MR ART'],
   ['THE MOON, BY PAVEL CHEKOV','EXPLORING THE UNKNOWN, BY PAVEL CHEKOV']
 ];
+const pictureIndex=floor=>(floor-1)%pictureTitles.length;
 export function corridorReply(player,floor,hotel={}){
   const wallView={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
   for(const [side,z] of pictures){
     const faceX=side?HOTEL_CORRIDOR.width-.11:.11;
-    if(doorwayTarget(wallView,{x:z,z:faceX},.62))return pictureTitles[floor-1][side];
+    if(doorwayTarget(wallView,{x:z,z:faceX},.62))return pictureTitles[pictureIndex(floor)][side];
   }
   for(const room of corridorRooms(floor)){
     if(doorwayTarget(wallView,{x:room.z,z:room.x},.55)){
@@ -137,13 +138,13 @@ export function drawHotelCorridor({face,quad,box,look:facade,floor,windowState={
     box(W/2-.48,H-.1,z-.68,.96,.1,1.36,look.metal);
     box(W/2-.4,H-.14,z-.6,.8,.04,1.2,'#f4ddae');
   }
-  // Each floor has its own pair of paintings in the same metal frames.
+  // Repeat the painting pairs on higher floors.
   for(const [side,z] of pictures){
     const at=(off,w)=>side?W-off-w:off;
     const frameX=at(.03,.08);
     for(const y of [1.35,2.02])box(frameX,y,z-.62,.08,.07,1.24,look.metal);
     for(const edge of [-.62,.55])box(frameX,1.42,z+edge,.08,.6,.07,look.metal);
-    const image=corridorPainting(floor,side),x=at(.11,0),direction=side?-1:1;
+    const image=corridorPainting(pictureIndex(floor)+1,side),x=at(.11,0),direction=side?-1:1;
     face([[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>({
       x,y:2.02-v*.6,z:z+direction*(u-.5)*1.1,u:u*image.width,v:v*image.height
     })), '#ffffff',image);
@@ -151,12 +152,16 @@ export function drawHotelCorridor({face,quad,box,look:facade,floor,windowState={
   drawCorridorWindow(face,box,look,floor,windowState.progress,casements);
 }
 
+// Align the view with the exterior window rows, spaced 26 pixels apart at 9 pixels per unit.
+export function corridorElevation(floor){
+  const {y,h}=HOTEL_CORRIDOR.window;
+  return (65+11+15/2+(floor-1)*26)/9-y-h/2;
+}
 function drawCorridorWindow(face,box,look,floor,progress,casements){
   const {width:W,depth:D,window:{x,y,w,h}}=HOTEL_CORRIDOR;
   const wall=(x,y,z,w,h,color)=>face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
   // Continue the hotel wall below the sill when the player leans outside.
-  const elevation=(floor-1)*HOTEL_STAIRWELL.rise;
-  const ground=-6-elevation;
+  const ground=-corridorElevation(floor);
   wall(-10,ground,D+.12,24,-ground,look.wall);
   for(const [fx,fy,fw,fh] of [[x,y,w,.08],[x,y+h-.08,w,.08],[x,y,.08,h],[x+w-.08,y,.08,h]])box(fx,fy,D-.06,fw,fh,.12,look.metal);
   box(x-.1,y-.07,D-.22,w+.2,.07,.38,look.column[0]);

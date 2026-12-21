@@ -262,7 +262,7 @@ debug menu with independent choices per location.
   ownership between the two migrated interiors. The original storage exports
   remain compatible.
 - [three-stairwell-scene.js](neon-city/three-stairwell-scene.js) uses the existing
-  stairwell geometry and the current hotel's palette. All three floors, both
+  stairwell geometry and the current hotel's palette. All upper floors, stair
   flights, railings, doors, lights and STORAGE lettering are built once per visit.
   Floor changes and climbing only update the camera and moving guest meshes.
 - [three-money-note.js](neon-city/three-money-note.js) reuses the existing banknote
@@ -283,7 +283,7 @@ resource release. Focused automated tests cover camera elevation across floors,
 retained geometry, note persistence, dropped-item heights, banknote UVs and tint,
 and resource disposal. No new performance benchmark is claimed for this interior.
 
-**Hotel corridors implemented.** All three floors use Three.js by default,
+**Hotel corridors implemented.** All upper floors use Three.js by default,
 including numbered room doors, ceiling lights, framed pictures, animated window
 casements, guests and dropped objects. The shared gameplay still controls locked
 room replies, window opening/reversal, leaning, viewing pitch and guest routines.
