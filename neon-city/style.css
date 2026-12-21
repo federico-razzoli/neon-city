@@ -99,7 +99,9 @@ If not, see <https://www.gnu.org/licenses/>.
 #game.cafe-rear-dark :is(header,footer,.scanlines,#message,#touch){opacity:0}
 
 .scanlines.crt{--scanlines:repeating-linear-gradient(transparent 0 3px,#0002 3px 4px)}
-#options-button{margin-right:8px;padding:4px 9px;font-size:21px;line-height:1.2}
+#options-button,#pause{height:calc(1.2em + 10px);padding-block:4px;font-size:21px;line-height:1.2}
+#pause{display:inline-grid;place-items:center}
+#options-button{margin-right:8px;padding-inline:9px}
 #options-button:hover,#options button:hover{color:#6effed}
 #options{width:min(340px,90vw);padding:22px;background:#140e24;color:#eee5ff;border:1px solid #ff83cc;box-shadow:0 0 24px #ff50aa33}
 #options::backdrop{background:#09071366}

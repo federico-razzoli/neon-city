@@ -979,7 +979,12 @@ const debugMenu=DEBUG_MODE?createDebugMenu({
 }):null;
 // The header button shows what it will do: pause while playing, play otherwise.
 const pauseButton=document.querySelector('#pause');
-function syncPauseButton(){pauseButton.textContent=running?'Ⅱ':'▶\uFE0E';pauseButton.title=running?'Pause':'Play';pauseButton.setAttribute('aria-label',pauseButton.title+' game');}
+const pauseIcon=pauseButton.querySelector('path');
+function syncPauseButton(){
+  pauseIcon.setAttribute('d',running?'M5 3h5v18H5z M14 3h5v18h-5z':'M6 3v18l15-9z');
+  pauseButton.title=running?'Pause':'Play';
+  pauseButton.setAttribute('aria-label',pauseButton.title+' game');
+}
 function pause(){if(banshee||pubMenu.open||inventoryBox.open||staffTalk)return;cubicleKnock?.stopAudio();startSpaceHeld=false;running=false;ping?.syncInput?.(canvas,false);arcadeAmbience.mute();parkBirds.mute();tapWater.mute();muteBackgroundMusic();keys.clear();shiftKeys.clear();coverPressed=false;document.querySelector('#pace').hidden=true;overlay.hidden=false;start.innerHTML='BACK TO THE NIGHT <span>→</span>';document.querySelector('#description').textContent='The night can wait.';syncPauseButton();start.focus();}
 function play(){if(start.disabled||debugMenu?.open)return;if(pubMenu.open||inventoryBox.open||staffTalk)return;enableSound();running=true;started=true;overlay.hidden=true;document.querySelector('#game').classList.remove('first-load');syncPauseButton();keys.clear();shiftKeys.clear();coverPressed=false;canvas.focus();last=performance.now();}
 start.addEventListener('click',play);pauseButton.addEventListener('click',()=>running?pause():play());syncPauseButton();
