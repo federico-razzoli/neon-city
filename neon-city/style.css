@@ -112,13 +112,20 @@ If not, see <https://www.gnu.org/licenses/>.
 #options #cancel-options{padding:8px 16px;border:1px solid #947394}
 #options [role=tablist]{border-bottom:1px solid #775075}
 #options [role=tab]{padding:8px 12px;border-bottom:2px solid transparent}
-#options [aria-selected=true]{color:#6effed;border-bottom-color:currentColor}
+#options.initial-tab-focus [role=tab]:focus{outline:none}
 #options [role=tabpanel]{overflow:auto;align-content:start;display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:12px;padding-top:20px}
 #audio-panel button[aria-pressed]{
   min-width:54px;padding:4px 10px;border:1px solid #947394;background:#281a34;
   color:#d2c1d8;text-transform:uppercase;font-weight:bold;
 }
 #audio-panel button[aria-pressed=true]{color:#6effed;border-color:#6effed;background:#123139}
+.volume-control{grid-column:1/-1;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:6px;align-items:center}
+#audio-panel .volume-control button{padding:0;height:28px;border:1px solid #775075;color:#6effed;background:#20162d}
+#audio-panel .volume-control button:disabled{opacity:.35;cursor:default}
+.volume-scale{position:relative;display:grid}
+.volume-ticks{position:absolute;pointer-events:none;inset:auto 7px 0;display:flex;justify-content:space-between}
+.volume-ticks span{width:2px;height:4px;background:#ad81b5}
+.volume-scale:has(input:disabled) .volume-ticks{opacity:.45}
 #audio-panel input[type=range]{
   --volume:100%;appearance:none;grid-column:1/-1;width:100%;height:24px;margin:0;
   background:linear-gradient(to right,#6effed var(--volume),#51405f var(--volume)) center / 100% 4px no-repeat;

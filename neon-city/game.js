@@ -1001,22 +1001,43 @@ const themeSelect=document.querySelector('#theme');
 const audioControls=['music','fx'].map(name=>{
   const toggle=document.getElementById(name);
   const slider=document.getElementById(name+'-volume');
+  const control=slider.closest('.volume-control');
+  const [decrease,increase]=control.querySelectorAll('button');
+  const ticks=control.querySelector('.volume-ticks');
+  for(let level=0;level<=Number(slider.max);level++)ticks.append(document.createElement('span'));
+  function updateScale(){
+    slider.style.setProperty('--volume',slider.valueAsNumber*10+'%');
+    decrease.disabled=slider.disabled||slider.value===slider.min;
+    increase.disabled=slider.disabled||slider.value===slider.max;
+  }
   function setEnabled(enabled){
     toggle.setAttribute('aria-pressed',String(enabled));
     toggle.textContent=enabled?'On':'Off';
     slider.disabled=!enabled;
+    updateScale();
   }
-  function updateFill(){slider.style.setProperty('--volume',slider.value+'%');}
-  function preview(){setAudioSettings(name,!slider.disabled,slider.valueAsNumber);}
+  function changeVolume(){
+    updateScale();
+    setAudioSettings(name,!slider.disabled,slider.valueAsNumber*10);
+  }
+  decrease.addEventListener('click',()=>{slider.stepDown();changeVolume();});
+  increase.addEventListener('click',()=>{slider.stepUp();changeVolume();});
+  function handleVolumeKey(event){
+    if(slider.disabled||event.target===slider)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();
+    slider.focus();
+    if(event.key==='ArrowLeft')decrease.click();
+    else increase.click();
+  }
+  control.addEventListener('keydown',handleVolumeKey);
+  toggle.addEventListener('keydown',handleVolumeKey);
   toggle.addEventListener('click',()=>{
     setEnabled(slider.disabled);
-    preview();
+    setAudioSettings(name,!slider.disabled,audioVolume(name));
   });
-  slider.addEventListener('input',()=>{
-    updateFill();
-    preview();
-  });
-  return {name,slider,setEnabled,updateFill};
+  slider.addEventListener('input',changeVolume);
+  return {name,slider,setEnabled};
 });
 const optionsTabs=Array.from(optionsDialog.querySelectorAll('[role=tab]'));
 function selectOptionsTab(selected){
@@ -1055,19 +1076,22 @@ optionsDialog.querySelector('form').addEventListener('submit',event=>{
   for(const {name} of audioControls)saveAudioSettings(name);
   try{localStorage.setItem('neon-city-theme',savedTheme);}catch{/* Keep the selection for this session. */}
 });
-optionsButton.addEventListener('click',()=>{
+function openOptions(){
   keys.clear();
   shiftKeys.clear();
   coverPressed=false;
   originalAudio=audioControls.map(({name})=>({name,enabled:audioEnabled(name),volume:audioVolume(name)}));
   selectOptionsTab(optionsTabs[0]);
-  for(const {name,slider,setEnabled,updateFill} of audioControls){
+  for(const {name,slider,setEnabled} of audioControls){
+    slider.value=Math.round(audioVolume(name)/10);
     setEnabled(audioEnabled(name));
-    slider.value=audioVolume(name);
-    updateFill();
   }
+  optionsDialog.classList.add('initial-tab-focus');
   optionsDialog.showModal();
-});
+  optionsTabs[0].focus();
+}
+optionsButton.addEventListener('click',openOptions);
+optionsDialog.addEventListener('focusout',()=>optionsDialog.classList.remove('initial-tab-focus'));
 // Handle Space before focused controls can activate or consume it.
 window.addEventListener('keydown',e=>{
   if(e.code!=='Space'&&e.key!==' ')return;
@@ -1080,7 +1104,26 @@ window.addEventListener('keydown',e=>{
   if(start.disabled)startWhenReady=true;
   else play();
 },{capture:true});
-optionsDialog.addEventListener('keydown',e=>e.stopPropagation());
+optionsDialog.addEventListener('keydown',event=>{
+  event.stopPropagation();
+  if(event.target.matches('.options-actions button')&&['ArrowLeft','ArrowRight'].includes(event.key)){
+    event.preventDefault();
+    const buttons=event.target.parentElement.querySelectorAll('button');
+    (event.target===buttons[0]?buttons[1]:buttons[0]).focus();
+    return;
+  }
+  if(event.target.matches('input[type=range]')&&['Home','End','PageUp','PageDown'].includes(event.key)){
+    event.preventDefault();
+    return;
+  }
+  if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;
+  event.preventDefault();
+  const controls=Array.from(optionsDialog.querySelectorAll('button,select,input'))
+    .filter(control=>!control.disabled&&control.tabIndex>=0&&!control.closest('[hidden]'));
+  const index=controls.indexOf(document.activeElement);
+  const direction=event.key==='ArrowDown'?1:-1;
+  controls[(index+direction+controls.length)%controls.length].focus();
+});
 optionsButton.addEventListener('keydown',e=>{
   if(e.key==='Enter'||e.key===' ')e.stopPropagation();
 });
@@ -1094,6 +1137,11 @@ optionsDialog.addEventListener('close',()=>{
 let hotelEventPresses=0,hotelEventKey=null;
 const valid=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Shift','Escape',' ']);
 window.addEventListener('keydown',e=>{if(debugMenu?.open||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(debugMenu?.handleKey(e))return;if(banshee){e.preventDefault();return;}const k=e.code==='Space'||e.key==='Enter'?' ':e.key.length===1?e.key.toLowerCase():e.key;
+if(k==='o'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')){
+  e.preventDefault();
+  if(!e.repeat)openOptions();
+  return;
+}
 if(running&&insideHotel&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!windowView&&['h','x'].includes(k)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   e.preventDefault();
   if(!e.repeat){
