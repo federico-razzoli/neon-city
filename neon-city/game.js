@@ -1156,9 +1156,11 @@ for(const tab of optionsTabs){
 }
 function applyTheme(){
   document.querySelector('.scanlines').classList.toggle('crt',themeSelect.value==='CRT');
+  document.documentElement.classList.toggle('green-theme',themeSelect.value==='Green');
 }
 try{
-  themeSelect.value=localStorage.getItem('neon-city-theme')==='Clean'?'Clean':'CRT';
+  const storedTheme=localStorage.getItem('neon-city-theme');
+  if(Array.from(themeSelect.options).some(option=>option.value===storedTheme)) themeSelect.value=storedTheme;
 }catch{/* Storage may be unavailable. */}
 let savedTheme=themeSelect.value;
 applyTheme();
