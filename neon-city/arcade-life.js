@@ -1,6 +1,7 @@
-import {ARCADE,arcadeSpatial} from './arcade-interior.js?v=bricks-2';
+import {ARCADE,SUPER_CABINET,arcadeSpatial} from './arcade-interior.js?v=bricks-2';
 
 export const ARCADE_VISITOR_TYPES=[14,15,4,0];
+const visitorMachines=[...ARCADE.cabinets.filter(machine=>machine!==SUPER_CABINET),...ARCADE.pinballs];
 const entrance={x:ARCADE.door.x,z:.5};
 const desk={x:ARCADE.attendant.x,z:ARCADE.desk.z-.85};
 // Cabinet data can come from independently versioned module imports.
@@ -84,7 +85,7 @@ export class ArcadeLife{
     return false;
   }
   play(p,playerMachine,player){
-    const free=ARCADE.cabinets.filter(b=>!sameMachine(b,p.machine)&&!this.occupied(b));
+    const free=visitorMachines.filter(b=>!sameMachine(b,p.machine)&&!this.occupied(b));
     // Share a random rotation across visitors, so a small crowd does not keep
     // returning to the same few games. Occupied games remain eligible later.
     const fresh=free.filter(machine=>!this.playedCabinets.has(machineKey(machine)));
