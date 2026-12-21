@@ -135,10 +135,11 @@ export function drawArcadeInterior({face,quad,box,cylinder=(...args)=>drawCylind
   };
   const doorX=ARCADE.door.x,left=doorX-.85,right=doorX+.85;
   wall(0,0,left,0);wall(right,0,width-right,0);wall(0,depth,width,0);wall(0,0,0,depth);wall(width,0,0,depth);
-  panel(left,0,0,1.7,3,'#262a43');panel(left,3,0,1.7,1.5,'#40304f');
+  panel(left,0,0,1.7,3,'#262a43');
+  panel(left,3,0,1.7,.7,'#40304f');
+  panel(left,3.7,0,1.7,.07,'#ed58c4');
+  panel(left,3.77,0,1.7,.73,'#25233c');
   box(doorX+.55,1.05,.02,.09,.3,.08,'#d9c58e');
-  // Viewed toward -z, screen-right runs toward decreasing world x.
-  panel(doorX-.7,3.15,.025,1.4,.6,'#183d3b');label('EXIT',doorX+.525,3.27,.03,.07,'#94ffd3',-1);
   const colors=['#ed5cb9','#56dbe7','#f1c65f','#99d47c'];
   for(const [i,b] of ARCADE.cabinets.entries()){
     const {x,z,w}=b,c=colors[i%4];
