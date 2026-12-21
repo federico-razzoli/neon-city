@@ -3,6 +3,11 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
 const W=640,H=360,F=340,HALF=3.8,FAR=1300;
+function oilWidth(stain,z){
+  const t=(z-stain.z)/stain.length;
+  if(t<=0||t>=1)return 0;
+  return stain.width*Math.sqrt(4*t*(1-t))*(.89+.11*Math.sin(t*12+stain.x));
+}
 export class Byker{
   kind='byker';width=W;height=H;
   constructor(random=Math.random){
@@ -10,6 +15,7 @@ export class Byker{
     this.lives=3;this.score=0;this.level=1;this.time=55;this.length=2600;this.over=false;
     this.combo=0;this.bestCombo=0;this.nearMisses=0;this.invulnerable=0;this.crash=0;this.elapsed=0;
     this.message='COL DU SOLEIL';this.messageTime=4;this.obstacles=[];this.nextTraffic=110;
+    this.oil=[];this.nextOil=this.length+160;this.slide=0;
     this.intro=true;this.introTime=0;
     this.populate();
   }
@@ -24,6 +30,11 @@ export class Byker{
   elevation(z){return Math.sin(z/420+this.phase)*7+Math.sin(z/170)*1.5;}
   curve(z){return -Math.sin(z/310+this.phase)*75/310**2-Math.sin(z/780+this.phase)*130/780**2;}
   populate(){
+    while(this.nextOil<this.distance+FAR){
+      this.oil.push({z:this.nextOil,x:(this.random()-.5)*4,length:13+this.random()*8,width:.9+this.random()*.5});
+      this.nextOil+=440+this.random()*420;
+    }
+    if(this.oil.length&&this.oil[0].z+this.oil[0].length<this.distance)this.oil.shift();
     while(this.nextTraffic<this.distance+FAR+400){
       const lane=this.random()<.48?-1:1;
       this.obstacles.push({z:this.nextTraffic,x:lane*1.9,velocity:lane<0?-(19+this.random()*12):15+this.random()*12,
@@ -34,7 +45,7 @@ export class Byker{
   }
   hit(reason){
     if(this.invulnerable>0||this.over)return;
-    this.lives--;this.combo=0;this.speed*=.32;this.crash=.65;this.invulnerable=2.5;
+    this.lives--;this.combo=0;this.speed*=.32;this.slide=0;this.crash=.65;this.invulnerable=2.5;
     this.message=reason;this.messageTime=2;
     if(this.lives<=0){this.over=true;this.reason='BIKE WRECKED';}
   }
@@ -57,7 +68,11 @@ export class Byker{
     // Throttle is progressive; coasting has engine drag. Steering authority builds with speed.
     const acceleration=vertical<0?15*(1-(this.speed/89)**2):vertical>0?-32:-3;
     this.speed=clamp(this.speed+acceleration*dt,0,89);
-    this.x+=this.lean*(1.8+this.speed*.045)*dt-this.curve(this.distance)*this.speed**2*.65*dt;
+    const stain=this.oil[0];
+    const onOil=stain&&Math.abs(this.x-stain.x)<oilWidth(stain,this.distance);
+    const slideTarget=onOil?this.lean*this.speed*.18:0;
+    this.slide=mix(this.slide,slideTarget,1-Math.exp(-dt*(onOil?13:5)));
+    this.x+=(this.lean*(1.8+this.speed*.045)+this.slide-this.curve(this.distance)*this.speed**2*.65)*dt;
     if(Math.abs(this.x)>HALF-.35){
       this.hit('GUARDRAIL');this.x=Math.sign(this.x)*(HALF-.4);
     }
@@ -181,6 +196,17 @@ export class Byker{
           poly(color,[[p.x+side*4.15*p.s,p.y-height*p.s],[q.x+side*4.15*q.s,q.y-height*q.s],[q.x+side*4.15*q.s,q.y-(height-.09)*q.s],[p.x+side*4.15*p.s,p.y-(height-.09)*p.s]]);
       }
       if(Math.floor(z/12)%2===0)for(const side of [-1,1])poly('#d4bd7e',[[p.x+side*.08*p.s,p.y],[p.x+side*.14*p.s,p.y],[q.x+side*.14*q.s,q.y+1],[q.x+side*.08*q.s,q.y+1]]);
+      for(const stain of this.oil){
+        const start=Math.max(this.distance+b.dz,stain.z),end=Math.min(z,stain.z+stain.length);
+        if(start>=end)continue;
+        const leftEdge=[],rightEdge=[];
+        for(const depth of [start,(start+end)/2,end]){
+          const point=this.project(depth),width=oilWidth(stain,depth);
+          leftEdge.push([point.x+(stain.x-width)*point.s,point.y]);
+          rightEdge.push([point.x+(stain.x+width)*point.s,point.y]);
+        }
+        poly('#19212a',[...leftEdge,...rightEdge.reverse()]);
+      }
       const fog=clamp((a.dz-180)/1200,0,.7);if(fog>0)poly(`rgba(177,180,163,${fog})`,[[0,p.y],[640,p.y],[640,q.y+1],[0,q.y+1]]);
       // Fixed-spaced posts, roadside trees and reflective turn chevrons.
       if(Math.floor(z/16)!==Math.floor((this.distance+b.dz)/16)){
