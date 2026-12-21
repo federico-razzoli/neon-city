@@ -11,7 +11,9 @@ import {drawBridgeFascias,drawRiverStructures} from './rivers.js?v=parks-4';
 export function createThreeStaticScenery(scene,{boundsVisible}={}){
   const chunks=new Map();let disposed=false;
   function material(detail){
-    const result=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false,polygonOffset:detail,polygonOffsetFactor:detail?-1:0,polygonOffsetUnits:detail?-1:0});
+    const Material=detail?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial;
+    const result=new Material({vertexColors:true,side:THREE.DoubleSide,toneMapped:false,polygonOffset:detail,polygonOffsetFactor:detail?-1:0,polygonOffsetUnits:detail?-1:0});
+    if(!detail)result.flatShading=true;
     result.onBeforeCompile=shader=>{
       shader.vertexShader='attribute vec3 sceneryPoint;\nattribute vec3 sceneryNormal;\nvarying float sceneryVisible;\n'+shader.vertexShader;
       shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

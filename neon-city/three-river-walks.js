@@ -9,7 +9,7 @@ export function createThreeRiverWalks(scene){
   // Lighter treads and darker risers make the profile legible in the same
   // cool stone palette. Small per-step variations avoid a single flat shape.
   const stone=['#4e5563','#555d6c','#788091','#424957','#606878','#606878']
-    .map(color=>new THREE.MeshBasicMaterial({color,toneMapped:false}));
+    .map(color=>new THREE.MeshLambertMaterial({color,toneMapped:false}));
   const shades=['#ffffff','#e5e8ef','#f2f4f8'].map(color=>new THREE.Color(color));
   const wood=new THREE.MeshBasicMaterial({color:'#80594a',toneMapped:false}),metal=new THREE.MeshBasicMaterial({color:'#232230',toneMapped:false});
   const iron=new THREE.MeshBasicMaterial({color:'#252827',toneMapped:false}),frameIron=new THREE.MeshBasicMaterial({color:'#191c1c',toneMapped:false}),dark=new THREE.MeshBasicMaterial({color:'#020204',toneMapped:false}),lock=new THREE.MeshBasicMaterial({color:'#343735',toneMapped:false});

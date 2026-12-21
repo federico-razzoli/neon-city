@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {createRobotAntenna} from './three-robot-antenna.js';
+import {createGreetingLight} from './three-greeting-light.js';
 import * as THREE from './vendor/three/three.module.js';
 import {friesStage} from './carried-fries.js';
 import {carriedIceCreamStage} from './carried-ice-cream.js';
@@ -81,10 +81,10 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
   const scene=new THREE.Scene(),camera=createInteriorCamera(viewport);
   scene.background=new THREE.Color(background);
   const builder=createInteriorGeometryBuilder();
-  const receivesAntennaLight=['pub','lavatory','corridor','stairs'].includes(name);
-  const RoomMaterial=receivesAntennaLight?THREE.MeshLambertMaterial:THREE.MeshBasicMaterial;
+  const receivesGreetingLight=['pub','lavatory','corridor','stairs'].includes(name);
+  const RoomMaterial=receivesGreetingLight?THREE.MeshLambertMaterial:THREE.MeshBasicMaterial;
   const material=createMaterial?createMaterial():new RoomMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
-  if(receivesAntennaLight)scene.add(new THREE.AmbientLight(0xffffff,Math.PI));
+  if(receivesGreetingLight)scene.add(new THREE.AmbientLight(0xffffff,Math.PI));
   if(material.isMeshLambertMaterial)material.flatShading=true;
   const artworkMeshes=createThreeArtwork();
   const room=createRoomGeometry?new THREE.Mesh(createRoomGeometry(),material):drawRoom?new THREE.Mesh(builder.build(drawRoom,{onTexture(vertices,color,image){scene.add(artworkMeshes.mesh(vertices,image));}}),material):new THREE.Group();
@@ -106,7 +106,7 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
     }
     return entry.material;
   }
-  const antenna=createRobotAntenna();
+  const greetingLight=createGreetingLight();
   const carriedCones=createThreeCarriedIceCreams(scene);
   function update(frame){
     if(disposed)throw new Error('Interior scene has been disposed.');
@@ -140,7 +140,7 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
     }
     const guests=[...(actorsFor(frame)??[]),...(extras?.actors?.()??[])],presentActors=new Set();
     if(frame.activeCompanion?.visible&&frame.activeCompanion.room===(name==='hall'?'hotel':name)&&name!=='pub')guests.push(frame.activeCompanion);
-    antenna.hide();
+    greetingLight.hide();
     carriedCones.beginFrame();
     for(const guest of guests){
       const key=guest.id??guest;presentActors.add(key);
@@ -150,21 +150,21 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
       mesh.layers.set(view.reflectionOnly?1:0);
       const frameIndex=seated?1:Math.floor(guest.walkTime*6)%4;
       const back=view.back??pedestrianShowsBack(guest,frame.player);
-      const antennaLit=guest.type===11&&(frame.soundingRobot===guest||frame.soundingRobot===key);
-      if(imageFor&&!antennaLit){
+      const greetingLit=frame.soundingCharacter===guest||frame.soundingCharacter===key;
+      if(imageFor&&!greetingLit){
         // Retain support for callers supplying custom character artwork.
         mesh.geometry=seated?seatedGeometry:actorGeometry;
         mesh.material=actorMaterial(imageFor(guest.type,frameIndex,back,guest.variant));
       }else{
-        mesh.geometry=cards.geometry(guest.type,frameIndex,back,guest.variant,seated,antennaLit);
-        mesh.material=cards.material;
+        mesh.geometry=cards.geometry(guest.type,frameIndex,back,guest.variant,seated,greetingLit);
+        mesh.material=greetingLit&&guest.type===12?cards.litMaterial:cards.material;
       }
       const height=view.height??(seated?48*.0375:characterHeight(guest.type));
       const pixelSize=height/48,drawnHeight=(seated?32:48)*pixelSize;
       const base=seated?(view.seatBase??.67):(guest.y??0);
       mesh.scale.set(24*pixelSize*characterGirth(guest.type),drawnHeight,1);
       mesh.position.set(guest.x,base+drawnHeight/2,-guest.z);mesh.rotation.y=-frame.player.angle;
-      if(antennaLit)antenna.show(mesh,seated);
+      if(greetingLit)greetingLight.show(mesh,seated,guest.type,back);
       if(guest.iceCream||guest.fries)carriedCones.draw({position:{x:guest.x,y:mesh.position.y-drawnHeight/2,z:guest.z},
         height:drawnHeight,width:mesh.scale.x,stage:friesStage(guest.fries)??carriedIceCreamStage(guest.iceCream),
         flavour:guest.fries?.topping??guest.iceCream?.flavour,angle:frame.player.angle,back});
@@ -173,7 +173,7 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
     for(const [guest,mesh] of actors)if(!presentActors.has(guest)){scene.remove(mesh);actors.delete(guest);}
   }
   function dispose(){
-    if(disposed)return;disposed=true;antenna.dispose();carriedCones.dispose();
+    if(disposed)return;disposed=true;greetingLight.dispose();carriedCones.dispose();
     room.geometry?.dispose();extras?.dispose();cones?.dispose();flowers?.dispose();
     for(const mesh of dropped.values())mesh.geometry.dispose();
     dropped.clear();actors.clear();actorGeometry.dispose();seatedGeometry.dispose();

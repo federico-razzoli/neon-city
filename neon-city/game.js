@@ -397,13 +397,13 @@ function talkToStandingCompanion(requireFacing){
     ()=>activeCompanion===companion&&companion.visible&&companion.room===debugScene()&&!playerSeat);
   return true;
 }
-function talkToVenueCharacter(id,available,carried=inventory,robot=null){
+function talkToVenueCharacter(id,available,carried=inventory,speaker=null){
   whenVenueDialogueReady(()=>{
     const talk=venueDialogue()?.interactive[id];
     if(talk&&!staffTalk&&available()){
       const script=id==='bartender'?bartenderOrderScript(talk,wallet,player):talk.script;
-      talkToStaff(script,talk.label,talk.gifts,carried,robot);
-      if(robot)playRobotGreeting(robot);
+      talkToStaff(script,talk.label,talk.gifts,carried,speaker);
+      if(speaker)playCharacterGreeting(speaker);
     }
   });
 }
@@ -486,13 +486,13 @@ function useSeat(cabSeat=null){
     eye=SEATED_EYE-.67*(1-PUB_SEATING_SCALE);
     const partner=pubPatrons[chair.tableIndex]?.[1-chair.seat];
     greet=partner!=null;
-    const robot=partner===11?`pub-seat-${chair.tableIndex}:${1-chair.seat}`:null;
-    if(robot)playRobotGreeting(robot);
+    const speaker=partner===11?`pub-seat-${chair.tableIndex}:${1-chair.seat}`:null;
+    if(speaker)playCharacterGreeting(speaker);
     const seat=playerSeat;
     if(greet)whenVenueDialogueReady(()=>{
       if(playerSeat!==seat)return;
       pubTalk=new PassiveConversation(pubLines(partner),{followup:followupFor(partner,'pub')});
-      pubTalk.robot=robot;
+      pubTalk.speaker=speaker;
     });
   }
   keys.clear();shiftKeys.clear();startSpaceHeld=true;notice=greet?2.5:0;steps=0;
@@ -652,9 +652,9 @@ function togglePubMenu(){
 pubMenu.addEventListener('cancel',e=>e.preventDefault());
 // Talking to the bartender, the receptionist or a hotel robot holds the room
 // still, as the drinks menu holds the street.
-function talkToStaff(script,label,gifts={},carried=inventory,robot=null){
+function talkToStaff(script,label,gifts={},carried=inventory,speaker=null){
   keys.clear();shiftKeys.clear();coverPressed=false;notice=0;
-  staffTalk=new StaffTalk(script,undefined,carried,gifts);staffTalk.robot=robot;talkBox.ariaLabel=label;document.querySelector('#pace').hidden=true;showStaffTalk();
+  staffTalk=new StaffTalk(script,undefined,carried,gifts);staffTalk.speaker=speaker;talkBox.ariaLabel=label;document.querySelector('#pace').hidden=true;showStaffTalk();
 }
 function passiveConversation(){
   if(foregroundTalk?.isPresent())return foregroundTalk.conversation;
@@ -665,14 +665,14 @@ function startFollowup(){
   if(!conversation?.followup||!conversation.ready||conversation.opened)return false;
   conversation.opened=true;
   const {script,label,gifts}=conversation.followup;
-  talkToStaff(script,label,gifts,inventory,conversation.robot);
+  talkToStaff(script,label,gifts,inventory,conversation.speaker);
   return true;
 }
 function answerStaff(choice){
   const answering=!staffTalk.line;
   staffTalk.confirm(choice);
-  if(answering&&staffTalk.robot&&staffTalk.line&&staffTalk.chosen?.ends&&/^bye\b/i.test(staffTalk.chosen.ask)){
-    playRobotGreeting(staffTalk.robot);
+  if(answering&&staffTalk.speaker&&staffTalk.line&&staffTalk.chosen?.ends&&/^bye\b/i.test(staffTalk.chosen.ask)){
+    playCharacterGreeting(staffTalk.speaker);
   }
   if(staffTalk.over&&staffTalk.chosen?.starts==='lisa-date'&&insidePub&&playerSeat)startLisaDate();
   moneyDisplay.textContent=wallet.balance;
@@ -741,6 +741,7 @@ function resumeAudio(){
 function enableSound(){
   try{
     if(!resumeAudio())return;
+    loadMummyWhisper();
     loadCoverGrunt(audioContext);
     loadCubicleKnock(audioContext);
     ouchLoading??=fetch(new URL('./assets/ouch-short.wav',import.meta.url))
@@ -750,20 +751,36 @@ function enableSound(){
       .catch(()=>{ouchLoading=null;});
   }catch{ /* Audio support is optional; movement must still work. */ }
 }
-let soundingRobot=null,robotSoundEnd=0;
+let soundingCharacter=null,greetingSoundEnd=0,greetingSequence=0;
 function onCharacterGreeting(walker,conversation){
-  if(walker.type!==11)return;
-  conversation.robot=walker;
-  playRobotGreeting(walker);
+  if(walker.type!==11&&walker.type!==12)return;
+  conversation.speaker=walker;
+  playCharacterGreeting(walker);
 }
-function playRobotGreeting(robot){
+function playCharacterGreeting(speaker){
   if(audioContext?.state!=='running'||!audioEnabled('fx')||!audioVolume('fx'))return;
   const now=audioContext.currentTime;
-  soundingRobot=robot;
+  const sequence=++greetingSequence;
+  if(speaker.type===12){
+    soundingCharacter=null;
+    loadMummyWhisper().then(buffer=>{
+      if(sequence!==greetingSequence)return;
+      if(!buffer||audioContext.state!=='running'||!audioEnabled('fx')||!audioVolume('fx')){
+        soundingCharacter=null;return;
+      }
+      const source=audioContext.createBufferSource();
+      source.buffer=buffer;source.connect(fxOutput(audioContext));
+      source.onended=()=>source.disconnect();
+      const start=audioContext.currentTime;
+      source.start(start);soundingCharacter=speaker;greetingSoundEnd=start+buffer.duration;
+    });
+    return;
+  }
+  soundingCharacter=speaker;
   // Two rising whistles and a quick downward answer, each with a soft attack.
   for(const [offset,length,from,to] of [[0,.08,960,1440],[.11,.13,1120,2050],[.27,.11,1580,810]]){
     const start=now+offset,end=start+length;
-    robotSoundEnd=end;
+    greetingSoundEnd=end;
     const voice=audioContext.createOscillator(),gain=audioContext.createGain();
     voice.type='triangle';
     voice.frequency.setValueAtTime(from,start);
@@ -786,6 +803,13 @@ function playRobotGreeting(robot){
     modulator.start(start);modulator.stop(end);
     voice.start(start);voice.stop(end);
   }
+}
+let mummyWhisperLoading;
+function loadMummyWhisper(){
+  return mummyWhisperLoading??=fetch(new URL('./assets/mummy-whisper.wav',import.meta.url))
+    .then(response=>{if(!response.ok)throw new Error('Whisper unavailable');return response.arrayBuffer();})
+    .then(data=>audioContext.decodeAudioData(data))
+    .catch(()=>{mummyWhisperLoading=null;return null;});
 }
 function playOuch(){
   if(!ouchBuffer||audioContext?.state!=='running')return;
@@ -955,9 +979,9 @@ function render(){
   document.querySelector('#game').classList.toggle('cafe-rear-dark',cafeRearDark);
   document.querySelector('.scanlines').classList.toggle('pub-shade',insidePub||insideLavatory||insideCubicle!=null);
   document.querySelector('.scanlines').classList.toggle('hotel-shade',insideHotel);
-  if(soundingRobot&&audioContext.currentTime>=robotSoundEnd)soundingRobot=null;
+  if(soundingCharacter&&audioContext.currentTime>=greetingSoundEnd)soundingCharacter=null;
   const frame={
-    soundingRobot,player,eye,windowView,playerSeat,running,time,audioContext,
+    soundingCharacter,player,eye,windowView,playerSeat,running,time,audioContext,
     corridorStreetWall:hotelCorridor?corridorStreetWall():null,
     cafeRearDark,cafeService,insideFries,insideWineShop,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
