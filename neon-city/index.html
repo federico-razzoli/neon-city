@@ -28,7 +28,7 @@ If not, see <https://www.gnu.org/licenses/>.
 <body>
   <main id="game" class="first-load">
     <canvas id="view" width="640" height="360" tabindex="0" aria-label="Neon City. Up and down to walk, left and right to turn. A and D to sidestep. Hold Shift to run. Space to try lifting a manhole cover. I for inventory. Escape to pause."></canvas>
-    <div class="scanlines crt" aria-hidden="true"></div>
+    <div class="scanlines" aria-hidden="true"></div>
     <header><div class="brand">NEON<span>CITY</span><small>AN ENDLESS NIGHT / 1987</small></div><span id="money" title="Money" role="status" aria-label="Money">£0.00</span><span id="pace" hidden>RUNNING ×3</span><button id="options-button" title="Options (O)" aria-keyshortcuts="O" aria-label="Options" aria-haspopup="dialog">⚙︎</button><button id="pause" title="Play" aria-label="Play game"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3v18l15-9z"/></svg></button></header>
     <dialog id="options" aria-labelledby="options-title">
       <form method="dialog">
@@ -40,8 +40,8 @@ If not, see <https://www.gnu.org/licenses/>.
         <div role="tabpanel" id="video-panel" aria-labelledby="video-tab">
           <label for="theme">Theme</label>
           <div class="theme-select"><select id="theme">
-            <option selected>CRT</option>
-            <option>Clean</option>
+            <option value="Clean" selected>Plain</option>
+            <option>CRT</option>
             <option>Fog</option>
             <option>Green</option>
           </select></div>

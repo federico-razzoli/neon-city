@@ -129,6 +129,7 @@ function closeCabinet(){
   document.querySelector('#game').classList.toggle('cabinet',false);
   document.querySelector('#game').classList.toggle('amigos-pointer',false);
   ping=null;
+  applyTheme();
   cabinetSession?.dispose();cabinetSession=null;
   keys.clear();shiftKeys.clear();
 }
@@ -138,6 +139,7 @@ async function playCabinet(name,machine){
   keys.clear();shiftKeys.clear();coverPressed=false;notice=0;
   document.querySelector('#message').textContent='';document.querySelector('#pace').hidden=true;
   ping={loading:true,update(){}};
+  applyTheme();
   document.querySelector('#game').classList.toggle('cabinet',true);
   const session=loadCabinetGame(name);cabinetSession=session;
   try{
@@ -1155,9 +1157,10 @@ for(const tab of optionsTabs){
   });
 }
 function applyTheme(){
-  document.querySelector('.scanlines').classList.toggle('crt',themeSelect.value==='CRT');
-  document.documentElement.classList.toggle('fog-theme',themeSelect.value==='Fog');
-  document.documentElement.classList.toggle('green-theme',themeSelect.value==='Green');
+  const activeTheme=ping?null:themeSelect.value;
+  document.querySelector('.scanlines').classList.toggle('crt',activeTheme==='CRT');
+  document.documentElement.classList.toggle('fog-theme',activeTheme==='Fog');
+  document.documentElement.classList.toggle('green-theme',activeTheme==='Green');
 }
 try{
   const storedTheme=localStorage.getItem('neon-city-theme');
