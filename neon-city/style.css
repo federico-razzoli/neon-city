@@ -111,8 +111,9 @@ If not, see <https://www.gnu.org/licenses/>.
 .options-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:12px}
 #options #cancel-options{padding:8px 16px;border:1px solid #947394}
 #options [role=tablist]{border-bottom:1px solid #775075}
-#options [role=tab]{padding:8px 12px;border-bottom:2px solid transparent}
-#options.initial-tab-focus [role=tab]:focus{outline:none}
+#options [role=tab]{padding:8px 12px;border-bottom:2px solid transparent;-webkit-tap-highlight-color:transparent}
+#options [role=tab][aria-selected=true]{color:#6effed;text-decoration:underline;text-decoration-color:#ff83cc;text-underline-offset:4px}
+#options [role=tab]:focus-visible{outline:none}
 #options [role=tabpanel]{overflow:auto;align-content:start;display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:12px;padding-top:20px}
 #audio-panel button[aria-pressed]{
   min-width:54px;padding:4px 10px;border:1px solid #947394;background:#281a34;

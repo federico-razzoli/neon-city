@@ -1183,12 +1183,10 @@ function openOptions(){
     slider.value=Math.round(audioVolume(name)/10);
     setEnabled(audioEnabled(name));
   }
-  optionsDialog.classList.add('initial-tab-focus');
   optionsDialog.showModal();
   optionsTabs[0].focus();
 }
 optionsButton.addEventListener('click',openOptions);
-optionsDialog.addEventListener('focusout',()=>optionsDialog.classList.remove('initial-tab-focus'));
 // Handle Space before focused controls can activate or consume it.
 window.addEventListener('keydown',e=>{
   if(e.code!=='Space'&&e.key!==' ')return;
