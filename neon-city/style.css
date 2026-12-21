@@ -109,8 +109,28 @@ If not, see <https://www.gnu.org/licenses/>.
 #options button{background:none;border:0}
 #options form>button:first-child{float:right;font-size:24px}
 #options [role=tablist]{border-bottom:1px solid #775075}
-#options [aria-selected=true]{color:#6effed;border-bottom:2px solid;padding:8px 12px}
-#general-panel{display:flex;align-items:center;justify-content:space-between;padding-top:20px}
+#options [role=tab]{padding:8px 12px;border-bottom:2px solid transparent}
+#options [aria-selected=true]{color:#6effed;border-bottom-color:currentColor}
+#audio-panel input[type=range]{width:min(120px,30vw);margin:0;accent-color:#6effed}
+#audio-panel input[type=range]:disabled{opacity:.45}
+#options [role=tabpanel]{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:12px;padding-top:20px}
+#audio-panel input[type=checkbox]{
+  appearance:none;display:grid;place-items:center;justify-self:end;
+  width:24px;height:24px;margin:0;border:1px solid #ad81b5;border-radius:4px;
+  background:#261833;cursor:pointer;
+}
+#audio-panel input[type=checkbox]:checked{
+  border-color:#6effed;background:#6effed;box-shadow:0 0 8px #6effed55;
+}
+#audio-panel input[type=checkbox]:checked::after{
+  content:"";width:6px;height:12px;border:solid #140e24;border-width:0 3px 3px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+#audio-panel input[type=checkbox]:focus-visible{outline:2px solid #ff83cc;outline-offset:3px}
+@media(forced-colors:active){
+  #audio-panel input[type=checkbox]{appearance:auto;display:block}
+  #audio-panel input[type=checkbox]:checked::after{content:none}
+}
 #theme{font:inherit;color:inherit;background:#261833;border:1px solid #ad81b5;padding:7px 16px}
 #options #apply-options{display:block;margin:22px 0 0 auto;padding:8px 20px;background:#6effed;color:#140e24;font-weight:bold}
 #options #apply-options:hover{background:#ff83cc;color:#140e24}

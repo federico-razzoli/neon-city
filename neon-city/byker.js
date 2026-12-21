@@ -88,12 +88,12 @@ export class Byker{
   }
   syncInput(canvas,running){
     if(!this.audio&&running){
-      const win=canvas.ownerDocument.defaultView,Audio=win.AudioContext||win.webkitAudioContext;
-      if(Audio){
-        const context=new Audio(),gain=context.createGain(),filter=context.createBiquadFilter();
+      const context=this.audioContext;
+      if(context){
+        const gain=context.createGain(),filter=context.createBiquadFilter();
         filter.type='lowpass';filter.frequency.value=450;gain.gain.value=0;
         const engine=context.createOscillator();engine.type='sawtooth';engine.frequency.value=55;
-        engine.connect(filter);filter.connect(gain);gain.connect(context.destination);engine.start();
+        engine.connect(filter);filter.connect(gain);gain.connect(this.audioOutput);engine.start();
         this.audio={context,gain,engine,filter};
       }
     }
@@ -109,7 +109,7 @@ export class Byker{
     }
   }
   dispose(){
-    if(this.audio){this.audio.engine.stop();this.audio.engine.disconnect();this.audio.filter.disconnect();this.audio.gain.disconnect();this.audio.context.close().catch(()=>{});this.audio=null;}
+    if(this.audio){this.audio.engine.stop();this.audio.engine.disconnect();this.audio.filter.disconnect();this.audio.gain.disconnect();this.audio=null;}
     this.trees=null;
   }
   project(z){

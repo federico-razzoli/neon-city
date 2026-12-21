@@ -1,3 +1,4 @@
+import {musicOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -149,39 +150,41 @@ export class ArcadeAmbience {
   constructor(){this.effects=new ArcadeEffectSchedule();}
   update(context,volume,dt=0){
     if(!context||context.state!=='running')return;
-    if(!this.gain){
+    if(!this.musicGain){
       if(volume<=0)return;
-      this.context=context;this.gain=context.createGain();this.gain.gain.value=0;
-      this.gain.connect(context.destination);
+      this.context=context;
       const rate=context.sampleRate,buffer=context.createBuffer(1,rate*8,rate),samples=buffer.getChannelData(0);
+      this.musicGain=context.createGain();this.musicGain.gain.value=0;
+      this.musicGain.connect(musicOutput(context));
       const notes=[261.63,329.63,392,523.25,392,329.63,293.66,440];
       // Several imaginary cabinets: a melody, coin pings and descending laser chirps.
       for(let i=0;i<samples.length;i++){
         const t=i/rate,beat=t%.25,envelope=Math.max(0,1-beat/.18);
         const tone=Math.sin(2*Math.PI*notes[Math.floor(t*4)%8]*t);
         const ping=t%1,laser=t%.8;
+        const fade=Math.min(1,t/.02,(8-t)/.02);
         samples[i]=.035*envelope*(tone+.3*Math.sin(2*Math.PI*notes[Math.floor(t*4)%8]*2*t))
           +.025*Math.exp(-ping*18)*Math.sin(2*Math.PI*1320*ping)
           +.018*Math.max(0,1-laser/.2)*Math.sin(2*Math.PI*(900*laser-1400*laser*laser));
-        samples[i]*=Math.min(1,t/.02,(8-t)/.02);
+        samples[i]*=fade;
       }
       this.source=context.createBufferSource();this.source.buffer=buffer;this.source.loop=true;
-      this.source.connect(this.gain);this.source.start();
+      this.source.connect(this.musicGain);this.source.start();
     }
-    this.gain.gain.setTargetAtTime(volume,context.currentTime,.15);
+    this.musicGain.gain.setTargetAtTime(volume,context.currentTime,.15);
     const effect=this.effects.update(dt,volume>0);
     if(volume<=0&&this.effectSource){this.effectSource.stop();this.effectSource=null;}
     if(effect){
       const data=arcadeEffectSamples(effect.kind,effect.duration,context.sampleRate);
       const buffer=context.createBuffer(1,data.length,context.sampleRate);
       buffer.getChannelData(0).set(data);
-      const source=context.createBufferSource();source.buffer=buffer;source.connect(this.gain);
+      const source=context.createBufferSource();source.buffer=buffer;source.connect(this.musicGain);
       source.onended=()=>{source.disconnect();if(this.effectSource===source)this.effectSource=null;};
       this.effectSource=source;source.start();
     }
   }
   mute(){
-    if(this.gain)this.gain.gain.setTargetAtTime(0,this.context.currentTime,.025);
+    if(this.musicGain)this.musicGain.gain.setTargetAtTime(0,this.context.currentTime,.025);
     if(this.effectSource){this.effectSource.stop();this.effectSource=null;}
     this.effects.reset();
   }

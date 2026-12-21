@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import {Box3,Vector3,Raycaster} from './vendor/three/three.module.js';
 import {BLOCK,RIVER_ROWS,RIVER_WALK_HEIGHT,hasBridge} from './world.js';
@@ -59,7 +60,7 @@ export function playRiverGrateClang(context,random=Math.random){
   // Choose afresh on each strike; the original frequencies are the high voice.
   const pitch=[.55,.75,1][Math.floor(random()*3)];
   const now=context.currentTime,output=context.createGain(),nodes=[];let live=6;
-  output.gain.value=.65;output.connect(context.destination);
+  output.gain.value=.65;output.connect(fxOutput(context));
   for(const [i,frequency] of [183,307,451,709,1031,1483].entries()){
     const oscillator=context.createOscillator(),gain=context.createGain();
     oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency*pitch,now);

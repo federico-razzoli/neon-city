@@ -71,7 +71,7 @@ export class Bricks{
     const ctx=this.audioContext;if(!ctx||ctx.state!=='running')return;
     const buffer=splashSamples(ctx),source=ctx.createBufferSource(),highpass=ctx.createBiquadFilter(),gain=ctx.createGain();
     source.buffer=buffer;highpass.type='highpass';highpass.frequency.value=120;gain.gain.value=.4;
-    source.connect(highpass);highpass.connect(gain);gain.connect(ctx.destination);
+    source.connect(highpass);highpass.connect(gain);gain.connect(this.audioOutput);
     source.onended=()=>{source.disconnect();highpass.disconnect();gain.disconnect();};
     source.start();
   }
@@ -202,7 +202,7 @@ export class Bricks{
     const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
     osc.type=type;osc.frequency.setValueAtTime(frequency,now);
     gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0005,now+duration);
-    osc.connect(gain);gain.connect(ctx.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    osc.connect(gain);gain.connect(this.audioOutput);osc.onended=()=>{osc.disconnect();gain.disconnect();};
     osc.start(now);osc.stop(now+duration+.02);
   }
   drawCapsule(ctx,type,x,y,spin=0){

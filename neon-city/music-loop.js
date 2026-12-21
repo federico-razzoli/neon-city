@@ -1,3 +1,4 @@
+import {musicOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -45,7 +46,7 @@ export class MusicLoop{
     if(volume>0&&this.chosen){
       this.chosen=false;this.stop();this.prepare(context);this.context=context;
       const gain=context.createGain(),source=context.createBufferSource(),filter=context.createBiquadFilter();
-      gain.gain.value=0;gain.connect(context.destination);
+      gain.gain.value=0;gain.connect(musicOutput(context));
       source.buffer=this.buffers.get(this.piece);source.loop=true;
       filter.type='lowpass';filter.frequency.value=lowpass;
       source.connect(filter);filter.connect(gain);source.start();

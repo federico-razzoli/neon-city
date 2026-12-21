@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -97,7 +98,7 @@ export class ParkBirds {
     if(!this.gain){
       if(volume<=0)return;
       this.context=context;this.gain=context.createGain();this.gain.gain.value=0;
-      this.gain.connect(context.destination);
+      this.gain.connect(fxOutput(context));
     }
     this.gain.gain.setTargetAtTime(volume,context.currentTime,.2);
     const call=this.calls.update(dt,volume>0);

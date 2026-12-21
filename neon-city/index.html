@@ -35,14 +35,25 @@ If not, see <https://www.gnu.org/licenses/>.
         <button aria-label="Close options">×</button>
         <h2 id="options-title">Options</h2>
         <div role="tablist" aria-label="Options">
-          <button type="button" role="tab" id="general-tab" aria-selected="true" aria-controls="general-panel">General</button>
+          <button type="button" role="tab" id="video-tab" aria-selected="true" aria-controls="video-panel">Video</button>
+          <button type="button" role="tab" id="audio-tab" aria-selected="false" aria-controls="audio-panel" tabindex="-1">Audio</button>
         </div>
-        <div role="tabpanel" id="general-panel" aria-labelledby="general-tab">
+        <div role="tabpanel" id="video-panel" aria-labelledby="video-tab">
           <label for="theme">Theme</label>
           <select id="theme" autofocus>
             <option selected>CRT</option>
             <option>Clean</option>
           </select>
+        </div>
+        <div role="tabpanel" id="audio-panel" aria-labelledby="audio-tab" hidden>
+          <label for="music">Music</label>
+          <input type="checkbox" id="music" checked>
+          <label for="fx">FX</label>
+          <input type="checkbox" id="fx" checked>
+          <label for="music-volume">Music volume</label>
+          <input type="range" id="music-volume" min="0" max="100" value="100">
+          <label for="fx-volume">FX volume</label>
+          <input type="range" id="fx-volume" min="0" max="100" value="100">
         </div>
         <button id="apply-options" type="submit">Apply</button>
       </form>

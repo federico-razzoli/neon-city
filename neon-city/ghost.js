@@ -323,7 +323,7 @@ export class Ghost{
       const osc=ac.createOscillator(),gain=ac.createGain(),start=now+i*(type==='dot'?.025:.085),duration=type==='dot'?.035:.1;
       osc.type=type==='death'?'triangle':'sine';osc.frequency.value=frequency;
       gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.045,start+.004);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-      osc.connect(gain);gain.connect(ac.destination);osc.start(start);osc.stop(start+duration+.01);
+      osc.connect(gain);gain.connect(this.audioOutput);osc.start(start);osc.stop(start+duration+.01);
       (this.voices??=new Set()).add(osc);osc.onended=()=>{osc.disconnect();gain.disconnect();this.voices.delete(osc);};
     });
   }

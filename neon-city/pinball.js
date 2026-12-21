@@ -36,7 +36,7 @@ export class Pinball{
     const o=c.createOscillator(),g=c.createGain(),freq={rubber:140,flipper:95,bumper:680,target:940,launch:170,drain:110}[kind];
     o.type=kind==='flipper'?'triangle':'sine';o.frequency.setValueAtTime(freq,c.currentTime);o.frequency.exponentialRampToValueAtTime(freq*.35,c.currentTime+.1);
     g.gain.setValueAtTime(kind==='bumper'?.065:.035,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.16);
-    o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.17);
+    o.connect(g);g.connect(this.audioOutput);o.start();o.stop(c.currentTime+.17);
     o.onended=()=>{o.disconnect();g.disconnect();};
   }
   pointer(type,x,y,id=0){

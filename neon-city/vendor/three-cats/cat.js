@@ -31,9 +31,10 @@ export function createCatState({purrDurationMs=10000,awakeDurationMs=20000}={}){
   return {pose,pet,get purrUntil(){return catPurrUntil;}};
 }
 
-function createCatPurr(THREE,context,camera,root,refDistance){
+function createCatPurr(THREE,context,camera,root,refDistance,audioOutput){
   THREE.AudioContext.setContext(context);
   const listener=new THREE.AudioListener();
+  if(audioOutput){listener.gain.disconnect();listener.gain.connect(audioOutput(context));}
   camera.add(listener);
   const sound=new THREE.PositionalAudio(listener);
   root.add(sound);
@@ -77,7 +78,7 @@ function createCatPurr(THREE,context,camera,root,refDistance){
     }
   };
 }
-export function createCat(THREE,{scene,camera,position,rotationY=0,purrDurationMs,awakeDurationMs,state=createCatState({purrDurationMs,awakeDurationMs}),refDistance=2.58}){
+export function createCat(THREE,{scene,camera,position,rotationY=0,purrDurationMs,awakeDurationMs,state=createCatState({purrDurationMs,awakeDurationMs}),refDistance=2.58,audioOutput}){
   let purr,scheduledUntil=0;
   let nextBlink=0;
   let lookYaw=0,lookPitch=0,lastLookTime=performance.now();
@@ -156,7 +157,7 @@ export function createCat(THREE,{scene,camera,position,rotationY=0,purrDurationM
     const now=performance.now();
     const catPurrUntil=state.purrUntil;
     if(catPurrUntil>now&&scheduledUntil!==catPurrUntil&&frame?.audioContext?.state==='running'){
-      purr??=createCatPurr(THREE,frame.audioContext,camera,root,refDistance);
+      purr??=createCatPurr(THREE,frame.audioContext,camera,root,refDistance,audioOutput);
       purr.play((catPurrUntil-now)/1000);
       scheduledUntil=catPurrUntil;
     }

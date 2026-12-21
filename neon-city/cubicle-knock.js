@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 export const CUBICLE_KNOCK_CHANCE=.5;
 export const KNOCK_TEXT='KNOCK KNOCK';
@@ -30,7 +31,7 @@ export class CubicleKnockEvent{
     if(!context||context.state!=='running')return;
     if(!buffer){loadCubicleKnock(context);return;}
     if(!this.source&&this.elapsed<buffer.duration){
-      const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+      const source=context.createBufferSource();source.buffer=buffer;source.connect(fxOutput(context));
       source.start(context.currentTime,this.elapsed);this.source=source;
     }
   }

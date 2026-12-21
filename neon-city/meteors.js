@@ -23,7 +23,7 @@ export class Meteors{
     const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),now=ctx.currentTime;
     source.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(1800,now);filter.frequency.exponentialRampToValueAtTime(80,now+duration);
     gain.gain.setValueAtTime(.35,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
-    source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
+    source.connect(filter);filter.connect(gain);gain.connect(this.audioOutput);
     source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};source.start();
   }
   rock(x,y,size){

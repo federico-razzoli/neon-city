@@ -1,3 +1,4 @@
+import {audioEnabled,audioVolume,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -145,6 +146,7 @@ async function playCabinet(name,machine){
     const reply=tryArcadeGame(machine,inventory);
     if(reply!==name){closeCabinet();notice=3.5;noticeText=reply;return;}
     game.audioContext=audioContext;
+    if(audioContext)game.audioOutput=musicOutput(audioContext);
     ping=game;document.querySelector('#game').classList.toggle('pinball',game.kind==='pinball');document.querySelector('#game').classList.toggle('byker',game.kind==='byker');document.querySelector('#game').classList.toggle('ghost',game.kind==='ghost');document.querySelector('#game').classList.toggle('punch',game.kind==='punch');document.querySelector('#game').classList.toggle('amigos',game.kind==='amigos');document.querySelector('#game').classList.toggle('bricks',game.kind==='bricks');keys.clear();canvas.focus();
   }catch(error){
     if(cabinetSession!==session)return;
@@ -738,8 +740,13 @@ function enableSound(){
 function playOuch(){
   if(!ouchBuffer||audioContext?.state!=='running')return;
   const source=audioContext.createBufferSource();
-  source.buffer=ouchBuffer;source.connect(audioContext.destination);source.start();
-  source.onended=()=>source.disconnect();
+  const gain=audioContext.createGain();
+  gain.gain.value=.35;
+  source.buffer=ouchBuffer;
+  source.connect(gain);
+  gain.connect(fxOutput(audioContext));
+  source.onended=()=>{source.disconnect();gain.disconnect();};
+  source.start();
 }
 
 let cabinetRenderer,cabinetRendererLoading,cabinetDisplaySession,threeRenderer,threeCanvas,threeRendererLoading;
@@ -991,6 +998,32 @@ start.addEventListener('click',play);pauseButton.addEventListener('click',()=>ru
 const optionsButton=document.querySelector('#options-button');
 const optionsDialog=document.querySelector('#options');
 const themeSelect=document.querySelector('#theme');
+const audioControls=['music','fx'].map(name=>{
+  const checkbox=document.getElementById(name);
+  const slider=document.getElementById(name+'-volume');
+  checkbox.addEventListener('change',()=>{slider.disabled=!checkbox.checked;});
+  return {name,checkbox,slider};
+});
+const optionsTabs=Array.from(optionsDialog.querySelectorAll('[role=tab]'));
+function selectOptionsTab(selected){
+  for(const tab of optionsTabs){
+    const active=tab===selected;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden=!active;
+  }
+}
+for(const tab of optionsTabs){
+  tab.addEventListener('click',()=>selectOptionsTab(tab));
+  tab.addEventListener('keydown',event=>{
+    const index=optionsTabs.indexOf(tab),count=optionsTabs.length;
+    const next={ArrowRight:(index+1)%count,ArrowLeft:(index+count-1)%count,Home:0,End:count-1}[event.key];
+    if(next===undefined)return;
+    event.preventDefault();
+    selectOptionsTab(optionsTabs[next]);
+    optionsTabs[next].focus();
+  });
+}
 function applyTheme(){
   document.querySelector('.scanlines').classList.toggle('crt',themeSelect.value==='CRT');
 }
@@ -1002,22 +1035,31 @@ applyTheme();
 themeSelect.addEventListener('change',applyTheme);
 document.querySelector('#apply-options').addEventListener('click',()=>{
   savedTheme=themeSelect.value;
+  for(const {name,checkbox,slider} of audioControls){
+    saveAudioSettings(name,checkbox.checked,slider.valueAsNumber);
+  }
   try{localStorage.setItem('neon-city-theme',savedTheme);}catch{/* Keep the selection for this session. */}
 });
 optionsButton.addEventListener('click',()=>{
   keys.clear();
   shiftKeys.clear();
   coverPressed=false;
+  selectOptionsTab(optionsTabs[0]);
+  for(const {name,checkbox,slider} of audioControls){
+    checkbox.checked=audioEnabled(name);
+    slider.value=audioVolume(name);
+    slider.disabled=!checkbox.checked;
+  }
   optionsDialog.showModal();
 });
 // Handle Space before focused controls can activate or consume it.
 window.addEventListener('keydown',e=>{
   if(e.code!=='Space'&&e.key!==' ')return;
+  if(optionsDialog.open)return;
   if(debugMenu?.open||(running&&!startSpaceHeld))return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if(e.repeat||running)return;
-  if(optionsDialog.open)optionsDialog.close();
   startSpaceHeld=true;
   if(start.disabled)startWhenReady=true;
   else play();

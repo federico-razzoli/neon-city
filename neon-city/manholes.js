@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -52,6 +53,6 @@ export async function playCoverGrunt(context){
   const buffer=await loadCoverGrunt(context);
   if(!buffer||context.state!=='running')return;
   const source=context.createBufferSource();source.buffer=buffer;
-  source.connect(context.destination);source.start();
+  source.connect(fxOutput(context));source.start();
   source.onended=()=>source.disconnect();
 }

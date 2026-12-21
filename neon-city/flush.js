@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -37,7 +38,7 @@ export function playFlush(context,random=Math.random){
     gain.gain.linearRampToValueAtTime(peak,now+start+rise);
     gain.gain.setValueAtTime(peak,now+start+(end-start)*.4);
     gain.gain.exponentialRampToValueAtTime(.0001,now+end);
-    source.connect(filter);filter.connect(gain);gain.connect(context.destination);
+    source.connect(filter);filter.connect(gain);gain.connect(fxOutput(context));
     source.start(now+start);source.stop(now+end+.05);
     source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
   }
@@ -51,7 +52,7 @@ export function playFlush(context,random=Math.random){
     gain.gain.setValueAtTime(0,at);
     gain.gain.linearRampToValueAtTime(.12,at+.015);
     gain.gain.exponentialRampToValueAtTime(.0001,at+.14);
-    oscillator.connect(gain);gain.connect(context.destination);
+    oscillator.connect(gain);gain.connect(fxOutput(context));
     oscillator.start(at);oscillator.stop(at+.16);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   }

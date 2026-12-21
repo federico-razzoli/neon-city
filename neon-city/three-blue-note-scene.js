@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import {withRoundPrimitives} from './three-round-primitives.js';
 import * as THREE from './vendor/three/three.module.js';
@@ -590,7 +591,7 @@ export function createBlueNoteScene({streetScene}={}){
   let spatial,playChuckle;
   const room=createThreeInteriorScene({name:'blue-note',drawRoom:withRoundPrimitives(drawRoom),createExtras({scene,camera,builder,material:roomMaterial}){
     const doraHead=createDoraHead(scene,builder,roomMaterial);
-    const cat=createCat(THREE,{scene,camera,state:catState,rotationY:.83,
+    const cat=createCat(THREE,{scene,camera,audioOutput:fxOutput,state:catState,rotationY:.83,
       position:new THREE.Vector3(shopCat.x,basementFloor+fixtureTop,-shopCat.z),refDistance:shopCat.radius+2.2});
     const street=createStorefrontStreet(scene,storefront,{streetScene});
     const geometry=new THREE.PlaneGeometry(1,1);
@@ -609,6 +610,8 @@ export function createBlueNoteScene({streetScene}={}){
       if(!chuckle){
         THREE.AudioContext.setContext(context);
         listener=new THREE.AudioListener();
+        listener.gain.disconnect();
+        listener.gain.connect(fxOutput(context));
         camera.add(listener);
         chuckle=new THREE.PositionalAudio(listener);
         chuckle.setRefDistance(1.5);

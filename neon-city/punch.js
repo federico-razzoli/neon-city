@@ -167,7 +167,7 @@ export class Punch{
       oscillator.type=type==='bell'||type==='star'?'sine':'triangle';oscillator.frequency.setValueAtTime(hz,now);
       if(type==='hit'||type==='hurt')oscillator.frequency.exponentialRampToValueAtTime(35,now+duration);
       gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(type==='bell'?.07:.11,now+.005);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-      oscillator.connect(gain);gain.connect(ac.destination);oscillator.start(now);oscillator.stop(now+duration+.01);
+      oscillator.connect(gain);gain.connect(this.audioOutput);oscillator.start(now);oscillator.stop(now+duration+.01);
       (this.voices??=new Set()).add(oscillator);
       oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();this.voices.delete(oscillator);};
     }

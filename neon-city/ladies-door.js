@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 export const LADIES_DOOR_TEXT='DANNY... IS IT YOU?';
 export const LADIES_DOOR_SECONDS=3.25;
@@ -43,7 +44,7 @@ export class LadiesDoorEvent{
     if(context?.state!=='running')return;
     if(!buffer){loadLadiesDoorVoice(context);return;}
     if(!this.source&&event.elapsed<buffer.duration){
-      const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+      const source=context.createBufferSource();source.buffer=buffer;source.connect(fxOutput(context));
       source.start(context.currentTime,event.elapsed);this.source=source;
     }
   }

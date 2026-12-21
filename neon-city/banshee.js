@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -46,7 +47,7 @@ export function playBansheeScream(context,delay=0,random=Math.random){
     const envelope=Math.min(1,t/.045,(SCREAM_SECONDS-t)/.12);
     data[i]=Math.tanh(voice*1.8+(random()*2-1)*.08)*envelope*.38;
   }
-  const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+  const source=context.createBufferSource();source.buffer=buffer;source.connect(fxOutput(context));
   source.start(context.currentTime+delay);source.onended=()=>source.disconnect();
   return source;
 }

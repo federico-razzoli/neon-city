@@ -1,3 +1,4 @@
+import {fxOutput} from './audio-options.js';
 /*
 Browser Games — standalone browser games, including Neon City.
 Copyright (C) 2026 Federico Razzoli <federico.razzoli@vettabase.com>
@@ -30,7 +31,7 @@ export function playDeskBell(context){
     gain.gain.setValueAtTime(0,now);
     gain.gain.linearRampToValueAtTime(level,now+.004);
     gain.gain.exponentialRampToValueAtTime(.0001,now+ring);
-    oscillator.connect(gain);gain.connect(context.destination);
+    oscillator.connect(gain);gain.connect(fxOutput(context));
     oscillator.start(now);oscillator.stop(now+ring+.02);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   }
