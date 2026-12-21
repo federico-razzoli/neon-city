@@ -24,6 +24,7 @@ import {createThreeRoads} from './three-roads.js';
 import {createThreeRiverWater} from './three-river-water.js';
 import {createThreeRiverWalks} from './three-river-walks.js';
 import {createThreeRiverWisps} from './three-river-wisps.js';
+import {createRobotAntenna} from './three-robot-antenna.js';
 import {createWorldScene} from './world-scene.js';
 import {createInteriorCamera,updateInteriorCamera} from './three-interior-scene.js';
 import {createCorridorSky} from './three-corridor-sky.js';
@@ -36,6 +37,7 @@ export function createThreeStreetScene({boundsVisible:exteriorVisible}={}){
   let exteriorFilter=exteriorVisible;
   exteriorVisible=(...bounds)=>!exteriorFilter||exteriorFilter(...bounds);
   const scene=new THREE.Scene(),camera=createInteriorCamera(),culling=createRenderCamera();
+  const antenna=createRobotAntenna();
   scene.fog=new THREE.Fog('#0f0a1e',22,170);
   const sky=createCorridorSky(scene),roads=createThreeRoads(scene),railings=createThreeRailings(scene),traffic=createThreeTraffic(scene),batches=new Map();
   const fingerposts=createThreeFingerposts(scene,{boundsVisible:exteriorVisible});
@@ -121,14 +123,15 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
       // The bench seat is .5 high. The chair model's thighs start at .52.
       mesh.scale.set(girth,.5/.52,1);
     },
-    drawCharacterCard({position:p,height,width,type,frame,back,variant,seated=false,iceCreamStage,iceCreamFlavour}){
+    drawCharacterCard({antennaLit,position:p,height,width,type,frame,back,variant,seated=false,iceCreamStage,iceCreamFlavour}){
       if(exteriorVisible&&!exteriorVisible(p.x-width/2,p.y,p.z-width/2,p.x+width/2,p.y+height,p.z+width/2))return;
       const depth=culling.depthAt(p.x,p.y,p.z);if(depth<.3||depth>105)return;
       let mesh=cardMeshes[cardCount];
-      const geometry=cards.geometry(type,frame,back,variant,seated);
+      const geometry=cards.geometry(type,frame,back,variant,seated,!!antennaLit);
       if(!mesh){mesh=new THREE.Mesh(geometry,cards.material);mesh.name='street-character-card';cardMeshes.push(mesh);scene.add(mesh);}
       cardCount++;mesh.visible=true;mesh.geometry=geometry;
       mesh.position.set(p.x,p.y+height/2,-p.z);mesh.scale.set(width,height,1);mesh.rotation.y=-view.position.angle;
+      if(antennaLit)antenna.show(mesh,seated);
       if(seated&&!back)benchFace=mesh;
       carriedIceCreams.draw({position:p,height,width,stage:iceCreamStage,flavour:iceCreamFlavour,angle:view.position.angle,back});
     },
@@ -178,6 +181,7 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
     renderer.compileAsync(scene,camera);removeFish();
   }
   return {scene,camera,hitsBenchFace,setBoundsVisible(filter){exteriorFilter=filter;},prepare(renderer){warmRiverShaders(renderer);},update(frame){
+    antenna.hide();
     if(cash)cash.mesh.visible=false;
     iceCreamVans.beginFrame(frame);scenery.beginFrame(frame);buildings.beginFrame(frame);cones.beginFrame(frame);flowers.beginFrame(frame);newspapers.beginFrame(frame);
     fingerposts.beginFrame(frame);retainingWalls.beginFrame(frame);manholes.beginFrame(frame);doormats.beginFrame(frame);trees.beginFrame(frame);water.beginFrame(frame);riverWalks.beginFrame();roads.beginFrame();railings.beginFrame();traffic.beginFrame();sky.update(frame);world.render(frame);
@@ -202,5 +206,5 @@ drawFingerpost:(s,boards,texture)=>fingerposts.draw(s,boards,texture),drawRetain
     const autoClear=renderer.autoClear;
     renderer.autoClear=false;
     try{renderer.render(heartOverlay,camera);}finally{renderer.autoClear=autoClear;}
-  },dispose(){heart.geometry.dispose();heart.material.dispose();cash?.dispose();cash=null;cashNote=null;iceCreamVans.dispose();scenery.dispose();buildings.dispose();cones.dispose();flowers.dispose();newspapers.dispose();carriedIceCreams.dispose();cards.dispose();cardMeshes.length=0;seatedCharacters.dispose();benchLegMeshes.length=0;fingerposts.dispose();retainingWalls.dispose();manholes.dispose();doormats.dispose();trees.dispose();riverWalks.dispose();riverWisps.dispose();water.dispose();traffic.dispose();roads.dispose();railings.dispose();sky.dispose();for(const b of batches.values()){b.geometry.dispose();b.material.dispose();b.texture?.dispose();}batches.clear();scene.clear();}};
+  },dispose(){antenna.dispose();heart.geometry.dispose();heart.material.dispose();cash?.dispose();cash=null;cashNote=null;iceCreamVans.dispose();scenery.dispose();buildings.dispose();cones.dispose();flowers.dispose();newspapers.dispose();carriedIceCreams.dispose();cards.dispose();cardMeshes.length=0;seatedCharacters.dispose();benchLegMeshes.length=0;fingerposts.dispose();retainingWalls.dispose();manholes.dispose();doormats.dispose();trees.dispose();riverWalks.dispose();riverWisps.dispose();water.dispose();traffic.dispose();roads.dispose();railings.dispose();sky.dispose();for(const b of batches.values()){b.geometry.dispose();b.material.dispose();b.texture?.dispose();}batches.clear();scene.clear();}};
 }

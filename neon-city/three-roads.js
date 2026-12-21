@@ -17,9 +17,9 @@ export function createThreeRoads(scene){
     vertices.setY(i,.075+(t>0&&t<1?BRIDGE_RISE*Math.sin(Math.PI*t):0));
   }
   vertices.needsUpdate=true;arch.computeVertexNormals();
-  const material=color=>new THREE.MeshBasicMaterial({color,toneMapped:false});
+  const material=color=>new THREE.MeshLambertMaterial({color,toneMapped:false});
   const asphalt=material('#252233'),pavement=material('#757380'),grass=material('#345841');
-  const paint=color=>new THREE.MeshBasicMaterial({color,toneMapped:false,
+  const paint=color=>new THREE.MeshLambertMaterial({color,toneMapped:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const dashes=paint('#b09485'),crossings=paint('#81798a'),bridgePaint=paint('#c4af8c');
   // A shared approach tile, measured away from the road corner toward

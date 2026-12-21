@@ -57,7 +57,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
   const visibleChunks=[];
   const streetViewDistanceSq=STREET_VIEW_DISTANCE*STREET_VIEW_DISTANCE,riverViewDistanceSq=RIVER_VIEW_DISTANCE*RIVER_VIEW_DISTANCE;
   // Keep candidate keys across frames and count a continuous absence only once.
-  let candidateX,candidateZ;
+  let candidateX,candidateZ,soundingRobot;
   const candidates=[];
   function checkMissingInView(stats){
     const {previousMisses,currentMisses}=stats;
@@ -182,7 +182,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       return;
     }
     if(renderer.drawCharacterCard){
-      renderer.drawCharacterCard({iceCreamStage:p.iceCreamStage,iceCreamFlavour:p.iceCreamFlavour,position:{x:p.x,y:(p.ground??groundHeight(p.x,p.z))+.075,z:p.z},
+      renderer.drawCharacterCard({antennaLit:p.antennaLit,iceCreamStage:p.iceCreamStage,iceCreamFlavour:p.iceCreamFlavour,position:{x:p.x,y:(p.ground??groundHeight(p.x,p.z))+.075,z:p.z},
         type:p.type,frame:p.frame,back:pedestrianShowsBack(p,player),variant:p.variant,
         height:characterHeight(p.type),width:characterHeight(p.type)*characterGirth(p.type)/2});
       return;
@@ -228,7 +228,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
     const scale=walking||seatBase!==null?height/48:.0375;
     const bottom=walking?(p.y??0):(seatBase??(1.87-32*.0375));
     if(renderer.drawCharacterCard){
-      renderer.drawCharacterCard({iceCreamStage:p.iceCreamStage,iceCreamFlavour:p.iceCreamFlavour,position:{x:p.x,y:bottom,z:p.z},
+      renderer.drawCharacterCard({antennaLit:p.antennaLit,iceCreamStage:p.iceCreamStage,iceCreamFlavour:p.iceCreamFlavour,position:{x:p.x,y:bottom,z:p.z},
         type:p.type,frame,back,variant:p.variant,seated:!walking,
         height:rows*scale,width:24*scale*characterGirth(p.type)});
       return;
@@ -363,6 +363,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       for(const p of chunk.people){
         const view=pedestrian(chunk,p,time);
         if(p.fries){view.iceCreamStage=friesStage(p.fries);view.iceCreamFlavour=p.fries.topping;}
+        view.antennaLit=p===soundingRobot;
         person(view);
       }
     }
@@ -388,6 +389,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
       pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,wallet,
       banshee,shake,steps,starfield,moon,shootingStars,skyView,hotelGuests,itemRoom,indoors}=frame);
+    soundingRobot=frame.soundingRobot;
     renderScene(frame.chunkViewStats);
   }};
 }

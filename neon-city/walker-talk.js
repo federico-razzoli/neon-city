@@ -31,7 +31,12 @@ export const talksHere=({walker,place})=>placeLines(walker.type,place).length>0;
 // way. They say their first line at once, in place of the bump notice, then
 // carry on as a pub conversation does while the player stays in their way.
 export class WalkerTalk{
-  constructor(random=Math.random){this.random=random;this.walker=null;this.place=null;this.conversation=null;this.apart=0;}
+  constructor(random=Math.random,onStart=null){this.random=random;this.onStart=onStart;this.walker=null;this.place=null;this.conversation=null;this.apart=0;}
+  start({walker,place}){
+    this.walker=walker;this.place=place;
+    this.conversation=new PassiveConversation(placeLines(walker.type,place),{random:this.random,followup:followupFor(walker.type,place)});
+    this.onStart?.(walker,this.conversation);
+  }
   // SPACE deliberately chooses a nearby speaker in the player's view.
   interact(player,people){
     const target=people.filter(person=>{
@@ -42,8 +47,7 @@ export class WalkerTalk{
     }).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
     if(!target)return null;
     if(target.walker!==this.walker||target.place!==this.place){
-      this.walker=target.walker;this.place=target.place;
-      this.conversation=new PassiveConversation(placeLines(target.walker.type,target.place),{random:this.random,followup:followupFor(target.walker.type,target.place)});
+      this.start(target);
     }
     this.apart=0;
     return this.conversation.advance();
@@ -63,8 +67,7 @@ export class WalkerTalk{
     this.apart=0;
     const {walker,place}=contact;
     if(walker!==this.walker||place!==this.place){
-      this.walker=walker;this.place=place;
-      this.conversation=new PassiveConversation(placeLines(walker.type,place),{random:this.random,followup:followupFor(walker.type,place)});
+      this.start(contact);
       this.conversation.wait=0;
     }
     return this.conversation.update(dt);

@@ -4,12 +4,12 @@ import {drawCharacter,outfit} from './sprites.js?v=bumps-1';
 
 // Resolve the original opaque rectangle layers before emitting geometry. This
 // preserves overwritten details without overlapping faces or depth offsets.
-export function characterCardRuns(type,frame,back=false,variant=0,rows=48){
+export function characterCardRuns(type,frame,back=false,variant=0,rows=48,antennaLit=false){
   const pixels=new Array(24*48);
   drawCharacter(type,frame,back,variant,(color,x,y,w,h)=>{
     for(let py=Math.max(0,y);py<Math.min(48,y+h);py++)
       for(let px=Math.max(0,x);px<Math.min(24,x+w);px++)pixels[py*24+px]=color;
-  });
+  },antennaLit);
   const runs=[];
   for(let y=0;y<rows;y++)for(let x=0;x<24;){
     const color=pixels[y*24+x];
@@ -25,13 +25,13 @@ const sharedGeometries=new Map();
 export function createThreeCharacterCards(){
   const geometries=new Map(),colors=new Map();let disposed=false;
   const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
-  function geometry(type,frame,back=false,variant=0,seated=false){
-    const rows=seated?32:48,key=`${type}:${frame}:${!!back}:${outfit(type,variant)}:${rows}`;
+  function geometry(type,frame,back=false,variant=0,seated=false,antennaLit=false){
+    const rows=seated?32:48,key=`${type}:${frame}:${!!back}:${outfit(type,variant)}:${rows}:${antennaLit}`;
     if(geometries.has(key))return geometries.get(key);
     const shared=sharedGeometries.get(key);
     if(shared){shared.users++;geometries.set(key,shared.geometry);return shared.geometry;}
     const positions=[],rgb=[];
-    for(const run of characterCardRuns(type,frame,back,variant,rows)){
+    for(const run of characterCardRuns(type,frame,back,variant,rows,antennaLit)){
       let color=colors.get(run.color);
       if(!color){color=new THREE.Color(run.color);colors.set(run.color,color);}
       const left=run.x/24-.5,right=run.end/24-.5,top=.5-run.y/rows,bottom=.5-(run.y+1)/rows;

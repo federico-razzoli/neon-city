@@ -397,12 +397,13 @@ function talkToStandingCompanion(requireFacing){
     ()=>activeCompanion===companion&&companion.visible&&companion.room===debugScene()&&!playerSeat);
   return true;
 }
-function talkToVenueCharacter(id,available,carried=inventory){
+function talkToVenueCharacter(id,available,carried=inventory,robot=null){
   whenVenueDialogueReady(()=>{
     const talk=venueDialogue()?.interactive[id];
     if(talk&&!staffTalk&&available()){
       const script=id==='bartender'?bartenderOrderScript(talk,wallet,player):talk.script;
-      talkToStaff(script,talk.label,talk.gifts,carried);
+      talkToStaff(script,talk.label,talk.gifts,carried,robot);
+      if(robot)playRobotGreeting(robot);
     }
   });
 }
@@ -485,9 +486,13 @@ function useSeat(cabSeat=null){
     eye=SEATED_EYE-.67*(1-PUB_SEATING_SCALE);
     const partner=pubPatrons[chair.tableIndex]?.[1-chair.seat];
     greet=partner!=null;
+    const robot=partner===11?`pub-seat-${chair.tableIndex}:${1-chair.seat}`:null;
+    if(robot)playRobotGreeting(robot);
     const seat=playerSeat;
     if(greet)whenVenueDialogueReady(()=>{
-      if(playerSeat===seat)pubTalk=new PassiveConversation(pubLines(partner),{followup:followupFor(partner,'pub')});
+      if(playerSeat!==seat)return;
+      pubTalk=new PassiveConversation(pubLines(partner),{followup:followupFor(partner,'pub')});
+      pubTalk.robot=robot;
     });
   }
   keys.clear();shiftKeys.clear();startSpaceHeld=true;notice=greet?2.5:0;steps=0;
@@ -518,7 +523,7 @@ function talkToHotelGuest(){
   const guest=facingTalkableHotelGuest();
   if(!guest)return false;
   const id=guest.companion?'companion':guest.type===8?'businesswoman':guest.type===7?'businessman':'robot';
-  talkToVenueCharacter(id,()=>insideHotel&&facingTalkableHotelGuest()===guest,id==='robot'?inventory:null);
+  talkToVenueCharacter(id,()=>insideHotel&&facingTalkableHotelGuest()===guest,id==='robot'?inventory:null,id==='robot'?guest:null);
   return true;
 }
 function itemRoom(){
@@ -647,9 +652,9 @@ function togglePubMenu(){
 pubMenu.addEventListener('cancel',e=>e.preventDefault());
 // Talking to the bartender, the receptionist or a hotel robot holds the room
 // still, as the drinks menu holds the street.
-function talkToStaff(script,label,gifts={},carried=inventory){
+function talkToStaff(script,label,gifts={},carried=inventory,robot=null){
   keys.clear();shiftKeys.clear();coverPressed=false;notice=0;
-  staffTalk=new StaffTalk(script,undefined,carried,gifts);talkBox.ariaLabel=label;document.querySelector('#pace').hidden=true;showStaffTalk();
+  staffTalk=new StaffTalk(script,undefined,carried,gifts);staffTalk.robot=robot;talkBox.ariaLabel=label;document.querySelector('#pace').hidden=true;showStaffTalk();
 }
 function passiveConversation(){
   if(foregroundTalk?.isPresent())return foregroundTalk.conversation;
@@ -660,11 +665,15 @@ function startFollowup(){
   if(!conversation?.followup||!conversation.ready||conversation.opened)return false;
   conversation.opened=true;
   const {script,label,gifts}=conversation.followup;
-  talkToStaff(script,label,gifts);
+  talkToStaff(script,label,gifts,inventory,conversation.robot);
   return true;
 }
 function answerStaff(choice){
+  const answering=!staffTalk.line;
   staffTalk.confirm(choice);
+  if(answering&&staffTalk.robot&&staffTalk.line&&staffTalk.chosen?.ends&&/^bye\b/i.test(staffTalk.chosen.ask)){
+    playRobotGreeting(staffTalk.robot);
+  }
   if(staffTalk.over&&staffTalk.chosen?.starts==='lisa-date'&&insidePub&&playerSeat)startLisaDate();
   moneyDisplay.textContent=wallet.balance;
   if(staffTalk.over){if(insideCafe)cafeService.endTalk();staffTalk=null;canvas.focus();}
@@ -717,7 +726,7 @@ const honkingCars=[];
 const coverAttempt=new CoverAttempt();
 const riverLook=new RiverLook();
 const riverWisps=new RiverWisps();
-const walkerTalk=new WalkerTalk(),lavatoryTalk=new WalkerTalk();
+const walkerTalk=new WalkerTalk(Math.random,onCharacterGreeting),lavatoryTalk=new WalkerTalk(Math.random,onCharacterGreeting);
 const arcadeAmbience=new ArcadeAmbience();
 const parkBirds=new ParkBirds();
 const tapWater=new TapWater();
@@ -740,6 +749,43 @@ function enableSound(){
       .then(buffer=>{ouchBuffer=buffer;})
       .catch(()=>{ouchLoading=null;});
   }catch{ /* Audio support is optional; movement must still work. */ }
+}
+let soundingRobot=null,robotSoundEnd=0;
+function onCharacterGreeting(walker,conversation){
+  if(walker.type!==11)return;
+  conversation.robot=walker;
+  playRobotGreeting(walker);
+}
+function playRobotGreeting(robot){
+  if(audioContext?.state!=='running'||!audioEnabled('fx')||!audioVolume('fx'))return;
+  const now=audioContext.currentTime;
+  soundingRobot=robot;
+  // Two rising whistles and a quick downward answer, each with a soft attack.
+  for(const [offset,length,from,to] of [[0,.08,960,1440],[.11,.13,1120,2050],[.27,.11,1580,810]]){
+    const start=now+offset,end=start+length;
+    robotSoundEnd=end;
+    const voice=audioContext.createOscillator(),gain=audioContext.createGain();
+    voice.type='triangle';
+    voice.frequency.setValueAtTime(from,start);
+    if(to<from){
+      voice.frequency.setValueAtTime(1210,start+length*.32);
+      voice.frequency.setValueAtTime(980,start+length*.54);
+      voice.frequency.setValueAtTime(to,start+length*.74);
+    }else voice.frequency.exponentialRampToValueAtTime(to,end);
+    const modulator=audioContext.createOscillator(),depth=audioContext.createGain();
+    modulator.frequency.setValueAtTime(from*.5,start);
+    modulator.frequency.exponentialRampToValueAtTime(to*.5,end);
+    depth.gain.setValueAtTime(from*.32,start);
+    depth.gain.exponentialRampToValueAtTime(20,end);
+    modulator.connect(depth);depth.connect(voice.frequency);
+    gain.gain.setValueAtTime(0,start);
+    gain.gain.linearRampToValueAtTime(.065,start+.009);
+    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    voice.connect(gain);gain.connect(fxOutput(audioContext));
+    voice.onended=()=>{modulator.disconnect();depth.disconnect();voice.disconnect();gain.disconnect();};
+    modulator.start(start);modulator.stop(end);
+    voice.start(start);voice.stop(end);
+  }
 }
 function playOuch(){
   if(!ouchBuffer||audioContext?.state!=='running')return;
@@ -909,8 +955,9 @@ function render(){
   document.querySelector('#game').classList.toggle('cafe-rear-dark',cafeRearDark);
   document.querySelector('.scanlines').classList.toggle('pub-shade',insidePub||insideLavatory||insideCubicle!=null);
   document.querySelector('.scanlines').classList.toggle('hotel-shade',insideHotel);
+  if(soundingRobot&&audioContext.currentTime>=robotSoundEnd)soundingRobot=null;
   const frame={
-    player,eye,windowView,playerSeat,running,time,audioContext,
+    soundingRobot,player,eye,windowView,playerSeat,running,time,audioContext,
     corridorStreetWall:hotelCorridor?corridorStreetWall():null,
     cafeRearDark,cafeService,insideFries,insideWineShop,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,

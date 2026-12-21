@@ -38,7 +38,7 @@ export function sprite(type,frame,back=false,variant=0){
 }
 
 // One design source for the legacy canvas renderer and native Three.js cards.
-export function drawCharacter(type,frame,back=false,variant=0,rect){
+export function drawCharacter(type,frame,back=false,variant=0,rect,antennaLit=false){
   const look=outfit(type,variant);
   const stride=[-2,0,2,0][frame],skin=type===2?'#94624e':'#e2a282';
   if(type===17){
@@ -342,7 +342,7 @@ export function drawCharacter(type,frame,back=false,variant=0,rect){
   if(type===11){
     // Old-style tin robot: boxy head, antenna, accordion arms, pincers and a wind-up key.
     const metal='#9aa0a8',dark='#6b717a',light='#c4c9cf';
-    rect('#ff5a4a',11,0,3,2);rect(dark,12,2,1,2);
+    rect(antennaLit?'#ff5940':'#ab352c',11,0,3,2);rect(dark,12,2,1,2);
     rect(metal,7,4,12,10);rect(light,7,4,12,1);rect(dark,6,7,1,4);rect(dark,19,7,1,4);
     rect(dark,10,14,6,2);rect(metal,10,15,6,1);
     rect(metal,5,16,16,16);rect(light,5,16,1,16);rect(dark,19,16,2,16);
