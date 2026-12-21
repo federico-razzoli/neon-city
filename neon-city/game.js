@@ -722,12 +722,16 @@ const arcadeAmbience=new ArcadeAmbience();
 const parkBirds=new ParkBirds();
 const tapWater=new TapWater();
 const lobbyMusic=new LobbyMusic(),pubMusic=new PubMusic(),bookshopMusic=new BookshopMusic(),blueNoteMusic=new BlueNoteMusic(),winesMusic=new WinesMusic(),cafeMusic=new CafeMusic();
+function resumeAudio(){
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context)return;
+  audioContext??=new Context();
+  if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
+  return audioContext;
+}
 function enableSound(){
   try{
-    const AudioContext=window.AudioContext||window.webkitAudioContext;
-    if(!AudioContext)return;
-    audioContext??=new AudioContext();
-    audioContext.resume().catch(()=>{});
+    if(!resumeAudio())return;
     loadCoverGrunt(audioContext);
     loadCubicleKnock(audioContext);
     ouchLoading??=fetch(new URL('./assets/ouch-short.wav',import.meta.url))
@@ -998,6 +1002,24 @@ start.addEventListener('click',play);pauseButton.addEventListener('click',()=>ru
 const optionsButton=document.querySelector('#options-button');
 const optionsDialog=document.querySelector('#options');
 const themeSelect=document.querySelector('#theme');
+function playOptionsBeep(action){
+  try{
+    const context=resumeAudio();
+    if(!context)return;
+    const tone=context.createOscillator(),gain=context.createGain();
+    const now=context.currentTime,end=now+(action==='change'?.045:.095);
+    tone.type='square';
+    tone.frequency.value=action==='cancel'?330:660;
+    if(action==='apply')tone.frequency.setValueAtTime(880,now+.045);
+    if(action==='cancel')tone.frequency.setValueAtTime(262,now+.045);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(.025,now+.004);
+    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    tone.connect(gain);gain.connect(fxOutput(context));
+    tone.onended=()=>{tone.disconnect();gain.disconnect();};
+    tone.start(now);tone.stop(end);
+  }catch{/* The settings also work without audio support. */}
+}
 const audioControls=['music','fx'].map(name=>{
   const toggle=document.getElementById(name);
   const slider=document.getElementById(name+'-volume');
@@ -1019,6 +1041,7 @@ const audioControls=['music','fx'].map(name=>{
   function changeVolume(){
     updateScale();
     setAudioSettings(name,!slider.disabled,slider.valueAsNumber*10);
+    playOptionsBeep('change');
   }
   decrease.addEventListener('click',()=>{slider.stepDown();changeVolume();});
   increase.addEventListener('click',()=>{slider.stepUp();changeVolume();});
@@ -1035,6 +1058,7 @@ const audioControls=['music','fx'].map(name=>{
   toggle.addEventListener('click',()=>{
     setEnabled(slider.disabled);
     setAudioSettings(name,!slider.disabled,audioVolume(name));
+    playOptionsBeep('change');
   });
   slider.addEventListener('input',changeVolume);
   return {name,slider,setEnabled};
@@ -1067,10 +1091,12 @@ try{
 }catch{/* Storage may be unavailable. */}
 let savedTheme=themeSelect.value;
 applyTheme();
-themeSelect.addEventListener('change',applyTheme);
+themeSelect.addEventListener('change',()=>{applyTheme();playOptionsBeep('change');});
 let originalAudio=[];
 optionsDialog.querySelector('form').addEventListener('submit',event=>{
-  if(event.submitter?.value!=='apply')return;
+  const action=event.submitter?.value;
+  if(action==='apply'||action==='cancel')playOptionsBeep(action);
+  if(action!=='apply')return;
   originalAudio=[];
   savedTheme=themeSelect.value;
   for(const {name} of audioControls)saveAudioSettings(name);
