@@ -27,7 +27,16 @@ export function drawCafeExterior(g,height,b,side){
     g.restore();
   }
   if(side===front){
+    const doorCenter=cornerHalfX+halfWidth/2;
     rect('#514653',cornerHalfX,-3,halfWidth,3);
+    rect('#82726d',doorCenter-14,-50,28,50);
+    rect('#30272c',doorCenter-12,-48,24,48);
+    for(const x of [doorCenter-11,doorCenter+1]){
+      rect('#564048',x,-46,10,45);
+      rect('#262c38',x+2,-43,6,28);
+    }
+    rect('#d3ad75',doorCenter-3,-13,1,4);
+    rect('#d3ad75',doorCenter+2,-13,1,4);
     g.translate(farHalfX,0);
     if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
     rect('#25483f',0,-50,80,50);

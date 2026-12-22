@@ -89,7 +89,7 @@ function createWindowAtlas(){
 function wallMaterial(texture,atlas,building,side){
   const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
   material.onBeforeCompile=shader=>{
-    shader.uniforms.residentialCentre={value:building.sign==='CAFE'&&side===building.j?(building.i===building.j?40:120):-100};
+    shader.uniforms.residentialCentre={value:residentialDoorAjar(building)&&side===building.j?(building.i===building.j?40:120):-100};
     shader.uniforms.windowAtlas={value:atlas};
     shader.uniforms.wallColour={value:new THREE.Color(building.color)};
     shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height*160/texture.image.width,building.seed%33)};
@@ -148,7 +148,8 @@ function drawRoof({box},kind,w,d){
 export function createThreeBuildings(scene,{boundsVisible}={}){
   const roofBuilder=createInteriorGeometryBuilder(),roofs=new Map();
   const roofMaterial=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
-  const friesFrontages=new Map(),residentialModels=new Map();
+  const friesFrontages=new Map();
+  let residentialModel=null;
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
@@ -210,14 +211,16 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           if(building.j===1)awning.rotation.y=Math.PI;
           group.add(awning);
         }
-        if(building.sign==='CAFE'){
-          const ajar=residentialDoorAjar(building),entrance=residentialEntrance(building);
-          if(!residentialModels.has(ajar))residentialModels.set(ajar,residentialDoorModel(ajar));
-          const doorModel=residentialModels.get(ajar).root.clone();
+        if(residentialDoorAjar(building)){
+          const entrance=residentialEntrance(building);
+          residentialModel??=residentialDoorModel(true);
+          const doorModel=residentialModel.root.clone();
           doorModel.position.set((entrance.x-x)/w,0,(z-entrance.z)/d);
           doorModel.rotation.y=building.j*Math.PI;
           doorModel.scale.set(1/160,1/(9*h),1/160);
           group.add(doorModel);
+        }
+        if(building.sign==='CAFE'){
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
             const door=flank?wineShopEntrance(building):cafeEntrance(building);
@@ -282,8 +285,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
       }
       friesFrontages.clear();
-      for(const model of residentialModels.values())model.dispose();
-      residentialModels.clear();
+      residentialModel?.dispose();
       friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
