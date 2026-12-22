@@ -116,9 +116,8 @@ let insideFries=false,insideWineShop=false,insideCafe=false,insideBlueNote=false
 let insideArcade=false,currentArcadeName='',insidePub=false,insideHotel=false,insideLavatory=false,insideCubicle=null,lavatoryOccupied=[],lavatoryLife=null,lavatoryTaps=[],currentHotel=null,hotelLife=null,streetPosition=null,pubPatrons=[],bartenderType=1,currentPubName='',playerSeat=null,pubLife=null,pubTalk=null;
 let windowView=null;
 let hotelStairs=null,hotelStorage=false,hotelCorridor=false,currentVenue=null;
-let ping=null,cabinetSession=null,arcadeLife=null,arcadePlayerMachine=null;
+let ping=null,cabinetSession=null,arcadeLife=null,cabinetClaim=null;
 function closeCabinet(){
-  arcadePlayerMachine=null;
   ping?.dispose?.();
   document.querySelector('#game').classList.toggle('amigos',false);
   document.querySelector('#game').classList.toggle('punch',false);
@@ -134,7 +133,7 @@ function closeCabinet(){
   keys.clear();shiftKeys.clear();
 }
 async function playCabinet(name,machine){
-  arcadePlayerMachine=machine;
+  cabinetClaim={machine,x:player.x,z:player.z};
   enableSound();
   keys.clear();shiftKeys.clear();coverPressed=false;notice=0;
   document.querySelector('#message').textContent='';document.querySelector('#pace').hidden=true;
@@ -334,7 +333,7 @@ function enterVenue(venue,wineShop=false){
   }
   else if(venue.sign==='BLUE NOTE'){blueNoteMusic.enter();Object.assign(player,blueNoteSpawn);insideBlueNote=true;}
   else if(bookshop){bookshopLife=bookshop.bookshopLife??=new BookshopLife(Math.random,bookshopBackpack);bookshopLife.enter();bookshopMusic.enter();Object.assign(player,BOOKSHOP.spawn);insideBookshop=true;}
-  else if(arcade){Object.assign(player,ARCADE.spawn);insideArcade=true;arcadeLife=new ArcadeLife();currentArcadeName=arcadeName(arcade);}
+  else if(arcade){Object.assign(player,ARCADE.spawn);insideArcade=true;cabinetClaim=null;arcadeLife=new ArcadeLife();currentArcadeName=arcadeName(arcade);}
   else{currentHotel=hotel;hotel.receptionist??=RECEPTIONISTS[Math.floor(Math.random()*RECEPTIONISTS.length)];Object.assign(player,HOTEL.spawn);insideHotel=true;hotelLife=new HotelLife(Math.random,hotel);lobbyMusic.choose(LOBBY_PIECES[Math.floor(Math.random()*LOBBY_PIECES.length)]);}
 }
 // Pub chairs, park benches, arcade bridge chairs and the toilet share one seated mode: locked
@@ -1436,7 +1435,7 @@ function handleWorldInput(k,e){
     return;
   }
   if(k===' '&&!e.repeat&&insideCubicle&&lavatoryLife?.cubicleBlackout){useDoor();return;}
-  if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
+  if(k===' '&&!e.repeat){const pickedUp=takeDroppedItem(player,city.chunks.values(),inventory,itemRoom(),itemGround());if(pickedUp){bookshopLife?.resetBookInteraction();notice=2.5;noticeText=pickedUp;return;}if(insideArcade){const machine=facingArcadeGame(player);if(machine){if(machine!==cabinetClaim?.machine&&arcadeLife?.occupied(machine)){notice=2.5;noticeText='SOMEONE IS ALREADY PLAYING THIS CABINET.';return;}const reply=tryArcadeGame(machine,inventory,false);if(reply==='PINBALL'||reply==='BYKER'||reply==='GHOST'||reply==='PUNCH'||reply==='PING'||reply==='GROG'||reply==='KONGY KONG'||reply==='AMIGOS'||reply==='METEORS'||reply==='BRICKS'||reply==='SUPER'){playCabinet(reply,machine);}else{notice=3.5;noticeText=reply;}return;}}
     if(!indoors()&&!player.riverWalk){
       const machine=facingNearest(player,Array.from(city.chunks.values()).flatMap(chunk=>chunk.newspaperMachines));
       if(machine){
@@ -1605,7 +1604,8 @@ function tick(now){
   if(blackoutAge>=5000)useDoor(true);
   ladiesDoorEvent?.update(elapsed,audioContext,Boolean(insideLavatory),Boolean(running&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!debugMenu?.open&&browserFocused&&!document.hidden));
   cubicleKnock?.update(elapsed,audioContext,Boolean(running&&insideCubicle&&!pubMenu.open&&!inventoryBox.open&&!staffTalk&&!debugMenu?.open&&browserFocused));
-  if(running&&insideArcade)arcadeLife?.update(cameraDt,player,arcadePlayerMachine,Boolean(staffTalk));
+  if(cabinetClaim&&(player.x!==cabinetClaim.x||player.z!==cabinetClaim.z||!insideArcade))cabinetClaim=null;
+  if(running&&insideArcade)arcadeLife?.update(cameraDt,player,cabinetClaim?.machine,Boolean(staffTalk));
   if(running&&ping)ping.update(ping.kind==='amigos'?elapsed:cameraDt,(ping.kind==='pinball'?(keys.has('ArrowDown')?1:0):(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0)),ping.kind==='frog'?Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')):(ping.kind==='punch'||ping.kind==='kong'||ping.kind==='meteors'||ping.kind==='byker'||ping.kind==='bricks')?(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0):0,ping.kind==='punch'?false:keys.has(' '),keys.has('ArrowLeft')||keys.has('a'),keys.has('ArrowRight')||keys.has('d'));
   if(ping?.crossed||ping?.won)keys.clear();
   if(running&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk){
