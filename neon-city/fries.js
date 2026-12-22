@@ -2,6 +2,7 @@
 import {drawFriesWindowFrame,friesWindow} from './fries-window.js';
 import {frontageDoorCenter,frontageVenue} from './takeaway-frontage.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
+import {WalkingQueue} from './walking-queue.js';
 import {menuLetters} from './fries-menu-letters.js';
 import {Box3,DoubleSide,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Sphere,Vector2,Vector3} from './vendor/three/three.module.js';
 import {acrossCounterTarget,facingClerkBehindDesk,CLERK_SIDE_REPLY} from './clerk-interaction.js';
@@ -20,7 +21,7 @@ const desk={x:0,z:3.25,w:5.7,d:.7};
 const servingPoint={x:4.8,z:4.3,radius:.34};
 const toppings=['KETCHUP','MAYO','CHEESE','BBQ'];
 const portions=[0,...toppings.map((_,index)=>1<<index)];
-const customers=[0,2,6,15,3];
+const mummyType=12;
 const doorLeft=friesDoor.x-doorWidth/2,doorRight=doorLeft+doorWidth;
 const displayWall=[doorRight,0,-.12,width-doorRight,height,.12];
 const walls=[
@@ -56,6 +57,7 @@ export class FriesShop{
     this.threshold={x:door.x+.28*door.nx,z:door.z+.28*door.nz};
     this.pavement=[];
     this.people=[];this.queue=[];
+    this.row=new WalkingQueue(new Vector2(queueX(0),queueZ),new Vector2(-1,0),queueX(0)-queueX(1),.84,.4);
     this.nextPassCheck=0;
     this.considered=new WeakSet();
   }
@@ -63,7 +65,7 @@ export class FriesShop{
     const {people}=this.chunk;
     for(let i=people.length-1;i>=0;i--){
       const walker=people[i];
-      if(!customers.includes(walker.type)||walker.crossing||walker.detour||walker.yielding||walker.riverMotion)continue;
+      if(walker.type===mummyType||walker.crossing||walker.detour||walker.yielding||walker.riverMotion)continue;
       const at=pedestrian(this.chunk,walker,time);
       const dx=at.x-this.door.x,dz=at.z-this.door.z;
       const alongside=Math.abs(dx*this.door.nz-dz*this.door.nx);
@@ -157,7 +159,16 @@ export class FriesShop{
       if(index>=0&&this.order?.customer!==player)this.queue.splice(index,1);
       this.served=false;
     }
-    else if(index<0&&!this.served&&this.queue.length<3&&Math.abs(player.x-queueX(this.queue.length))<.8)this.queue.push(player);
+    else if(!this.served){
+      // A walk-in still approaching from the door is behind a player already at the counter.
+      const ahead=this.queue.findIndex((guest,i)=>guest!==player&&guest!==this.order?.customer&&
+        (index<0||i<index)&&Math.abs(player.x-queueX(i))<.8&&
+        this.row.depth(guest)>this.row.depth(player)+.49);
+      if(ahead>=0){
+        if(index>=0)this.queue.splice(index,1);
+        this.queue.splice(ahead,0,player);
+      }else if(index<0&&this.queue.length<3&&Math.abs(player.x-queueX(this.queue.length))<.8)this.queue.push(player);
+    }
     this.prepare(dt,player);
     this.nextPassCheck-=dt;
     if(this.nextPassCheck<=0){
@@ -178,7 +189,7 @@ export class FriesShop{
         guest.frame=Math.floor(guest.walkTime*6)%4;
       }else if(guest.phase==='approach'){
         if(this.queue.length>=3){guest.phase='return';continue;}
-        if([player,...this.people].some(p=>p&&Math.hypot(p.x-friesDoor.x,p.z-.28)<.5))continue;
+        if([player,...this.people].some(p=>p&&delta.set(p.x-friesDoor.x,p.z-.28).length()<this.row.clearance))continue;
         this.pavement.splice(this.pavement.indexOf(guest),1);
         this.queue.push(guest);
         Object.assign(guest,{x:friesDoor.x,z:.28,phase:'enter'});this.people.push(guest);
@@ -200,9 +211,12 @@ export class FriesShop{
       if(guest.phase==='depart'){x=servingPoint.x+.75;z=.85;}
       if(guest.phase==='exit'){x=friesDoor.x;z=.28;}
       delta.set(x-guest.x,z-guest.z);
+      const liningUp=guest.phase==='queue'||guest.phase==='enter';
+      if(guest.phase==='queue')this.row.offsetToPlace(delta,guest,place,this.queue[place-1]);
       const distance=delta.length();
+      if(liningUp)this.row.step(guest,delta,dt,guest.walker.speed,[player,...this.people]);
       if(distance>.06){
-        delta.multiplyScalar(Math.min(1,dt*guest.walker.speed/distance));
+        if(!liningUp)delta.multiplyScalar(Math.min(1,dt*guest.walker.speed/distance));
         const oldX=guest.x,oldZ=guest.z;
         this.move(guest,delta.x,delta.y,player);
         if(guest.x!==oldX||guest.z!==oldZ){
