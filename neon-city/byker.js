@@ -16,6 +16,7 @@ export class Byker{
     this.combo=0;this.bestCombo=0;this.nearMisses=0;this.invulnerable=0;this.crash=0;this.elapsed=0;
     this.message='COL DU SOLEIL';this.messageTime=4;this.obstacles=[];this.nextTraffic=110;
     this.oil=[];this.nextOil=this.length+160;this.slide=0;
+    this.peels=[];this.nextPeel=3*this.length+80;this.skidTime=0;
     this.intro=true;this.introTime=0;
     this.populate();
   }
@@ -30,6 +31,11 @@ export class Byker{
   elevation(z){return Math.sin(z/420+this.phase)*7+Math.sin(z/170)*1.5;}
   curve(z){return -Math.sin(z/310+this.phase)*75/310**2-Math.sin(z/780+this.phase)*130/780**2;}
   populate(){
+    while(this.nextPeel<this.distance+FAR){
+      this.peels.push({z:this.nextPeel,x:(this.random()-.5)*5.6});
+      this.nextPeel+=300+this.random()*400;
+    }
+    if(this.peels.length&&this.peels[0].z<this.distance)this.peels.shift();
     while(this.nextOil<this.distance+FAR){
       this.oil.push({z:this.nextOil,x:(this.random()-.5)*4,length:13+this.random()*8,width:.9+this.random()*.5});
       this.nextOil+=440+this.random()*420;
@@ -45,7 +51,7 @@ export class Byker{
   }
   hit(reason){
     if(this.invulnerable>0||this.over)return;
-    this.lives--;this.combo=0;this.speed*=.32;this.slide=0;this.crash=.65;this.invulnerable=2.5;
+    this.lives--;this.combo=0;this.speed*=.32;this.slide=0;this.skidTime=0;this.crash=.65;this.invulnerable=2.5;
     this.message=reason;this.messageTime=2;
     if(this.lives<=0){this.over=true;this.reason='BIKE WRECKED';}
   }
@@ -72,7 +78,16 @@ export class Byker{
     const onOil=stain&&Math.abs(this.x-stain.x)<oilWidth(stain,this.distance);
     const slideTarget=onOil?this.lean*this.speed*.18:0;
     this.slide=mix(this.slide,slideTarget,1-Math.exp(-dt*(onOil?13:5)));
-    this.x+=(this.lean*(1.8+this.speed*.045)+this.slide-this.curve(this.distance)*this.speed**2*.65)*dt;
+    const previousX=this.x;
+    const skid=this.skidTime>0?Math.sin((1-this.skidTime)*Math.PI*3)*this.skidTime*7:0;
+    this.skidTime=Math.max(0,this.skidTime-dt);
+    this.x+=(this.lean*(1.8+this.speed*.045)+this.slide+skid-this.curve(this.distance)*this.speed**2*.65)*dt;
+    const peel=this.peels[0],travel=this.speed*dt;
+    if(peel&&travel>0&&peel.z<=this.distance+travel){
+      const crossingX=mix(previousX,this.x,(peel.z-this.distance)/travel);
+      if(Math.abs(crossingX-peel.x)<=.5)this.skidTime=1;
+      this.peels.shift();
+    }
     if(Math.abs(this.x)>HALF-.35){
       this.hit('GUARDRAIL');this.x=Math.sign(this.x)*(HALF-.4);
     }
@@ -207,6 +222,11 @@ export class Byker{
         }
         poly('#19212a',[...leftEdge,...rightEdge.reverse()]);
       }
+      for(const peel of this.peels){
+        if(peel.z<this.distance+b.dz||peel.z>=z)continue;
+        const point=this.project(peel.z),s=point.s,x=point.x+peel.x*s,y=point.y;
+        this.drawPeel(ctx,x,y,s,peel.z);
+      }
       const fog=clamp((a.dz-180)/1200,0,.7);if(fog>0)poly(`rgba(177,180,163,${fog})`,[[0,p.y],[640,p.y],[640,q.y+1],[0,q.y+1]]);
       // Fixed-spaced posts, roadside trees and reflective turn chevrons.
       if(Math.floor(z/16)!==Math.floor((this.distance+b.dz)/16)){
@@ -240,6 +260,24 @@ export class Byker{
     else this.drawCockpit(ctx,poly,line,ellipse);
     ctx.restore();
     if(!this.intro)this.drawHud(ctx);
+  }
+  drawPeel(ctx,x,y,scale,seed){
+    ctx.save();ctx.translate(x,y);ctx.scale(scale*(hash(seed)<.5?-1:1),scale);
+    ctx.fillStyle='#19181188';ctx.beginPath();ctx.ellipse(0,.006,.37,.035,0,0,2*Math.PI);ctx.fill();
+    // Each strip shows a pale inner fold above a darker outer skin.
+    for(const [spread,depth,curl] of [[-.7,-.065,.08],[1,0,.105],[-.85,.04,.045]]){
+      ctx.save();ctx.scale(spread,1);ctx.fillStyle='#c69732';ctx.beginPath();
+      ctx.moveTo(-.025,-.12);ctx.bezierCurveTo(.09,-.07,.20,depth+.09,.43,depth-curl);
+      ctx.bezierCurveTo(.34,depth+.09,.19,depth+.07,.10,depth+.025);
+      ctx.quadraticCurveTo(.025,-.015,-.025,-.12);ctx.fill();
+      ctx.fillStyle='#efda94';ctx.beginPath();ctx.moveTo(0,-.105);
+      ctx.quadraticCurveTo(.23,depth+.105,.40,depth-curl*.65);
+      ctx.quadraticCurveTo(.21,depth+.06,0,-.105);ctx.fill();ctx.restore();
+    }
+    ctx.lineCap='round';ctx.strokeStyle='#dfb547';ctx.lineWidth=.052;ctx.beginPath();
+    ctx.moveTo(0,-.075);ctx.quadraticCurveTo(-.032,-.14,.018,-.20);ctx.stroke();
+    ctx.fillStyle='#684a2e';ctx.beginPath();ctx.ellipse(.018,-.20,.026,.014,-.6,0,2*Math.PI);ctx.fill();
+    ctx.restore();
   }
   drawIntro(ctx,ellipse){
     const pose=this.introPose(),sprite=this.introSprite,size=190*pose.scale;
