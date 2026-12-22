@@ -645,7 +645,7 @@ export class City {
       const storefrontPixels=isCafe?50:65;
       const h=(storefrontPixels+upperFloors*(15+11)+5.5)/9;
       const building={x:x*BLOCK+14+i*18, z:z*BLOCK+14+j*18, w:18, d:18, h, color, sign, neon:neon[Math.floor(r()*neon.length)], seed:Math.floor(r()*10000), i, j};
-      if(sign==='HOTEL')building.upperFloors=upperFloors;
+      if(sign==='HOTEL'||isCafe)building.upperFloors=upperFloors;
       buildings.push(building);
     }
     // Jitter separated slots so new pedestrians never spawn inside each other.

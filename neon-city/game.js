@@ -35,6 +35,8 @@ import {NATIVE_VIEW} from './render-camera.js';
 import {supportsRenderer} from './renderer-support.js';
 import {startPhase,endPhase,profilePhase} from './render-profile.js';
 import {createDebugMenu,DEBUG_MODE,DEBUG_RIVERSIDE_SPAWN} from './debug-menu.js';
+import {residentialDoorAjar,residentialEntrance} from './residential-entrance.js';
+import {hallDoor,hallSpawn,residentialFloor} from './residential-hall.js';
 import {entranceWall} from './entrances.js';
 import {loadCabinetGame} from './cabinet-loader.js?v=kong-ladders-7';
 import {loadCabinetDisplay} from './cabinet-display-loader.js';
@@ -113,7 +115,7 @@ showPubPrices(pubMenu.querySelector('dl'));
 const bookshopBackpack={seen:false,taken:false,returned:false};
 let cafeService;
 const unattendedCafes=new Map();
-let insideFries=false,insideWineShop=false,insideCafe=false,insideBlueNote=false,insideBookshop=false,bookshopLife=null;
+let insideResidential=false,insideFries=false,insideWineShop=false,insideCafe=false,insideBlueNote=false,insideBookshop=false,bookshopLife=null;
 let insideArcade=false,currentArcadeName='',insidePub=false,insideHotel=false,insideLavatory=false,insideCubicle=null,lavatoryOccupied=[],lavatoryLife=null,lavatoryTaps=[],currentHotel=null,hotelLife=null,streetPosition=null,pubPatrons=[],bartenderType=1,currentPubName='',playerSeat=null,pubLife=null,pubTalk=null;
 let windowView=null;
 let hotelStairs=null,hotelStorage=false,hotelCorridor=false,currentVenue=null;
@@ -157,7 +159,7 @@ async function playCabinet(name,machine){
 }
 let activeCompanion=null,banshee=null,bansheeMisses=0,staffTalk=null,cubicleKnock=null,ladiesDoorEvent=null;
 const pubBuildings=()=>[...city.chunks.values()].flatMap(chunk=>chunk.buildings);
-const indoors=()=>insideFries||insideWineShop||insideCafe||insideBlueNote||insideBookshop||insideArcade||insidePub||insideHotel||insideLavatory||insideCubicle!=null;
+const indoors=()=>insideResidential||insideFries||insideWineShop||insideCafe||insideBlueNote||insideBookshop||insideArcade||insidePub||insideHotel||insideLavatory||insideCubicle!=null;
 // Space at a pub or hotel door goes in or, from inside, back out to the street.
 // The pub's TOILET door leads to its lavatory, where a free cubicle opens.
 function bookshopSpatial(){return threeRenderer?.bookshopSpatial;}
@@ -251,7 +253,7 @@ function useDoor(forceCubicleExit=false){
   }else if(insideCafe&&useCafeStaffDoor(player)){
     return true;
   }else if(indoors()){
-    if(!(insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
+    if(!(insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,hallDoor.halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
     if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
@@ -260,7 +262,7 @@ function useDoor(forceCubicleExit=false){
     if(insideCafe&&(cafeSignClosed(currentVenue)||cafeService.encounter||cafeService.afterOfficeLine!=null))unattendedCafes.set(itemRoom(),cafeService);
     if(insideFries){currentVenue.friesShop.leave(player);moneyDisplay.textContent=wallet.balance;}
     exitVenueDialogue();
-    Object.assign(player,streetPosition);insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
+    delete player.hallHeight;Object.assign(player,streetPosition);insideResidential=insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
     lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   }else{
     const buildings=pubBuildings();
@@ -270,8 +272,20 @@ function useDoor(forceCubicleExit=false){
     const blueNote=!pub&&!hotel&&!arcade&&!bookshop&&facingBlueNoteDoor(player,buildings);
     const venue=pub||hotel||arcade||bookshop||blueNote||facingCafeDoor(player,buildings);
     const wineShop=!venue&&facingWineShopDoor(player,buildings);
-    if(!venue&&!wineShop)return false;
-    enterVenue(venue||wineShop,!!wineShop);
+    if(venue||wineShop)enterVenue(venue||wineShop,!!wineShop);
+    else{
+      const building=buildings.find(b=>{
+        if(!residentialDoorAjar(b))return false;
+        const door=residentialEntrance(b);
+        return (player.z-door.z)*door.nz>0&&doorwayTarget(player,door,door.halfWidth);
+      });
+      if(!building)return false;
+      currentVenue=building;
+      streetPosition={...player,angle:player.angle+Math.PI};
+      delete streetPosition.fries;delete streetPosition.iceCream;
+      Object.assign(player,hallSpawn,{hallHeight:0});
+      insideResidential=true;
+    }
   }
   const room=debugScene();
   if(activeCompanion&&room!==previousRoom){
@@ -530,12 +544,13 @@ function talkToHotelGuest(){
 }
 function itemRoom(){
   if(!indoors())return 'street';
-  const room=insideFries?'fries':insideWineShop?'wines':insideCafe?'cafe':insideBlueNote?'blue-note':insideCubicle?`cubicle:${insideCubicle.x},${insideCubicle.z}`:insideLavatory?'lavatory':insidePub?'pub':insideArcade?'arcade':insideBookshop?'bookshop':hotelStorage?'hotel-storage':hotelCorridor?`hotel-corridor:${hotelStairs.floor}`:hotelStairs?'hotel-stairs':'hotel';
+  const room=insideResidential?`residential:${residentialFloor(player)}`:insideFries?'fries':insideWineShop?'wines':insideCafe?'cafe':insideBlueNote?'blue-note':insideCubicle?`cubicle:${insideCubicle.x},${insideCubicle.z}`:insideLavatory?'lavatory':insidePub?'pub':insideArcade?'arcade':insideBookshop?'bookshop':hotelStorage?'hotel-storage':hotelCorridor?`hotel-corridor:${hotelStairs.floor}`:hotelStairs?'hotel-stairs':'hotel';
   return `${currentVenue.x},${currentVenue.z}:${room}`;
 }
 // Where something dropped here comes to rest, and the height it rests at.
 function dropSpot(){
   if(!indoors())return {x:player.x,z:player.z,ground:streetFloorHeight(city,player)+.085};
+  if(insideResidential)return {x:player.x,z:player.z,ground:player.hallHeight};
   if(insideBlueNote)return {x:player.x,z:player.z,ground:blueNoteFloor(player)};
   if(hotelCorridor)return {x:player.x,z:player.z,ground:.015};
   if(insideHotel&&!hotelStorage)return hotelStairs?stairwellDropSpot(player,hotelStairs):hotelDropSpot(player);
@@ -912,7 +927,7 @@ function debugLisa(){
   return follower;
 }
 // Debug spawns have no previous doorway. Use the room entrance for their departure.
-const companionRooms={fries:{spawn:friesSpawn},wines:{spawn:wineShopSpawn},cafe:CAFE,'blue-note':{spawn:blueNoteSpawn},hotel:HOTEL,stairs:HOTEL_STAIRWELL,corridor:HOTEL_CORRIDOR,
+const companionRooms={residential:{spawn:hallSpawn},fries:{spawn:friesSpawn},wines:{spawn:wineShopSpawn},cafe:CAFE,'blue-note':{spawn:blueNoteSpawn},hotel:HOTEL,stairs:HOTEL_STAIRWELL,corridor:HOTEL_CORRIDOR,
   storage:HOTEL_STORAGE,lavatory:LAVATORY,cubicle:CUBICLE,bookshop:BOOKSHOP,arcade:ARCADE};
 function hotelActorHeight(actor,room){
   if(room==='stairs')return stairwellHeight(actor,actor===player?hotelStairs:actor.stairs);
@@ -943,6 +958,7 @@ function moveIndoorCompanion(actor,dx,dz){
       break;
     case 'lavatory': washroomSpatial('lavatory').move(actor,dx,dz,lavatoryLife?.walker);break;
     case 'cubicle': washroomSpatial('cubicle').move(actor,dx,dz);break;
+    case 'residential': threeRenderer?.residentialHall?.move(actor,dx,dz);actor.ground=actor.y=actor.hallHeight??0;break;
     case 'fries': currentVenue.friesShop.move(actor,dx,dz,player);break;
     case 'wines': threeRenderer?.wineShopSpatial?.move(actor,dx,dz);break;
     case 'cafe': cafeSpatial.move(actor,dx,dz,cafeService?.bartender,currentVenue);break;
@@ -975,7 +991,7 @@ function render(){
   document.querySelector('#game').classList.toggle('amigos-pointer',Boolean(ping?.kind==='amigos'&&ping.pointerColor&&ping.pointerVisible&&!ping.over));
   if(ping){if(cabinetRenderer){selectRenderSurface(false);cabinetRenderer.draw(ping,running,!overlay.hidden);}return;}
   if(!indoors())eye=playerSeat?.cabVan?playerSeat.eye+(playerSeat.slide?.lift??0):(playerSeat?SEATED_EYE:1.65)+(player.riverFall?.height??streetFloorHeight(city,player));
-  else if(!playerSeat)eye=1.65+(insideBlueNote?blueNoteFloor(player):insideHotel&&!hotelStorage&&!hotelCorridor?(hotelStairs?stairwellHeight(player,hotelStairs):hotelFloorHeight(player.x,player.z)):0);
+  else if(!playerSeat)eye=1.65+(insideResidential?player.hallHeight:insideBlueNote?blueNoteFloor(player):insideHotel&&!hotelStorage&&!hotelCorridor?(hotelStairs?stairwellHeight(player,hotelStairs):hotelFloorHeight(player.x,player.z)):0);
   const cafeRearDark=insideCafe&&cafeService.encounter!=='heart'&&player.z>CAFE.depth&&
     currentVenue.cafeLights?.office===false&&currentVenue.cafeLights?.toilet===false;
   document.querySelector('#game').classList.toggle('cafe-rear-dark',cafeRearDark);
@@ -985,7 +1001,7 @@ function render(){
   const frame={
     soundingCharacter,player,eye,windowView,playerSeat,running,time,audioContext,
     corridorStreetWall:hotelCorridor?corridorStreetWall():null,
-    cafeRearDark,cafeService,insideFries,insideWineShop,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
+    cafeRearDark,cafeService,insideResidential,insideFries,insideWineShop,insideCafe,insideBlueNote,insideBookshop,bookshopLife,insideArcade,arcadeLife,
     insideHotel,hotelCorridor,hotelStairs,hotelStorage,currentHotel,
     insideCubicle,insideLavatory,insidePub,lavatoryOccupied,lavatoryTaps,lavatoryLife,
     pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,honkingCars,wallet,
@@ -999,7 +1015,7 @@ function render(){
   if(threeRenderer)profilePhase('neon:three:frame',()=>threeRenderer.render(frame));
 }
 // Debug travel shares venue initialization with ordinary door entry.
-function debugScene(){return insideFries?'fries':insideWineShop?'wines':insideCafe?'cafe':insideBlueNote?'blue-note':insideBookshop?'bookshop':insideArcade?'arcade':insideHotel?(hotelStorage?'storage':hotelCorridor?'corridor':hotelStairs?'stairs':'hotel'):insideCubicle?'cubicle':insideLavatory?'lavatory':insidePub?'pub':'street';}
+function debugScene(){return insideResidential?'residential':insideFries?'fries':insideWineShop?'wines':insideCafe?'cafe':insideBlueNote?'blue-note':insideBookshop?'bookshop':insideArcade?'arcade':insideHotel?(hotelStorage?'storage':hotelCorridor?'corridor':hotelStairs?'stairs':'hotel'):insideCubicle?'cubicle':insideLavatory?'lavatory':insidePub?'pub':'street';}
 async function debugTravel(id,park){
   if(id===debugScene()||id==='initial'&&!indoors()&&player.x===START.x&&player.z===START.z)return;
   ladiesDoorEvent?.cancel();
@@ -1016,7 +1032,7 @@ async function debugTravel(id,park){
   if(playerSeat?.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
   exitVenueDialogue();
   playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;
-  insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
+  delete player.hallHeight;insideResidential=insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
   lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   if(venue){
     const flank=venue.sign==='CAFE'&&frontageVenue(venue,true)===id.toUpperCase();
@@ -1445,6 +1461,7 @@ function handleWorldInput(k,e){
         return;
       }
     }
+    if(insideResidential){useDoor();return;}
     if(insideFries){
       if(useDoor())return;
       const target=currentVenue.friesShop.clerkTarget(player);
@@ -1713,6 +1730,11 @@ function tick(now){
       }
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
+    }else if(insideResidential){
+      threeRenderer?.residentialHall?.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,
+        (Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
+      document.querySelector('#message').textContent=notice?noticeText:'';
+      document.querySelector('#location').textContent='FLATS';
     }else if(insideFries){
       const shop=currentVenue.friesShop;
       if(shop.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,player))showClerkBump();
