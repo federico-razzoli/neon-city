@@ -87,6 +87,7 @@ import {getLavatorySpatial} from './three-lavatory-spatial.js';
 import {playFlush} from './flush.js?v=toilet-2';
 import {TapWater} from './water.js?v=taps-1';
 import {LobbyMusic,LOBBY_MUSIC,LOBBY_PIECES} from './lobby-music.js?v=visit-buffer-1';
+import {FriesMusic} from './fries-music.js';
 import {CafeMusic} from './cafe-music.js';
 import {WinesMusic} from './wines-music.js';
 import {BlueNoteMusic} from './blue-note-music.js';
@@ -260,7 +261,7 @@ function useDoor(forceCubicleExit=false){
     if(insideFries){currentVenue.friesShop.leave(player);moneyDisplay.textContent=wallet.balance;}
     exitVenueDialogue();
     Object.assign(player,streetPosition);insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insidePub=insideHotel=false;
-    lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);
+    lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   }else{
     const buildings=pubBuildings();
     const pub=facingPubDoor(player,buildings),hotel=!pub&&facingHotelDoor(player,buildings);
@@ -322,7 +323,7 @@ function enterVenue(venue,wineShop=false){
     Object.assign(player,PUB.spawn);insidePub=true;
   }
   // Each hotel keeps the receptionist first seen on duty there.
-  else if(shop==='FRIES'){friesShopFor(venue);Object.assign(player,friesSpawn);insideFries=true;}
+  else if(shop==='FRIES'){friesShopFor(venue);friesMusic.enter();Object.assign(player,friesSpawn);insideFries=true;}
   else if(wineShop){winesMusic.enter();Object.assign(player,wineShopSpawn);insideWineShop=true;}
   else if(venue.sign==='CAFE'){
     cafeMusic.enter();Object.assign(player,CAFE.spawn);insideCafe=true;
@@ -731,7 +732,7 @@ const walkerTalk=new WalkerTalk(Math.random,onCharacterGreeting),lavatoryTalk=ne
 const arcadeAmbience=new ArcadeAmbience();
 const parkBirds=new ParkBirds();
 const tapWater=new TapWater();
-const lobbyMusic=new LobbyMusic(),pubMusic=new PubMusic(),bookshopMusic=new BookshopMusic(),blueNoteMusic=new BlueNoteMusic(),winesMusic=new WinesMusic(),cafeMusic=new CafeMusic();
+const lobbyMusic=new LobbyMusic(),pubMusic=new PubMusic(),bookshopMusic=new BookshopMusic(),blueNoteMusic=new BlueNoteMusic(),winesMusic=new WinesMusic(),cafeMusic=new CafeMusic(),friesMusic=new FriesMusic();
 function resumeAudio(){
   const Context=window.AudioContext||window.webkitAudioContext;
   if(!Context)return;
@@ -1016,7 +1017,7 @@ async function debugTravel(id,park){
   exitVenueDialogue();
   playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;
   insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
-  lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);
+  lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   if(venue){
     const flank=venue.sign==='CAFE'&&frontageVenue(venue,true)===id.toUpperCase();
     const wall=flank?wineShopEntrance(venue):venue.sign==='CAFE'?cafeEntrance(venue):entranceWall(venue);
@@ -1523,7 +1524,7 @@ function syncShift(e){
   if(e.shiftKey||shiftKeys.size)keys.add('Shift');else keys.delete('Shift');
 }
 window.addEventListener('keyup',e=>{if(e.code==='Space'||e.key===' '||e.key==='Enter')startSpaceHeld=false;keys.delete(e.code==='Space'||e.key==='Enter'?' ':e.key.length===1?e.key.toLowerCase():e.key);if(running&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk)syncShift(e);});
-function muteBackgroundMusic(){lobbyMusic.mute();pubMusic.mute();bookshopMusic.mute();blueNoteMusic.mute();winesMusic.mute();cafeMusic.mute();}
+function muteBackgroundMusic(){lobbyMusic.mute();pubMusic.mute();bookshopMusic.mute();blueNoteMusic.mute();winesMusic.mute();cafeMusic.mute();friesMusic.mute();}
 window.addEventListener('blur',()=>{browserFocused=false;muteBackgroundMusic();if(running)pause();});
 window.addEventListener('focus',()=>{browserFocused=true;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){muteBackgroundMusic();if(running)pause();}});
@@ -1866,6 +1867,7 @@ function tick(now){
   // pub, heard faintly from the lavatory but not from inside a cubicle.
   if(running&&browserFocused&&!document.hidden){
     if(insideCafe)cafeMusic.updateRoom(audioContext,player.z,CAFE.depth);
+    friesMusic.update(audioContext,insideFries?.48:0);
     winesMusic.update(audioContext,insideWineShop?.48:0);
     blueNoteMusic.update(audioContext,insideBlueNote?.48:0);
     bookshopMusic.update(audioContext,insideBookshop?.36:0);
