@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,Plane,PlaneGeometry} from './vendor/three/three.module.js';
+import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,InstancedMesh,Mesh,MeshBasicMaterial,Plane,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
 import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
@@ -64,6 +64,44 @@ export function drawResidentialStreetHut(box,wallColor){
     w*scale,h*scale,d*scale,...colors);
   drawRoofHut(placed,placed,wallColor);
   drawRoofDoor((x,y,z,...args)=>placed(hingeX+x,y,hutBack+z,...args));
+}
+
+const flatOpening=3.5/scale-.11,trim='#584d49';
+function drawHallDoor(box,kind){
+  const lift=kind==='lift',w=lift?1.62:2*doorHalfWidth,wood='#754f40';
+  function panel(a,b,w,h,relief,color,thickness=.025){
+    box(a,b,-relief-thickness,w,h,thickness,color);
+  }
+  const opening=kind==='flat'?flatOpening:2.24;
+  panel(-w/2-.08,0,.08,opening+.11,.012,trim);
+  panel(w/2,0,.08,opening+.11,.012,trim);
+  panel(-w/2,opening,w,.11,.012,trim);
+  if(kind==='yard'){
+    panel(-w/2,0,w,1.33,.043,wood);
+    panel(-w/2,1.82,w,.42,.043,wood);
+    for(const edge of [-w/2,.19])panel(edge,1.33,w/2-.19,.49,.043,wood);
+  }else if(kind==='flat'){
+    panel(-w/2,0,w,opening,.012,wood,.056);
+  }else panel(-w/2,.015,w,opening,.043,'#838b8c');
+  if(lift){
+    panel(-.012,.02,.024,2.22,.075,'#42494a');
+    panel(-w/2-.26,1,.13,.23,.04,'#595d60');
+    panel(-w/2-.22,1.08,.05,.05,.073,'#ead99e');
+  }else{
+    const handleCenterY=.96+.045/2;
+    if(kind==='flat'){
+      const bellCenter=w/2+.17;
+      panel(bellCenter-.026,handleCenterY-.0425,.052,.085,0,'#625a52',.002);
+      const buttonSize=.04/scale;
+      panel(bellCenter-buttonSize/2,handleCenterY-buttonSize/2,buttonSize,buttonSize,.002,'#e3d8bb',.001);
+      panel(-.19,.65,.38,.09,.074,'#92784f');
+      panel(-.165,.667,.33,.058,.080,'#c7aa76');
+      panel(-.165,.667,.33,.009,.084,'#806644');
+    }
+    const handleWidth=.14;
+    const handleX=.29;
+    panel(handleX,.96,handleWidth,.045,.084,'#d3b780');
+  }
 }
 
 export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scale));
@@ -149,8 +187,76 @@ export function createResidentialHall(building,streetScene){
       }
     }
   }
+  const railWidth=.05/scale,railDepth=.045/scale,railHeight=1.35/scale-railDepth;
+  const picketWidth=.0375/scale,picketCount=2*(1+Math.ceil((steps-1)/3));
+  const railColor='#62514a';
+  const stairSide='#69635e';
+  function drawFlights({box,primitive},groundFloor){
+    // A single extruded tread-and-riser profile per flight has no internal box faces.
+    // Size the guard relative to the walking actor.
+    for(const ascending of [true,false]){
+      const z=ascending?near:middle+.035;
+      const height=i=>ascending?(i+1)*riser:rise-i*riser;
+      const profile=new Shape();
+      const enclosed=groundFloor&&ascending;
+      profile.moveTo(0,enclosed?0:height(0)-.22);
+      for(let i=0;i<steps;i++){
+        const h=height(i);
+        profile.lineTo(i*tread,h);profile.lineTo((i+1)*tread,h);
+      }
+      // The scaled flight is not an integer number of treads. The
+      // landing takes the remaining length and small change in elevation.
+      box(width+flightRun,rise/2+(ascending?0:landingLip)-.12,z,
+        run-flightRun,.12,flightWidth,'#584d49','#827a72');
+      if(enclosed){
+        const lipX=width+flightRun;
+        box(lipX,0,z,run-flightRun,rise/2-.12,flightWidth,stairSide);
+      }
+      profile.lineTo(flightRun,enclosed?0:height(steps-1)-.22);profile.closePath();
+      const flight=new ExtrudeGeometry(profile,{depth:flightWidth,bevelEnabled:false});
+      primitive(flight,new Matrix4().makeTranslation(width,0,z),stairSide,'#ada59a');
+      flight.dispose();
+
+      // Each flight carries its own handrail along the open edge.
+      const railZ=ascending?z+flightWidth-railWidth:z;
+      const railY=x=>(ascending?x*pitch:rise-x*pitch)+railHeight;
+      const handrail=new Shape();
+      handrail.moveTo(0,railY(0));
+      handrail.lineTo(run,railY(run));
+      handrail.lineTo(run,railY(run)+railDepth);
+      handrail.lineTo(0,railY(0)+railDepth);
+      handrail.closePath();
+      const rail=new ExtrudeGeometry(handrail,{depth:railWidth,bevelEnabled:false});
+      primitive(rail,new Matrix4().makeTranslation(width,0,railZ),railColor);
+      rail.dispose();
+      for(let i=0;i<picketCount;i++){
+        const x=tread/2+i*(flightRun-tread)/(picketCount-1);
+        const base=height(Math.floor(x/tread));
+        box(width+x-picketWidth/2,base,railZ+(railWidth-picketWidth)/2,
+          picketWidth,railY(x)-base+railDepth/2,picketWidth,'#575453');
+      }
+    }
+  }
+  const doorPlacements={flat:[],lift:[]};
   const room=createThreeInteriorScene({name:'residential',viewport:CLOSE_WALL_VIEW,background:'#24253e',actorsFor:()=>[],createExtras({scene,room,builder,material}){
     room.scale.setScalar(scale);
+    const doorInstances=[];
+    for(const [kind,placements] of Object.entries(doorPlacements)){
+      if(!placements.length)continue;
+      const geometry=builder.build(({box})=>drawHallDoor(box,kind));
+      const mesh=new InstancedMesh(geometry,material,placements.length);
+      placements.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+      room.add(mesh);
+      doorInstances.push(mesh);
+    }
+    let upperFlights;
+    if(top>0){
+      const geometry=builder.build(parts=>drawFlights(parts,false));
+      upperFlights=new InstancedMesh(geometry,material,top);
+      const placement=new Matrix4();
+      for(let floor=1;floor<=top;floor++)upperFlights.setMatrixAt(floor-1,placement.makeTranslation(0,floor*rise,0));
+      room.add(upperFlights);
+    }
     doorMesh=new Mesh(builder.build(({box})=>drawRoofDoor(box)),material);
     doorMesh.position.set(hingeX,roofY,-hutBack);
     room.add(doorMesh);
@@ -209,7 +315,9 @@ export function createResidentialHall(building,streetScene){
       if(clipped===onRoof)return;
       clipped=onRoof;
       for(const mat of hallMaterials)mat.clippingPlanes=onRoof?lotPlanes:null;
-    },dispose(){windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
+    },dispose(){
+      for(const mesh of doorInstances){mesh.geometry.dispose();mesh.dispose();}
+      upperFlights?.geometry.dispose();upperFlights?.dispose();windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
   },drawRoom({box,primitive}){
     function solid(collection,x,y,z,w,h,d,...colors){
       collection.push(new Box3(new Vector3(x,y,z),new Vector3(x+w,y+h,z+d)));
@@ -217,19 +325,8 @@ export function createResidentialHall(building,streetScene){
     }
     const floorSlab=(...args)=>solid(floors,...args);
     const wall=(...args)=>solid(walls,...args);
-    const plaster='#b8b0a1',trim='#584d49',wood='#754f40',tile='#827a72';
-    const stairSide='#69635e';
-    const flatOpening=3.5/scale-.11;
-    // Door details are drawn in wall-local coordinates, facing into the hall.
+    const plaster='#b8b0a1',tile='#827a72';
     function door(wall,along,y,kind){
-      function panel(a,b,w,h,relief,color,thickness=.025){
-        const u=along+a;
-        if(wall==='left')box(relief,y+b,u,thickness,h,w,color);
-        if(wall==='right')box(width-relief-thickness,y+b,u,thickness,h,w,color);
-        if(wall==='front')box(u,y+b,relief,w,h,thickness,color);
-        if(wall==='back')box(u,y+b,depth-relief-thickness,w,h,thickness,color);
-      }
-      const lift=kind==='lift',w=lift?1.62:2*doorHalfWidth;
       function doorTarget(kind,center,halfWidth){
         const floor=Math.round(y/rise);
         if(wall==='left'||wall==='right'){
@@ -238,38 +335,20 @@ export function createResidentialHall(building,streetScene){
           addTarget(floor,kind,center-halfWidth,wall==='back'?depth-.025:.025,2*halfWidth,0);
         }
       }
-      if(kind==='flat'||kind==='yard')doorTarget(kind,along,w/2);
-      const opening=kind==='flat'?flatOpening:2.24;
-      panel(-w/2-.08,0,.08,opening+.11,.012,trim);
-      panel(w/2,0,.08,opening+.11,.012,trim);
-      panel(-w/2,opening,w,.11,.012,trim);
-      if(kind==='yard'){
-        panel(-w/2,0,w,1.33,.043,wood);
-        panel(-w/2,1.82,w,.42,.043,wood);
-        for(const edge of [-w/2,.19])panel(edge,1.33,w/2-.19,.49,.043,wood);
-      }else if(kind==='flat'){
-        panel(-w/2,0,w,opening,.012,wood,.056);
-      }else panel(-w/2,.015,w,opening,.043,'#838b8c');
-      if(lift){
-        panel(-.012,.02,.024,2.22,.075,'#42494a');
-        panel(w/2+.13,1,.13,.23,.04,'#595d60');
-        panel(w/2+.17,1.08,.05,.05,.073,'#ead99e');
-      }else{
-        const handleCenterY=.96+.045/2;
-        if(kind==='flat'){
-          const bellCenter=(wall==='front'||wall==='right'?-1:1)*(w/2+.17);
-          doorTarget('bell',along+bellCenter,.12);
-          panel(bellCenter-.026,handleCenterY-.0425,.052,.085,0,'#625a52',.002);
-          const buttonSize=.04/scale;
-          panel(bellCenter-buttonSize/2,handleCenterY-buttonSize/2,buttonSize,buttonSize,.002,'#e3d8bb',.001);
-          panel(-.19,.65,.38,.09,.074,'#92784f');
-          panel(-.165,.667,.33,.058,.080,'#c7aa76');
-          panel(-.165,.667,.33,.009,.084,'#806644');
-        }
-        const handleWidth=.14;
-        const handleX=wall==='front'||wall==='right'?-.29-handleWidth:.29;
-        panel(handleX,.96,handleWidth,.045,.084,'#d3b780');
+      if(kind==='flat'||kind==='yard')doorTarget(kind,along,doorHalfWidth);
+      if(kind==='flat'){
+        const sign=wall==='right'||wall==='front'?-1:1;
+        doorTarget('bell',along+sign*(doorHalfWidth+.17),.12);
       }
+      const lateral=wall==='left'||wall==='right';
+      const x=lateral?(wall==='left'?0:width):along;
+      const z=lateral?along:(wall==='back'?depth:0);
+      if(kind==='yard'){
+        drawHallDoor((a,b,c,...args)=>box(x+a,y+b,z+c,...args),kind);
+        return;
+      }
+      const angle={back:0,left:Math.PI/2,right:-Math.PI/2,front:Math.PI}[wall];
+      doorPlacements[kind].push(new Matrix4().makeRotationY(angle).setPosition(x,y,-z));
     }
     // Segment each wall around its doors; use the same opening for the leaf and collision.
     function hallWall(side,y,start,end,doors){
@@ -296,9 +375,6 @@ export function createResidentialHall(building,streetScene){
       }
       segment(cursor,end,0,rise);
     }
-    const railWidth=.05/scale,railDepth=.045/scale,railHeight=1.35/scale-railDepth;
-    const picketWidth=.0375/scale,picketCount=2*(1+Math.ceil((steps-1)/3));
-    const railColor='#62514a';
     for(let floor=0;floor<=top;floor++){
       const y=floor*rise;
       floorSlab(0,y-slabThickness,0,width,slabThickness,depth,tile,'#a69c8e');
@@ -364,60 +440,24 @@ export function createResidentialHall(building,streetScene){
         bucket.dispose();
       }
       floorSlab(turn,y+rise/2-.12,near,landing,.12,far-near,trim,tile);
-      // A single extruded tread-and-riser profile per flight has no internal box faces.
-      // Size the guard relative to the walking actor.
+      if(floor===0)drawFlights({box,primitive},true);
       for(const ascending of [true,false]){
         const z=ascending?near:middle+.035;
         const height=i=>ascending?(i+1)*riser:rise-i*riser;
-        const profile=new Shape();
-        const enclosed=floor===0&&ascending;
-        profile.moveTo(0,enclosed?0:height(0)-.22);
-        for(let i=0;i<steps;i++){
-          const h=height(i);
-          profile.lineTo(i*tread,h);profile.lineTo((i+1)*tread,h);
-          if(enclosed){
-            groundObstacles.push(new Box3(new Vector3(width+i*tread,0,z),
-              new Vector3(width+(i+1)*tread,h,z+flightWidth)));
-          }
-        }
-        // The scaled flight is not an integer number of treads. The
-        // landing takes the remaining length and small change in elevation.
-        box(width+flightRun,y+rise/2+(ascending?0:landingLip)-.12,z,
-          run-flightRun,.12,flightWidth,trim,tile);
-        if(enclosed){
-          const lipX=width+flightRun;
-          box(lipX,0,z,run-flightRun,rise/2-.12,flightWidth,stairSide);
-          groundObstacles.push(new Box3(new Vector3(lipX,0,z),new Vector3(turn,rise/2,z+flightWidth)));
-        }
-        profile.lineTo(flightRun,enclosed?0:height(steps-1)-.22);profile.closePath();
-        const flight=new ExtrudeGeometry(profile,{depth:flightWidth,bevelEnabled:false});
-        primitive(flight,new Matrix4().makeTranslation(width,y,z),stairSide,'#ada59a');
-        flight.dispose();
-
-        // Each flight carries its own handrail along the open edge.
         const railZ=ascending?z+flightWidth-railWidth:z;
         const railY=x=>(ascending?x*pitch:rise-x*pitch)+railHeight;
-        const handrail=new Shape();
-        handrail.moveTo(0,railY(0));
-        handrail.lineTo(run,railY(run));
-        handrail.lineTo(run,railY(run)+railDepth);
-        handrail.lineTo(0,railY(0)+railDepth);
-        handrail.closePath();
-        const rail=new ExtrudeGeometry(handrail,{depth:railWidth,bevelEnabled:false});
-        primitive(rail,new Matrix4().makeTranslation(width,y,railZ),railColor);
-        rail.dispose();
-        for(let i=0;i<picketCount;i++){
-          const x=tread/2+i*(flightRun-tread)/(picketCount-1);
-          const base=height(Math.floor(x/tread));
-          box(width+x-picketWidth/2,y+base,railZ+(railWidth-picketWidth)/2,
-            picketWidth,railY(x)-base+railDepth/2,picketWidth,'#575453');
-        }
         for(let i=0;i<steps;i++){
           const from=i*tread,to=i===steps-1?run:(i+1)*tread;
           const base=height(i);
+          if(floor===0&&ascending){
+            groundObstacles.push(new Box3(new Vector3(width+from,0,z),
+              new Vector3(width+(i+1)*tread,base,z+flightWidth)));
+          }
           walls.push(new Box3(new Vector3(width+from,y+base,railZ),
             new Vector3(width+to,y+Math.max(railY(from),railY(to))+railDepth,railZ+railWidth)));
         }
+        if(floor===0&&ascending)groundObstacles.push(new Box3(
+          new Vector3(width+flightRun,0,z),new Vector3(turn,rise/2,z+flightWidth)));
       }
       // Square return butts against both full-width end faces at the landing.
       const lowerEdge=near+(middle-near-.035)-railWidth;
