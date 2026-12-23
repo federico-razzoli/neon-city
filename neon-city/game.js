@@ -250,6 +250,8 @@ function useDoor(forceCubicleExit=false){
       Object.assign(player,outsideCubicle(insideCubicle));insideLavatory=true;
     }
     insideCubicle=null;
+  }else if(insideResidential&&threeRenderer?.residentialHall?.toggleRoofDoor(player)){
+    return true;
   }else if(insideCafe&&useCafeStaffDoor(player)){
     return true;
   }else if(indoors()){
@@ -1688,12 +1690,14 @@ function tick(now){
         if(insidePub)seatLisaInPub();
       }
     }
-    if(insideFries||insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
-      const wall=hotelCorridor?corridorStreetWall():insideFries?currentVenue.friesShop.door:insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
-      const area=populationCentre(city,wall,BLOCK,wall);
+    const roofObserver=insideResidential&&threeRenderer?.residentialHall?.rooftopObserver(player);
+    if(roofObserver||insideFries||insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
+      const wall=roofObserver?null:hotelCorridor?corridorStreetWall():insideFries?currentVenue.friesShop.door:insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
+      if(roofObserver)city.update(roofObserver.x,roofObserver.z);
+      const area=populationCentre(city,roofObserver||wall,BLOCK,wall,Boolean(roofObserver));
       city.updatePopulation(area,time,null,dt,roadTraffic);
       roadTraffic.update(city.chunks.values(),time,dt,null,city.crossingPeople?.()??[],area);
-      city.advancePedestrians(dt,{x:currentVenue.x+currentVenue.w/2,z:currentVenue.z+currentVenue.d/2},time,null,roadTraffic);
+      city.advancePedestrians(dt,roofObserver||{x:currentVenue.x+currentVenue.w/2,z:currentVenue.z+currentVenue.d/2},time,null,roadTraffic);
     }
     if(insidePub){
       if(player.pubDrink&&playerSeat?.tableIndex!=null){

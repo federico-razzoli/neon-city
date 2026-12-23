@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createFriesFrontage} from './three-fries-frontage.js';
 import {createInteriorGeometryBuilder} from './three-interior-scene.js';
+import {drawResidentialStreetHut} from './residential-hall.js';
 import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
@@ -115,7 +116,9 @@ function drawRoof({box},kind,w,d){
   for(const z of [-d/2,d/2-.2])box(-w/2,0,z,w,.38,.2,edge,cap,shade);
   for(const x of [-w/2,w/2-.2])box(x,0,-d/2+.2,.2,.38,d-.4,shade,cap,edge);
 
-  if(kind===0){
+  if(kind===4){
+    drawResidentialStreetHut(box);
+  }else if(kind===0){
     // Ventilation cabinet with a recessed grille.
     box(-5,0,2,2.4,.18,1.6,shade);
     box(-4.9,.18,2.1,2.2,.85,1.4,'#49495c','#727084',edge);
@@ -182,12 +185,12 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
         // Half the roofs have only a parapet. Reuse geometry across lots.
-        const kind=Math.min(building.seed%6,3),key=`${w}:${d}:${kind}`;
+        const kind=building.sign==='CAFE'?4:Math.min(building.seed%6,3),key=`${w}:${d}:${kind}`;
         if(!roofs.has(key))roofs.set(key,roofBuilder.build(parts=>drawRoof(parts,kind,w,d)));
         const roof=new THREE.Mesh(roofs.get(key),roofMaterial);
         roof.position.set(.5,1,-.5);
         roof.scale.set(1/w,1/h,1/d);
-        if(w===d)roof.rotation.y=Math.floor(building.seed/6)%4*Math.PI/2;
+        if(w===d&&kind!==4)roof.rotation.y=Math.floor(building.seed/6)%4*Math.PI/2;
         group.add(roof);
         let sign=null;
         if(building.sign==='CAFE'&&frontageVenue(building,false)==='CAFE'){

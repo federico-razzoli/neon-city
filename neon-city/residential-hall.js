@@ -2,7 +2,9 @@
 import {Box3,BoxGeometry,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
+import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
 import {createStorefrontStreet,storefrontWindowView} from './three-storefront-street.js';
+import {doorwayTarget} from './three-floor-targets.js';
 import {residentialDoorModel,residentialDoorPixelHeight,residentialDoorPixelWidth,residentialEntrance,residentialFrameHeight} from './residential-entrance.js';
 
 const frontHeight=residentialFrameHeight*residentialDoorPixelHeight;
@@ -26,10 +28,55 @@ const steps=Math.floor(run/tread),flightRun=steps*tread;
 const landingLip=rise/2-steps*riser;
 const turn=width+run,end=turn+landing;
 
+const hutLeft=width-1.8,hutRight=end+.12,hutFront=near-.12,hutBack=far+.12;
+const roofDoorX=width-.9,roofDoorWidth=1.08,roofDoorHeight=2.22,hutHeight=2.55;
+const hingeX=roofDoorX-roofDoorWidth/2;
+
+// All dimensions are shared by the walkable roof and the street-view model.
+function drawRoofHut(box,wall){
+  const cream='#c8bfa9',side='#a89f8d',w=hutRight-hutLeft,d=hutBack-hutFront;
+  wall(hutLeft,0,hutFront,.12,hutHeight,d,side);
+  wall(hutRight-.12,0,hutFront,.12,hutHeight,d,side);
+  wall(hutLeft+.12,0,hutFront,w-.24,hutHeight,.12,cream);
+  const right=hingeX+roofDoorWidth;
+  wall(hutLeft+.12,0,far,hingeX-hutLeft-.12,hutHeight,.12,cream);
+  wall(right,0,far,hutRight-.12-right,hutHeight,.12,cream);
+  wall(hingeX,roofDoorHeight,far,roofDoorWidth,hutHeight-roofDoorHeight,.12,cream);
+  for(const x of [hingeX-.045,right])box(x,0,hutBack,.045,roofDoorHeight+.045,.025,'#35363a');
+  box(hingeX,roofDoorHeight,hutBack,roofDoorWidth,.045,.025,'#35363a');
+  box(hutLeft-.08,hutHeight,hutFront-.08,w+.16,.10,d+.16,'#afa99d','#cbc5b8');
+  box(hutLeft-.10,hutHeight+.10,hutFront-.10,w+.20,.065,d+.20,'#d4cfc2');
+}
+function drawRoofDoor(box){
+  box(0,0,0,roofDoorWidth,roofDoorHeight,.05,'#494a4b');
+  box(.07,.12,.05,roofDoorWidth-.14,roofDoorHeight-.22,.012,'#545555');
+  for(const z of [-.035,.063])box(roofDoorWidth-.14,1.0,z,.065,.10,.035,'#a39b87');
+}
+export function drawResidentialStreetHut(box){
+  const cx=(hutLeft+hutRight)/2,cz=(hutFront+hutBack)/2;
+  const placed=(x,y,z,w,h,d,...colors)=>box((x-cx)*scale,y*scale,(z-cz)*scale,
+    w*scale,h*scale,d*scale,...colors);
+  drawRoofHut(placed,placed);
+  drawRoofDoor((x,y,z,...args)=>placed(hingeX+x,y,hutBack+z,...args));
+}
+
 export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scale));
 
 export function createResidentialHall(building,streetScene){
-  const top=building.upperFloors;
+  const top=building.upperFloors,roofY=(top+1)*rise;
+  // The four adjoining lots form one block. Anchor the interior stair head
+  // at the centre of its street lot when translating to city coordinates.
+  const originX=building.x+building.w/2-(hutLeft+hutRight)*scale/2;
+  const originZ=building.z+building.d/2-(hutFront+hutBack)*scale/2;
+  const doorTarget={x:roofDoorX*scale,z:hutBack*scale};
+  let roofDoorOpen=false,doorMesh;
+  function toggleRoofDoor(actor){
+    if(Math.abs((actor.hallHeight??0)-roofY*scale)>.02||
+      !doorwayTarget(actor,doorTarget,roofDoorWidth*scale/2))return false;
+    roofDoorOpen=!roofDoorOpen;
+    doorMesh.rotation.y=roofDoorOpen?Math.PI/2:0;
+    return true;
+  }
   const entry=residentialEntrance(building);
   const entryHalfWidth=entry.halfWidth/scale;
   const entryHeight=doorTop;
@@ -45,6 +92,14 @@ export function createResidentialHall(building,streetScene){
       const previous=actor.hallHeight??0;
       ray.origin.set(actor.x+ax,previous+maxStep,actor.z+az);
       body.center.copy(ray.origin);body.center.y=previous+.45;
+      if(Math.abs(previous-roofY*scale)<.02){
+        const x=hingeX*scale,z=hutBack*scale;
+        const leaf=standingBounds;
+        leaf.min.set(x-(roofDoorOpen?.05*scale:0),previous,z);
+        leaf.max.set(x+(roofDoorOpen?0:roofDoorWidth)*scale,previous+roofDoorHeight*scale,
+          z+(roofDoorOpen?roofDoorWidth:.05)*scale);
+        if(leaf.intersectsSphere(body))continue;
+      }
       if(walls.some(wall=>wall.intersectsSphere(body)))continue;
       let highest=-Infinity;
       for(const floor of floors){
@@ -62,7 +117,7 @@ export function createResidentialHall(building,streetScene){
         const offset=lower?along*pitch:storey-along*pitch;
         const floor=Math.round((previous-offset)/storey);
         const height=floor*storey+offset;
-        if(floor>=0&&floor<top&&Math.abs(height-previous)<=maxStep)
+        if(floor>=0&&floor<=top&&Math.abs(height-previous)<=maxStep)
           highest=Math.max(highest,height);
       }
       if(Number.isFinite(highest)){
@@ -75,8 +130,11 @@ export function createResidentialHall(building,streetScene){
       }
     }
   }
-  const room=createThreeInteriorScene({name:'residential',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],createExtras({scene,room}){
+  const room=createThreeInteriorScene({name:'residential',viewport:CLOSE_WALL_VIEW,background:'#24253e',actorsFor:()=>[],createExtras({scene,room,builder,material}){
     room.scale.setScalar(scale);
+    doorMesh=new Mesh(builder.build(({box})=>drawRoofDoor(box)),material);
+    doorMesh.position.set(hingeX,roofY,-hutBack);
+    room.add(doorMesh);
     for(const bounds of [floors,walls,groundObstacles])for(const box of bounds){
       box.min.multiplyScalar(scale);
       box.max.multiplyScalar(scale);
@@ -103,6 +161,7 @@ export function createResidentialHall(building,streetScene){
     const windows=createStorefrontStreet(scene,layout,{
       streetScene,
       windowViewFor(frame){
+        if(rooftopObserver(frame.player))return {visible:false};
         // Interior storeys are taller than their corresponding facade rows.
         const floor=Math.max(1,Math.min(top,(frame.eye-1.65)/(rise*scale)));
         layout.heightOffset=floor*rise*scale-frontHeight-(floor-1)*26/9;
@@ -117,7 +176,7 @@ export function createResidentialHall(building,streetScene){
       window.rotation.y=Math.PI;
       room.add(window);
     }
-    return {prepare:windows.prepare.bind(windows),update:frame=>windows.update(frame),dispose(){windows.dispose();glazing.dispose();glass.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
+    return {prepare:windows.prepare.bind(windows),update:frame=>windows.update(frame),dispose(){windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
   },drawRoom({box,primitive}){
     function solid(collection,x,y,z,w,h,d,...colors){
       collection.push(new Box3(new Vector3(x,y,z),new Vector3(x+w,y+h,z+d)));
@@ -193,6 +252,9 @@ export function createResidentialHall(building,streetScene){
       }
       segment(cursor,end,0,rise);
     }
+    const railWidth=.05/scale,railDepth=.045/scale,railHeight=1.35/scale-railDepth;
+    const picketWidth=.0375/scale,picketCount=2*(1+Math.ceil((steps-1)/3));
+    const railColor='#62514a';
     for(let floor=0;floor<=top;floor++){
       const y=floor*rise;
       floorSlab(0,y-slabThickness,0,width,slabThickness,depth,tile,'#a69c8e');
@@ -224,10 +286,6 @@ export function createResidentialHall(building,streetScene){
       for(const z of [near-.12,far])wall(width+.12,y,z,end-width-.12,rise,.12,'#989086');
       wall(end,y,near,.12,rise,far-near,'#a9a094');
       if(floor===0)floorSlab(width,-.12,near,end-width,.12,far-near,tile,'#a69c8e');
-      if(floor===top){
-        wall(width,y,near,.12,rise,middle-near,plaster);
-        break;
-      }
       if(floor===0){
         solid(groundObstacles,turn,0,near,landing,rise/2-.12,flightWidth,stairSide);
         const lean=Math.PI/10,radius=.014,length=1.12,brushDepth=.09;
@@ -257,10 +315,6 @@ export function createResidentialHall(building,streetScene){
       floorSlab(turn,y+rise/2-.12,near,landing,.12,far-near,trim,tile);
       // A single extruded tread-and-riser profile per flight has no internal box faces.
       // Size the guard relative to the walking actor.
-      const railWidth=.05/scale,railDepth=.045/scale,railHeight=1.35/scale-railDepth;
-      const picketWidth=.0375/scale;
-      const picketCount=2*(1+Math.ceil((steps-1)/3));
-      const railColor='#62514a';
       for(const ascending of [true,false]){
         const z=ascending?near:middle+.035;
         const height=i=>ascending?(i+1)*riser:rise-i*riser;
@@ -328,9 +382,51 @@ export function createResidentialHall(building,streetScene){
           new Vector3(width,y+railHeight+railDepth,upperEdge)));
       }
     }
-    box(0,(top+1)*rise-slabThickness,0,width,slabThickness,depth,plaster);
-    box(width,(top+1)*rise-.12,near,end-width,.12,far-near,plaster);
+    const roofW=2*building.w/scale,roofD=2*building.d/scale;
+    const left=(building.x-building.i*building.w-originX)/scale,right=left+roofW;
+    const front=(building.z-building.j*building.d-originZ)/scale,back=front+roofD;
+    function deck(x,z,w,d){
+      floorSlab(x,roofY-slabThickness,z,w,slabThickness,d,'#68666a','#807e80');
+    }
+    // Four slabs leave the stair opening clear all the way to the top landing.
+    deck(left,front,roofW,near-front);
+    deck(left,far,roofW,back-far);
+    deck(left,near,width-left,far-near);
+    deck(end,near,right-end,far-near);
+    // Close the ceiling over any interior footprint extending beyond the roof.
+    if(left>0)box(0,roofY-slabThickness,0,left,slabThickness,depth,plaster);
+    if(back<depth)box(Math.max(0,left),roofY-slabThickness,back,width-Math.max(0,left),slabThickness,depth-back,plaster);
+    for(const z of [front,back-.12])wall(left,roofY,z,roofW,.65,.12,'#66646b','#99959a');
+    for(const x of [left,right-.12])wall(x,roofY,front+.12,.12,.65,roofD-.24,'#66646b','#99959a');
+    drawRoofHut((x,y,z,...args)=>box(x,roofY+y,z,...args),
+      (x,y,z,...args)=>wall(x,roofY+y,z,...args));
+    const guardEnd=middle+.035+railWidth;
+    const guardLength=guardEnd-near;
+    box(width-railWidth,roofY+railHeight,near,railWidth,railDepth,guardLength,railColor);
+    const posts=1+Math.ceil((guardLength-picketWidth)/((flightRun-tread)/(picketCount-1)));
+    for(let i=0;i<posts;i++){
+      const z=near+i*(guardLength-picketWidth)/(posts-1);
+      box(width-(railWidth+picketWidth)/2,roofY,z,picketWidth,railHeight,picketWidth,'#575453');
+    }
+    walls.push(new Box3(new Vector3(width-railWidth,roofY,near),
+      new Vector3(width,roofY+railHeight+railDepth,guardEnd)));
   }});
+  room.toggleRoofDoor=toggleRoofDoor;
   room.move=move;
-  return room;
+  const street=createElevatedStreetView();
+  const streetOrigin={x:originX,z:originZ,nx:0,nz:1};
+  function rooftopObserver(actor){
+    if((actor.hallHeight??0)+1.65<roofY*scale)return null;
+    return streetViewPosition(actor,0,0,streetOrigin);
+  }
+  return {...room,
+    rooftopObserver,
+    renderBackground(renderer,frame){
+      const player=rooftopObserver(frame.player);
+      if(!player)return false;
+      street.render(renderer,frame,player,building.h+(frame.eye-roofY*scale),building);
+      return true;
+    },
+    dispose(){street.dispose();room.dispose();}
+  };
 }

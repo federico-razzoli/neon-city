@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeInteriorScene} from './three-interior-scene.js';
-import {createThreeStreetScene} from './three-street-scene.js';
+import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
 import {createRenderCamera} from './render-camera.js';
 import {HOTEL_CORRIDOR,corridorElevation,drawHotelCorridor,drawCorridorCasement,corridorWindowAngle,corridorWindowState} from './hotel-corridor.js?v=businessman-door-1';
 import {hotelLook} from './hotel.js?v=park-entrances-1';
@@ -35,27 +35,22 @@ export function createThreeCorridorScene(hotel,floor,{imageFor}={}){
   const elevation=corridorElevation(floor);
   const visibility=createRenderCamera();
   const clip=new THREE.Plane(),planes=[clip];
-  let street=null;
+  const street=createElevatedStreetView();
   return {...room,
     renderBackground(renderer,frame){
       const pitch=frame.windowView?.pitch??0;
       visibility.set({position:frame.player,eye:frame.eye,pitch});
       if(!frame.windowView&&!visibility.boundsVisible(x,y,depth,x+w,y+h,depth))return false;
       const wall=frame.corridorStreetWall,{nx,nz}=wall;
-      const across=frame.player.x-(x+w/2),out=frame.player.z-depth;
-      const player={...frame.player,x:wall.x+nz*across+nx*out,z:wall.z-nx*across+nz*out,
-        angle:frame.player.angle+Math.atan2(nx,nz)};
-      street??=createThreeStreetScene();
-      street.update({...frame,player,eye:frame.eye+elevation,insideHotel:false,indoors:false,
-        hotelCorridor:false,hotelStairs:null,itemRoom:'street',skyView:{...frame.skyView,angle:player.angle}});
+      const player=streetViewPosition(frame.player,x+w/2,depth,wall);
       // Only the world beyond the facade belongs in the window. The corridor
       // draws its own wall and casements with a fresh depth buffer afterwards.
       clip.normal.set(nx,0,-nz);clip.constant=-nx*wall.x-nz*wall.z-.02;
       const previous=renderer.clippingPlanes;
       renderer.clippingPlanes=planes;
-      try{renderer.render(street.scene,street.camera);}finally{renderer.clippingPlanes=previous;}
+      try{street.render(renderer,frame,player,frame.eye+elevation);}finally{renderer.clippingPlanes=previous;}
       return true;
     },
-    dispose(){street?.dispose();room.dispose();}
+    dispose(){street.dispose();room.dispose();}
   };
 }

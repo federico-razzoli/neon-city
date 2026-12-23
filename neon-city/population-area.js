@@ -14,7 +14,7 @@ export function nearTile(chunk,size,centre,radius,padding=0){
 
 // A single policy covers every camera direction. Cache distant street sightlines
 // by eight-unit squares so moving cars and small player movements reuse them.
-export function populationCentre(city,observer,block,wall=null){
+export function populationCentre(city,observer,block,wall=null,elevated=false){
   const position={x:observer.x,z:observer.z};
   const cell=8;
   const originX=(Math.floor(position.x/cell)+.5)*cell;
@@ -30,7 +30,7 @@ export function populationCentre(city,observer,block,wall=null){
     // on the window side, and keep approaches behind the doorway moving.
     if(!withinArea(x,z,position,radius+(wall?24:0)))return false;
     if(wall)return (x-wall.x)*wall.nx+(z-wall.z)*wall.nz>=-40;
-    if(underground||withinArea(x,z,position,72))return true;
+    if(elevated||underground||withinArea(x,z,position,72))return true;
     const tx=Math.floor(x/cell),tz=Math.floor(z/cell);
     // The outer radius fits in fewer than 128 cells along either axis.
     const key=(tx-Math.floor(originX/cell))*128+tz-Math.floor(originZ/cell);
