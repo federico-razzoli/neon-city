@@ -30,8 +30,10 @@ const steps=Math.floor(run/tread),flightRun=steps*tread;
 const landingLip=rise/2-steps*riser;
 const turn=width+run,end=turn+landing;
 
-const hutLeft=width-1.8,hutRight=end+.12,hutFront=near-.12,hutBack=far+.12;
-const roofDoorX=width-.9,roofDoorWidth=1.08,roofDoorHeight=2.22,hutHeight=2.55;
+// End the roof opening over the half-landing, clear of both stair flights.
+const openingEnd=turn+landing/2;
+const hutLeft=width-1.8,hutRight=openingEnd+.12,hutFront=near-.12,hutBack=far+.12;
+const roofDoorX=width-.9,roofDoorWidth=1.08,roofDoorHeight=2.0,hutHeight=roofDoorHeight+.275;
 const roofDoorColor='#494a4b';
 const hingeX=roofDoorX-roofDoorWidth/2;
 
@@ -398,7 +400,7 @@ export function createResidentialHall(building,streetScene){
     deck(left,front,roofW,near-front);
     deck(left,far,roofW,back-far);
     deck(left,near,width-left,far-near);
-    deck(end,near,right-end,far-near);
+    deck(openingEnd,near,right-openingEnd,far-near);
     // Close the ceiling over any interior footprint extending beyond the roof.
     if(left>0)box(0,roofY-slabThickness,0,left,slabThickness,depth,plaster);
     if(back<depth)box(Math.max(0,left),roofY-slabThickness,back,width-Math.max(0,left),slabThickness,depth-back,plaster);
