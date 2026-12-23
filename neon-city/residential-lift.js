@@ -157,7 +157,7 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
   const camera=new OrthographicCamera(-extent*16/9,extent*16/9,extent,-extent,.01,5);
   camera.position.z=2;camera.updateMatrixWorld();panel.updateMatrixWorld(true);
   const ray=new Raycaster(),pointer=new Vector2();
-  let position=building.liftFloor??0,destination=position,open=0,called=false,zoom=false,lastDigit=-1;
+  let position=building.liftFloor??0,destination=position,open=0,doorState='closed',holdTime=0,zoom=false,lastDigit=-1;
   function draw(){
     car.position.y=position*rise;
     const level=Math.round(position);
@@ -197,7 +197,12 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
     minZ:(center-panelZ)*scale,maxZ:(center-panelZ)*scale};
   function choose(n){
     if(!Number.isInteger(n)||n<0||n>top)return;
-    destination=n;called=true;zoom=false;
+    destination=n;
+    zoom=false;
+    if(n===position){
+      doorState=open===1?'holding':'opening';
+      holdTime=5;
+    }
   }
   function inCar(actor){
     return Math.abs(actor.hallHeight-position*rise*scale)<.02&&actor.x>wallX*scale&&
@@ -208,7 +213,7 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
     get zoomed(){return zoom;},
     interact(actor){
       if(inCar(actor)){
-        if(position===destination&&open===1&&nearestSurfaceTarget(actor,[panelTarget],3)){
+        if(Number.isInteger(position)&&nearestSurfaceTarget(actor,[panelTarget],3)){
           zoom=true;return true;
         }
         return false;
@@ -218,17 +223,40 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
         !nearestSurfaceTarget(actor,[callTarget],2.5))return false;
       choose(floor);return true;
     },
-    update(dt,actor){
+    update(dt,actor,companion,droppedItems){
       const before=position,previousOpen=open,riding=inCar(actor);
-      if(called&&destination!==position){
-        if(open>0)open=Math.max(0,open-dt*1.8);
-        else{
-          const direction=Math.sign(destination-position);
-          position+=direction*Math.min(Math.abs(destination-position),dt*.75);
-          if(position===destination)building.liftFloor=destination;
+      const companionRiding=companion&&inCar(companion);
+      if(doorState==='holding'){
+        holdTime-=dt;
+        if(holdTime<=0)doorState='closing';
+      }
+      if(doorState==='closing'){
+        const doorX=(wallX+.06)*scale,doorZ=center*scale,floorY=position*rise*scale;
+        const across=(body,radius)=>Math.abs(body.x-doorX)<=radius&&
+          Math.abs(body.z-doorZ)<=halfDoor*scale+radius&&
+          Math.abs((body.hallHeight??body.ground??0)-floorY)<.18;
+        const roomId=building.x+','+building.z+':residential:'+position;
+        if(across(actor,.18)||(companion&&across(companion,.18))||
+          droppedItems?.some(item=>item.room===roomId&&across(item,.18))){
+          doorState='opening';
+        }else{
+          open=Math.max(0,open-dt*1.8);
+          if(open===0)doorState='closed';
         }
-      }else if(called)open=Math.min(1,open+dt*1.8);
+      }else if(doorState==='closed'&&destination!==position){
+        const remaining=destination-position;
+        position=Math.abs(remaining)<=dt*.75?destination:position+Math.sign(remaining)*dt*.75;
+        if(position===destination){
+          building.liftFloor=position;
+          doorState='opening';
+        }
+      }
+      if(doorState==='opening'){
+        open=Math.min(1,open+dt*1.8);
+        if(open===1){doorState='holding';holdTime=5;}
+      }
       if(riding)actor.hallHeight=position*rise*scale;
+      if(companionRiding)companion.ground=companion.y=companion.hallHeight=position*rise*scale;
       if(before!==position||open!==previousOpen)draw();
     },
     // Handle only the cab footprint and its threshold. Ordinary hall movement
@@ -239,9 +267,10 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
       const x=actor.x+dx,z=actor.z+dz,edge=wallX*scale;
       if(!inCar(actor)&&(actor.x>edge||x<=edge-margin||Math.abs(z/scale-center)>halfDoor))return false;
       const inside=inCar(actor);
-      const aligned=position===destination&&open===1&&Math.abs(actor.hallHeight-position*rise*scale)<.02;
-      if(x<edge+.23*scale){
-        if(!aligned||Math.abs(z/scale-center)>halfDoor-margin/scale)return true;
+      const aligned=Number.isInteger(position)&&Math.abs(actor.hallHeight-position*rise*scale)<.02;
+      const retreating=inside&&actor.x>=(wallX+.06)*scale&&dx>0;
+      if(x<edge+.23*scale&&!retreating){
+        if(!aligned||Math.abs(z/scale-center)>open*halfDoor-margin/scale)return true;
         if(x<edge-margin&&!inside)return false;
       }
       if(x>(wallX+cabDepth-.04)*scale-margin||Math.abs(z/scale-center)>halfCab-.04-margin/scale)return true;

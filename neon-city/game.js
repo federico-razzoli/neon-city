@@ -1754,7 +1754,9 @@ function tick(now){
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideResidential){
-      threeRenderer?.residentialHall?.lift.update(cameraDt,player);
+      const companion=activeCompanion?.visible&&activeCompanion.room==='residential'?activeCompanion:null;
+      const chunk=city.chunks.get(`${Math.floor(currentVenue.x/64)},${Math.floor(currentVenue.z/64)}`);
+      threeRenderer?.residentialHall?.lift.update(cameraDt,player,companion,chunk?.droppedItems);
       threeRenderer?.residentialHall?.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,
         (Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
       document.querySelector('#message').textContent=notice?noticeText:'';
