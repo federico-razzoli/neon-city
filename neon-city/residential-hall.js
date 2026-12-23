@@ -4,7 +4,7 @@ import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.j
 
 import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
 import {createStorefrontStreet,storefrontWindowView} from './three-storefront-street.js';
-import {doorwayTarget} from './three-floor-targets.js';
+import {doorwayTarget,nearestSurfaceTarget} from './three-floor-targets.js';
 import {residentialDoorModel,residentialDoorPixelHeight,residentialDoorPixelWidth,residentialEntrance,residentialFrameHeight} from './residential-entrance.js';
 
 const frontHeight=residentialFrameHeight*residentialDoorPixelHeight;
@@ -68,6 +68,13 @@ export function drawResidentialStreetHut(box,wallColor){
 
 export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scale));
 
+const hallReplies={
+  window:["IT'S JUST A WINDOW.","I CAN SEE THE STREET."],
+  flat:["IT'S CLOSED.","IT'S A DOOR."],
+  bell:["I DON'T KNOW THE PEOPLE WHO LIVE HERE.","I DON'T WANT TO ANNOY THESE PEOPLE."],
+  broom:['A BROOM.'],bucket:['A BUCKET.'],yard:["IT'S CLOSED."]
+};
+
 export function createResidentialHall(building,streetScene){
   const top=building.upperFloors,roofY=(top+1)*rise;
   // Align the stair head with the hut at the centre of this building.
@@ -88,6 +95,10 @@ export function createResidentialHall(building,streetScene){
   const entry=residentialEntrance(building);
   const entryHalfWidth=entry.halfWidth/scale;
   const entryHeight=doorTop;
+  const targets=Array.from({length:top+1},()=>[]);
+  function addTarget(floor,kind,x,z,w,d){
+    targets[floor].push({kind,minX:x*scale,maxX:(x+w)*scale,minZ:z*scale,maxZ:(z+d)*scale});
+  }
   const floors=[],walls=[],groundObstacles=[];
   const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3();
   const body=new Sphere(new Vector3(),margin);
@@ -219,6 +230,15 @@ export function createResidentialHall(building,streetScene){
         if(wall==='back')box(u,y+b,depth-relief-thickness,w,h,thickness,color);
       }
       const lift=kind==='lift',w=lift?1.62:2*doorHalfWidth;
+      function doorTarget(kind,center,halfWidth){
+        const floor=Math.round(y/rise);
+        if(wall==='left'||wall==='right'){
+          addTarget(floor,kind,wall==='left'?.025:width-.025,center-halfWidth,0,2*halfWidth);
+        }else{
+          addTarget(floor,kind,center-halfWidth,wall==='back'?depth-.025:.025,2*halfWidth,0);
+        }
+      }
+      if(kind==='flat'||kind==='yard')doorTarget(kind,along,w/2);
       const opening=kind==='flat'?flatOpening:2.24;
       panel(-w/2-.08,0,.08,opening+.11,.012,trim);
       panel(w/2,0,.08,opening+.11,.012,trim);
@@ -238,6 +258,7 @@ export function createResidentialHall(building,streetScene){
         const handleCenterY=.96+.045/2;
         if(kind==='flat'){
           const bellCenter=(wall==='front'||wall==='right'?-1:1)*(w/2+.17);
+          doorTarget('bell',along+bellCenter,.12);
           panel(bellCenter-.026,handleCenterY-.0425,.052,.085,0,'#625a52',.002);
           const buttonSize=.04/scale;
           panel(bellCenter-buttonSize/2,handleCenterY-buttonSize/2,buttonSize,buttonSize,.002,'#e3d8bb',.001);
@@ -288,6 +309,7 @@ export function createResidentialHall(building,streetScene){
       if(floor===0)hallWall('front',y,0,width,[[doorCenter,'entry']]);
       else{
         const left=doorCenter-windowWidth/2,right=left+windowWidth,head=windowSill+windowHeight;
+        addTarget(floor,'window',left,0,windowWidth,0);
         hallWall('front',y,0,left,[]);
         hallWall('front',y,right,width,[]);
         wall(left,y,-.12,windowWidth,windowSill,.12,'#a9a094');
@@ -321,7 +343,9 @@ export function createResidentialHall(building,streetScene){
           const pose=broomPose.clone().multiply(new Matrix4().makeTranslation(0,height,0));
           primitive(geometry,pose,color);
           geometry.computeBoundingBox();
-          groundObstacles.push(geometry.boundingBox.clone().applyMatrix4(pose));
+          const bounds=geometry.boundingBox.clone().applyMatrix4(pose);
+          groundObstacles.push(bounds);
+          addTarget(0,'broom',bounds.min.x,bounds.min.z,bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z);
           geometry.dispose();
         }
         broomPart(new BoxGeometry(brushDepth,.115,.32),.115/2,'#b39358');
@@ -334,7 +358,9 @@ export function createResidentialHall(building,streetScene){
         bucketPose.setPosition(bucketX,0,bucketZ);
         primitive(bucket,bucketPose,'#777777','#aaaaaa');
         bucket.computeBoundingBox();
-        groundObstacles.push(bucket.boundingBox.clone().applyMatrix4(bucketPose));
+        const bounds=bucket.boundingBox.clone().applyMatrix4(bucketPose);
+        groundObstacles.push(bounds);
+        addTarget(0,'bucket',bounds.min.x,bounds.min.z,bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z);
         bucket.dispose();
       }
       floorSlab(turn,y+rise/2-.12,near,landing,.12,far-near,trim,tile);
@@ -441,6 +467,14 @@ export function createResidentialHall(building,streetScene){
     walls.push(new Box3(new Vector3(width-railWidth,roofY,near),
       new Vector3(width,roofY+railHeight+railDepth,guardEnd)));
   }});
+  room.interactionReply=actor=>{
+    const floor=residentialFloor(actor);
+    if(!targets[floor]||Math.abs((actor.hallHeight??0)-floor*rise*scale)>.2)return null;
+    const target=nearestSurfaceTarget(actor,targets[floor],2.5);
+    if(!target)return null;
+    const replies=hallReplies[target.kind];
+    return replies[Math.floor(Math.random()*replies.length)];
+  };
   room.toggleRoofDoor=toggleRoofDoor;
   room.move=move;
   const street=createElevatedStreetView();

@@ -1463,7 +1463,12 @@ function handleWorldInput(k,e){
         return;
       }
     }
-    if(insideResidential){useDoor();return;}
+    if(insideResidential){
+      if(useDoor())return;
+      const reply=threeRenderer?.residentialHall?.interactionReply(player);
+      if(reply){notice=3.5;noticeText=reply;}
+      return;
+    }
     if(insideFries){
       if(useDoor())return;
       const target=currentVenue.friesShop.clerkTarget(player);
