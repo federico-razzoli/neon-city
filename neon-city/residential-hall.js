@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box3,BoxGeometry,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,PlaneGeometry} from './vendor/three/three.module.js';
+import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
 import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
@@ -9,6 +9,8 @@ import {residentialDoorModel,residentialDoorPixelHeight,residentialDoorPixelWidt
 
 const frontHeight=residentialFrameHeight*residentialDoorPixelHeight;
 const scale=3.7/2.35; // Finished door frame height divided by its model height.
+const parapetHeight=.65;
+export const residentialParapetHeight=parapetHeight*scale;
 const doorCenter=3,doorHalfWidth=.53;
 export const hallDoor={x:doorCenter*scale,z:0,halfWidth:doorHalfWidth*scale};
 export const hallSpawn={x:hallDoor.x,z:.85*scale,angle:0};
@@ -30,33 +32,35 @@ const turn=width+run,end=turn+landing;
 
 const hutLeft=width-1.8,hutRight=end+.12,hutFront=near-.12,hutBack=far+.12;
 const roofDoorX=width-.9,roofDoorWidth=1.08,roofDoorHeight=2.22,hutHeight=2.55;
+const roofDoorColor='#494a4b';
 const hingeX=roofDoorX-roofDoorWidth/2;
 
 // All dimensions are shared by the walkable roof and the street-view model.
-function drawRoofHut(box,wall){
-  const cream='#c8bfa9',side='#a89f8d',w=hutRight-hutLeft,d=hutBack-hutFront;
-  wall(hutLeft,0,hutFront,.12,hutHeight,d,side);
-  wall(hutRight-.12,0,hutFront,.12,hutHeight,d,side);
-  wall(hutLeft+.12,0,hutFront,w-.24,hutHeight,.12,cream);
+function drawRoofHut(box,wall,facadeColor){
+  const wallColor=new Color(facadeColor).multiplyScalar(1.85).getHex();
+  const w=hutRight-hutLeft,d=hutBack-hutFront;
+  wall(hutLeft,0,hutFront,.12,hutHeight,d,wallColor);
+  wall(hutRight-.12,0,hutFront,.12,hutHeight,d,wallColor);
+  wall(hutLeft+.12,0,hutFront,w-.24,hutHeight,.12,wallColor);
   const right=hingeX+roofDoorWidth;
-  wall(hutLeft+.12,0,far,hingeX-hutLeft-.12,hutHeight,.12,cream);
-  wall(right,0,far,hutRight-.12-right,hutHeight,.12,cream);
-  wall(hingeX,roofDoorHeight,far,roofDoorWidth,hutHeight-roofDoorHeight,.12,cream);
+  wall(hutLeft+.12,0,far,hingeX-hutLeft-.12,hutHeight,.12,wallColor);
+  wall(right,0,far,hutRight-.12-right,hutHeight,.12,wallColor);
+  wall(hingeX,roofDoorHeight,far,roofDoorWidth,hutHeight-roofDoorHeight,.12,wallColor);
   for(const x of [hingeX-.045,right])box(x,0,hutBack,.045,roofDoorHeight+.045,.025,'#35363a');
   box(hingeX,roofDoorHeight,hutBack,roofDoorWidth,.045,.025,'#35363a');
-  box(hutLeft-.08,hutHeight,hutFront-.08,w+.16,.10,d+.16,'#afa99d','#cbc5b8');
-  box(hutLeft-.10,hutHeight+.10,hutFront-.10,w+.20,.065,d+.20,'#d4cfc2');
+  box(hutLeft-.08,hutHeight,hutFront-.08,w+.16,.10,d+.16,roofDoorColor);
+  box(hutLeft-.10,hutHeight+.10,hutFront-.10,w+.20,.065,d+.20,roofDoorColor);
 }
 function drawRoofDoor(box){
-  box(0,0,0,roofDoorWidth,roofDoorHeight,.05,'#494a4b');
+  box(0,0,0,roofDoorWidth,roofDoorHeight,.05,roofDoorColor);
   box(.07,.12,.05,roofDoorWidth-.14,roofDoorHeight-.22,.012,'#545555');
   for(const z of [-.035,.063])box(roofDoorWidth-.14,1.0,z,.065,.10,.035,'#a39b87');
 }
-export function drawResidentialStreetHut(box){
+export function drawResidentialStreetHut(box,wallColor){
   const cx=(hutLeft+hutRight)/2,cz=(hutFront+hutBack)/2;
   const placed=(x,y,z,w,h,d,...colors)=>box((x-cx)*scale,y*scale,(z-cz)*scale,
     w*scale,h*scale,d*scale,...colors);
-  drawRoofHut(placed,placed);
+  drawRoofHut(placed,placed,wallColor);
   drawRoofDoor((x,y,z,...args)=>placed(hingeX+x,y,hutBack+z,...args));
 }
 
@@ -234,6 +238,7 @@ export function createResidentialHall(building,streetScene){
       const color=lateral?plaster:'#a9a094';
       function segment(from,to,bottom,height){
         if(to<=from)return;
+        if(side==='right'&&y===top*rise)height=Math.min(height,rise-slabThickness-bottom);
         if(lateral)wall(fixed,y+bottom,from,.12,height,to-from,color);
         else wall(from,y+bottom,fixed,to-from,height,.12,color);
       }
@@ -282,8 +287,10 @@ export function createResidentialHall(building,streetScene){
         for(let x=-2;x<width+2;x+=.28)box(x,0,depth+1.4,.25,1.72,.08,'#53655b');
       }
       box(2.45,y+rise-.16,4.85,1.1,.04,.30,'#ede3bd');
-      for(const z of [near-.12,far])wall(width+.12,y,z,end-width-.12,rise,.12,'#989086');
-      wall(end,y,near,.12,rise,far-near,'#a9a094');
+      // At the roof opening the slab edge supplies the last strip of wall.
+      const stairWallHeight=floor===top?rise-slabThickness:rise;
+      for(const z of [near-.12,far])wall(width+.12,y,z,end-width-.12,stairWallHeight,.12,'#989086');
+      wall(end,y,near,.12,stairWallHeight,far-near,'#a9a094');
       if(floor===0)floorSlab(width,-.12,near,end-width,.12,far-near,tile,'#a69c8e');
       if(floor===0){
         solid(groundObstacles,turn,0,near,landing,rise/2-.12,flightWidth,stairSide);
@@ -385,7 +392,7 @@ export function createResidentialHall(building,streetScene){
     const left=(building.x-originX)/scale,right=left+roofW;
     const front=(building.z-originZ)/scale,back=front+roofD;
     function deck(x,z,w,d){
-      floorSlab(x,roofY-slabThickness,z,w,slabThickness,d,'#68666a','#807e80');
+      floorSlab(x,roofY-slabThickness,z,w,slabThickness,d,building.color);
     }
     // Four slabs leave the stair opening clear all the way to the top landing.
     deck(left,front,roofW,near-front);
@@ -395,10 +402,18 @@ export function createResidentialHall(building,streetScene){
     // Close the ceiling over any interior footprint extending beyond the roof.
     if(left>0)box(0,roofY-slabThickness,0,left,slabThickness,depth,plaster);
     if(back<depth)box(Math.max(0,left),roofY-slabThickness,back,width-Math.max(0,left),slabThickness,depth-back,plaster);
-    for(const z of [front,back-.12])wall(left,roofY,z,roofW,.65,.12,'#66646b','#99959a');
-    for(const x of [left,right-.12])wall(x,roofY,front+.12,.12,.65,roofD-.24,'#66646b','#99959a');
+    for(const z of [front,back-.12])wall(left,roofY,z,roofW,parapetHeight,.12,'#66646b','#99959a');
+    for(const x of [left,right-.12])wall(x,roofY,front+.12,.12,parapetHeight,roofD-.24,'#66646b','#99959a');
     drawRoofHut((x,y,z,...args)=>box(x,roofY+y,z,...args),
-      (x,y,z,...args)=>wall(x,roofY+y,z,...args));
+      (x,y,z,...args)=>wall(x,roofY+y,z,...args),building.color);
+    const lining=.002,innerLeft=hutLeft+.12,innerRight=hutRight-.12;
+    for(const x of [innerLeft,innerRight-lining])
+      box(x,roofY,near,lining,hutHeight,far-near,'#a89f8d');
+    box(innerLeft,roofY,near,innerRight-innerLeft,hutHeight,lining,'#c8bfa9');
+    const jamb=hingeX+roofDoorWidth;
+    box(innerLeft,roofY,far-lining,hingeX-innerLeft,hutHeight,lining,'#c8bfa9');
+    box(jamb,roofY,far-lining,innerRight-jamb,hutHeight,lining,'#c8bfa9');
+    box(hingeX,roofY+roofDoorHeight,far-lining,roofDoorWidth,hutHeight-roofDoorHeight,lining,'#c8bfa9');
     const guardEnd=middle+.035+railWidth;
     const guardLength=guardEnd-near;
     box(width-railWidth,roofY+railHeight,near,railWidth,railDepth,guardLength,railColor);

@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createFriesFrontage} from './three-fries-frontage.js';
 import {createInteriorGeometryBuilder} from './three-interior-scene.js';
-import {drawResidentialStreetHut} from './residential-hall.js';
+import {drawResidentialStreetHut,residentialParapetHeight} from './residential-hall.js';
 import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
@@ -86,18 +86,40 @@ function createWindowAtlas(){
   return atlas;
 }
 
-function wallMaterial(texture,atlas,building){
+// Return the bottom texel of the row crossed by the adjoining roof or its parapet.
+function coveredWindowRow(b,side,roof){
+  if(!roof||b.h<=roof.h)return -100;
+  const sharedEdge=side<2
+    ? (side===0?b.z===roof.z+roof.d:b.z+b.d===roof.z)&&b.x<roof.x+roof.w&&roof.x<b.x+b.w
+    : (side===2?b.x===roof.x+roof.w:b.x+b.w===roof.x)&&b.z<roof.z+roof.d&&roof.z<b.z+b.d;
+  if(!sharedEdge)return -100;
+  const first=(b.sign==='CAFE'?50:65)+11;
+  const edge=(roof.h+residentialParapetHeight)*9;
+  const bottom=first+26*Math.floor((edge-first)/26);
+  return bottom>=first&&bottom<edge&&bottom+15>roof.h*9?bottom:-100;
+}
+
+function wallMaterial(texture,atlas,building,row){
   const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
   material.onBeforeCompile=shader=>{
+    shader.uniforms.coveredRow=row;
     shader.uniforms.windowAtlas={value:atlas};
     shader.uniforms.wallColour={value:new THREE.Color(building.color)};
     shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height*160/texture.image.width,building.seed%33)};
     shader.fragmentShader=`uniform sampler2D windowAtlas;
+      uniform float coveredRow;
       uniform vec3 wallColour;
       uniform vec3 wallLayout;
       `+shader.fragmentShader.replace('#include <map_fragment>',`
       float fromBottom = vMapUv.y * wallLayout.x;
-      if (fromBottom < wallLayout.y) {
+      float column = floor(vMapUv.x * 160.0);
+      bool covered = fromBottom > coveredRow && fromBottom <= coveredRow + 15.0;
+      // Baked hotel storefronts also contain windows beside the vertical sign.
+      bool bakedWindow = column >= 9.0 && mod(column - 9.0, 25.0) < 12.0
+        && (wallLayout.y < 144.0 || column < 132.0 || coveredRow >= 137.0);
+      if (covered && (fromBottom >= wallLayout.y || bakedWindow)) {
+        diffuseColor.rgb *= wallColour;
+      } else if (fromBottom < wallLayout.y) {
         diffuseColor *= texture2D(map, vec2(vMapUv.x, fromBottom / wallLayout.y));
       } else {
         float y = floor(wallLayout.x - fromBottom - 5.5);
@@ -111,13 +133,13 @@ function wallMaterial(texture,atlas,building){
 }
 
 // Centered on the lot so each shared roof can face any of the four streets.
-function drawRoof({box},kind,w,d){
+function drawRoof({box},kind,w,d,wallColor){
   const edge='#38364b',cap='#625d72',shade='#262639';
   for(const z of [-d/2,d/2-.2])box(-w/2,0,z,w,.38,.2,edge,cap,shade);
   for(const x of [-w/2,w/2-.2])box(x,0,-d/2+.2,.2,.38,d-.4,shade,cap,edge);
 
   if(kind===4){
-    drawResidentialStreetHut(box);
+    drawResidentialStreetHut(box,wallColor);
   }else if(kind===0){
     // Ventilation cabinet with a recessed grille.
     box(-5,0,2,2.4,.18,1.6,shade);
@@ -150,6 +172,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
   const friesFrontages=new Map();
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
+  let roofBuilding=null;
   const visible=[false,false,false,false];
   function geometry(side){
     if(models.has(side))return models.get(side);
@@ -169,6 +192,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
   function release(entry){scene.remove(entry.group);for(const {texture,material} of entry.artwork.values()){texture.dispose();material.dispose();}}
   return {
     beginFrame(frame){
+      roofBuilding=frame.roofBuilding;
       // Previous version, which allocated two arrays and a callback every frame:
       // const loaded=new Set([...frame.city.chunks.values()].flatMap(chunk=>chunk.buildings??[]));
       const loaded=new Set();
@@ -185,8 +209,9 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       if(!entry){
         const group=new THREE.Group();group.name=`building:${x},${z}`;group.matrixAutoUpdate=false;scene.add(group);
         // Half the roofs have only a parapet. Reuse geometry across lots.
-        const kind=building.sign==='CAFE'?4:Math.min(building.seed%6,3),key=`${w}:${d}:${kind}`;
-        if(!roofs.has(key))roofs.set(key,roofBuilder.build(parts=>drawRoof(parts,kind,w,d)));
+        const kind=building.sign==='CAFE'?4:Math.min(building.seed%6,3);
+        const wallColor=kind===4?building.color:'',key=`${w}:${d}:${kind}:${wallColor}`;
+        if(!roofs.has(key))roofs.set(key,roofBuilder.build(parts=>drawRoof(parts,kind,w,d,wallColor)));
         const roof=new THREE.Mesh(roofs.get(key),roofMaterial);
         roof.position.set(.5,1,-.5);
         roof.scale.set(1/w,1/h,1/d);
@@ -257,9 +282,11 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         if(!artwork){
           const texture=new THREE.CanvasTexture(image);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
           atlas??=createWindowAtlas();
-          const material=wallMaterial(texture,atlas,building);
-          artwork={texture,material};entry.artwork.set(image,artwork);
+          const row={value:-100};
+          const material=wallMaterial(texture,atlas,building,row);
+          artwork={texture,material,row};entry.artwork.set(image,artwork);
         }
+        artwork.row.value=coveredWindowRow(building,side,roofBuilding);
         let mesh=entry.walls.get(side);
         if(!mesh){mesh=new THREE.Mesh(geometry(side),artwork.material);mesh.name=`building-wall:${side}`;mesh.matrixAutoUpdate=false;entry.walls.set(side,mesh);entry.group.add(mesh);}
         mesh.material=artwork.material;mesh.visible=true;
