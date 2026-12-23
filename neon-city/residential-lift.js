@@ -1,68 +1,135 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {BoxGeometry,CylinderGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,OrthographicCamera,Raycaster,Scene,Vector2} from './vendor/three/three.module.js';
+import {BoxGeometry,BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,OrthographicCamera,PlaneGeometry,Raycaster,Scene,Vector2} from './vendor/three/three.module.js';
+import {createRoomMirror,createMirrorPlayer} from './three-room-mirror.js';
 import {nearestSurfaceTarget} from './three-floor-targets.js';
 
-const digits=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+const digits=['','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
 const segments=[['a',0,1],['b',.5,.5],['c',.5,-.5],['d',0,-1],['e',-.5,-.5],['f',-.5,.5],['g',0,0]];
+// The diagonal slash distinguishes the ground-floor zero from the letter O.
+const groundGlyph=[
+  [0,.89,1.54,.22],[0,-.89,1.54,.22],
+  [-.66,0,.22,1.56],[.66,0,.22,1.56],[0,0,.19,1.90,-Math.PI/5]
+];
+const floorGlyphs=digits.map((active,n)=>n===0?groundGlyph:segments
+  .filter(([letter])=>active.includes(letter))
+  .map(([letter,x,y])=>'adg'.includes(letter)?[x,y,.85,.18]:[x,y,.18,.83]));
 const halfDoor=.81,cabDepth=1.9,halfCab=1.12;
-const doorClearance=.004,leafHeight=2.24-2*doorClearance;
+// One continuous surface per leaf. The black seal is part of the face itself.
+function doorFace(){
+  const points=[],colors=[];
+  function strip(from,to,color){
+    const tint=new Color(color);
+    for(const [z,y] of [[from,0],[to,0],[to,1],[from,0],[to,1],[from,1]]){
+      points.push(0,y,z);
+      colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  strip(0,.019,'#050607');
+  strip(.019,1,'#778891');
+  const face=new BufferGeometry();
+  face.setAttribute('position',new Float32BufferAttribute(points,3));
+  face.setAttribute('color',new Float32BufferAttribute(colors,3));
+  return face;
+}
 
-export function createResidentialLift(room,{top,rise,scale,wallX,center,building}){
+export function createResidentialLift(room,{top,rise,scale,wallX,center,building,scene}){
   const resources=[],instances=[];
   const geometry=g=>(resources.push(g),g);
   const material=color=>{const m=new MeshBasicMaterial({color});resources.push(m);return m;};
-  const cube=geometry(new BoxGeometry()),round=geometry(new CylinderGeometry(1,1,1,20));
-  const bronze=material('#937955'),brass=material('#d0b182'),steel=material('#838b8c');
-  const walnut=material('#654838'),dark=material('#302a29'),light=material('#ebdcb8');
-  const red=material('#ff603e'),ivory=material('#f3e8ca');
+  const cube=geometry(new BoxGeometry()),plane=geometry(new PlaneGeometry());
+  const graphite=material('#29343c'),steel=material('#778891'),slate=material('#495963');
+  const glass=material('#182831'),accent=material('#85dfdf'),white=material('#e3f2ef');
   function box(parent,x,y,z,w,h,d,mat){
     const mesh=new Mesh(cube,mat);
     mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);return mesh;
   }
+  function panelFace(parent,x,y,z,w,h,mat){
+    const mesh=new Mesh(plane,mat);
+    mesh.position.set(x,y,z);mesh.scale.set(w,h,1);parent.add(mesh);return mesh;
+  }
   function digit(parent,n,x,y,z,size,mat){
-    for(const [letter,dx,dy] of segments){
-      if(!digits[n].includes(letter))continue;
-      const horizontal=letter==='a'||letter==='d'||letter==='g';
-      box(parent,x+dx*size,y+dy*size,z,(horizontal?.85:.18)*size,(horizontal?.18:.83)*size,.006,mat);
+    for(const [dx,dy,w,h,angle=0] of floorGlyphs[n]){
+      panelFace(parent,x+dx*size,y+dy*size,z,w*size,h*size,mat).rotation.z=angle;
     }
   }
 
   // All landing doors and LED segments share geometry across storeys.
   const count=top+1,placement=new Matrix4();
-  function batch(mat,n){
-    const mesh=new InstancedMesh(cube,mat,n);
+  function batch(mat,n,shape=cube){
+    const mesh=new InstancedMesh(shape,mat,n);
     mesh.frustumCulled=false;room.add(mesh);instances.push(mesh);return mesh;
   }
-  function place(mesh,i,x,y,z,w,h,d){
-    placement.makeScale(w,h,d).setPosition(x,y,z);mesh.setMatrixAt(i,placement);
+  const landingRotation=new Matrix4();
+  function place(mesh,i,x,y,z,w,h,d,angle=0){
+    placement.makeScale(w,h,d);
+    if(angle)placement.premultiply(landingRotation.makeRotationX(-angle));
+    placement.setPosition(x,y,z);mesh.setMatrixAt(i,placement);
     mesh.instanceMatrix.needsUpdate=true;
   }
-  const leaves=batch(steel,count*2),screens=batch(dark,count),led=batch(red,count*7);
-  for(let i=0;i<count;i++)place(screens,i,wallX-.045,i*rise+2.46,-center,.045,.31,.44);
+  const leafGeometry=geometry(doorFace());
+  const leafMaterial=new MeshBasicMaterial({vertexColors:true,side:DoubleSide});
+  resources.push(leafMaterial);
+  function doorPair(parent,x,y,z){
+    return [-1,1].map(sign=>{
+      const mesh=new Mesh(leafGeometry,leafMaterial);
+      mesh.position.set(x,y,z);
+      mesh.rotation.y=sign<0?Math.PI:0;
+      mesh.scale.set(1,2.24,halfDoor);
+      parent.add(mesh);
+      return mesh;
+    });
+  }
+  const landingDoors=Array.from({length:count},(_,i)=>doorPair(room,wallX+.06,i*rise,-center));
+  const landingFace=geometry(new PlaneGeometry().rotateY(-Math.PI/2));
+  const screens=batch(glass,count,landingFace),led=batch(material('#ff3931'),count*7,landingFace);
+  for(let i=0;i<count;i++)place(screens,i,wallX-.046,i*rise+2.46,-center,1,.25,.50);
 
   const car=new Group();car.position.set(wallX,0,-center);room.add(car);
-  box(car,cabDepth/2,-.05,0,cabDepth,.1,halfCab*2,bronze);
-  box(car,cabDepth/2,2.27,0,cabDepth,.06,halfCab*2,light);
-  box(car,cabDepth,1.12,0,.08,2.24,halfCab*2,walnut);
-  for(const sign of [-1,1]){
-    box(car,cabDepth/2,1.12,sign*halfCab,cabDepth,2.24,.08,walnut);
-    box(car,cabDepth/2,.86,sign*(halfCab-.07),cabDepth-.16,.045,.055,brass);
-    box(car,.16,1.12,sign*(halfCab+halfDoor)/2,.06,2.24,halfCab-halfDoor,walnut);
+  // Keep the full-width shell behind the back of the landing wall (.12).
+  // Only the doorway-width sill spans the wall, and stays at its landing when the cab travels.
+  const cabFront=.14,shellLength=cabDepth-cabFront,shellCenter=cabFront+shellLength/2;
+  box(car,shellCenter,-.05,0,shellLength,.1,halfCab*2,graphite);
+  const sills=batch(graphite,count);
+  for(let floor=0;floor<count;floor++){
+    place(sills,floor,wallX+cabFront/2,floor*rise-.05,-center,cabFront,.1,halfDoor*2);
   }
-  const carDoors=[-1,1].map(sign=>box(car,.14,1.12,sign*halfDoor/2,.045,leafHeight,halfDoor,steel));
+  box(car,shellCenter,2.27,0,shellLength,.06,halfCab*2,graphite);
+  box(car,cabDepth,1.12,0,.08,2.24,halfCab*2,slate);
+  for(const sign of [-1,1]){
+    box(car,shellCenter,1.12,sign*halfCab,shellLength,2.24,.08,slate);
+    box(car,shellCenter,2.23,sign*.78,shellLength-.18,.024,.10,white);
+    if(sign===1){
+      box(car,shellCenter,1.57,sign*(halfCab-.046),shellLength-.12,.32,.018,graphite);
+      box(car,shellCenter,1.42,sign*(halfCab-.06),shellLength-.12,.018,.014,accent);
+      box(car,shellCenter,.86,sign*(halfCab-.07),shellLength-.16,.045,.055,steel);
+    }
+    box(car,.16,1.12,sign*(halfCab+halfDoor)/2,.06,2.24,halfCab-halfDoor,slate);
+  }
+  const carDoors=doorPair(car,.16,0,0);
+
+  const mirrorWidth=1.72,mirrorHeight=1.3,frameWidth=.018;
+  const mirrorX=cabDepth-.055,mirrorY=1.26;
+  box(car,mirrorX+.006,mirrorY,0,.01,mirrorHeight+2*frameWidth,mirrorWidth+2*frameWidth,material('#adb1b3'));
+  const mirror=createRoomMirror(mirrorWidth,mirrorHeight);
+  mirror.rotation.y=-Math.PI/2;
+  mirror.position.set(mirrorX,mirrorY,0);
+  car.add(mirror);
+  const mirrorPlayer=createMirrorPlayer(scene);
+  const reflect=mirror.onBeforeRender;
+  mirror.onBeforeRender=function(renderer,scene,camera){
+    this.getReflectionCamera(camera).layers.enable(1);
+    reflect.call(this,renderer,scene,camera);
+  };
 
   const panel=new Group(),buttons=[];
-  const rows=Math.ceil(count/2),h=rows*.21+.17;
-  box(panel,0,0,0,.53,h,.045,bronze);
+  const rows=Math.ceil(count/2),h=rows*.105+.065;
+  panelFace(panel,0,0,0,.245,h,glass);
   for(let n=0;n<count;n++){
-    const x=(n%2-.5)*.225,y=((rows-1)/2-Math.floor(n/2))*.21;
-    for(const [radius,z,mat] of [[.091,.033,brass],[.075,.053,dark]]){
-      const button=new Mesh(round,mat);
-      button.rotation.x=Math.PI/2;button.scale.set(radius,.026,radius);
-      button.position.set(x,y,z);button.userData.floor=n;panel.add(button);
-      buttons.push(button);
-    }
-    digit(panel,n,x,y,.072,.04,ivory);
+    const x=(n%2-.5)*.108,y=((rows-1)/2-Math.floor(n/2))*.105;
+    const button=panelFace(panel,x,y,.001,.078,.073,slate);
+    button.userData.floor=n;
+    buttons.push(button);
+    digit(panel,n,x,y,.002,.019,white);
   }
   // Repeated button faces and numeral segments share draw calls in the car.
   // Keep individual pickable meshes in the close-up for Three.js raycasting.
@@ -77,7 +144,14 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
     parts.forEach((part,i)=>{part.updateMatrix();mesh.setMatrixAt(i,part.matrix);});
     mounted.add(mesh);instances.push(mesh);
   }
-  mounted.position.set(cabDepth-.05,1.18,0);mounted.rotation.y=-Math.PI/2;car.add(mounted);
+  const panelZ=-halfCab+.056;
+  mounted.position.set(shellCenter,1.18,panelZ);
+  car.add(mounted);
+  const displayY=h/2+.088;
+  const indicators=[panel,mounted].map(parent=>{
+    panelFace(parent,0,displayY,0,.22,.13,glass);
+    return Array.from({length:7},()=>panelFace(parent,0,displayY,.001,1,1,led.material));
+  });
   const closeup=new Scene();closeup.add(panel);
   const extent=Math.max(.52,h*.65);
   const camera=new OrthographicCamera(-extent*16/9,extent*16/9,extent,-extent,.01,5);
@@ -87,39 +161,40 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
   function draw(){
     car.position.y=position*rise;
     const level=Math.round(position);
-    // Only the part of a sliding leaf inside the opening is visible.
-    // Keep the outside edge at the jamb as the leading edge retracts.
-    const outer=halfDoor-doorClearance;
-    let visibleLeaves=0;
-    for(let i=0;i<count;i++){
-      const inner=doorClearance+(i===position?open:0)*(outer-doorClearance);
-      if(inner>=outer)continue;
-      for(const sign of [-1,1]){
-        place(leaves,visibleLeaves++,wallX+.055,i*rise+1.12,-center+sign*(inner+outer)/2,
-          .045,leafHeight,outer-inner);
-      }
+    // At a landing the same pair is visible from the hallway and the cab.
+    // Between floors the moving cab needs its own closed inner surface.
+    const docked=Number.isInteger(position);
+    for(const leaf of carDoors)leaf.visible=!docked;
+    for(let floor=0;floor<count;floor++){
+      const amount=floor===position?open:0;
+      landingDoors[floor].forEach((leaf,index)=>{
+        leaf.visible=amount<1;
+        leaf.position.z=-center+(index===0?-1:1)*halfDoor*amount;
+        leaf.scale.z=halfDoor*(1-amount);
+      });
     }
-    leaves.count=visibleLeaves;
-    const inner=doorClearance+open*(outer-doorClearance);
-    carDoors.forEach((leaf,j)=>{
-      leaf.visible=open<1;
-      leaf.scale.z=outer-inner;
-      leaf.position.z=(j?1:-1)*(inner+outer)/2;
-    });
     if(level===lastDigit)return;
     lastDigit=level;
+    const glyph=floorGlyphs[level];
+    for(const indicator of indicators)indicator.forEach((mesh,i)=>{
+      mesh.visible=i<glyph.length;
+      if(!mesh.visible)return;
+      const [x,y,w,h,angle=0]=glyph[i];
+      mesh.rotation.z=angle;
+      mesh.position.set(x*.045,displayY+y*.045,.001);
+      mesh.scale.set(w*.045,h*.045,1);
+    });
     let index=0;
-    for(let floor=0;floor<count;floor++)for(const [letter,x,y] of segments){
-      if(!digits[level].includes(letter))continue;
-      const horizontal='adg'.includes(letter);
-      place(led,index++,wallX-.072,floor*rise+2.46+y*.105,-center+x*.105,.008,horizontal?.019:.087,horizontal?.089:.019);
+    for(let floor=0;floor<count;floor++)for(const [x,y,w,h,angle] of glyph){
+      place(led,index++,wallX-.047,floor*rise+2.46+y*.084,-center+x*.084,1,h*.084,w*.084,angle);
     }
     led.count=index;
   }
   draw();
   const callZ=center+halfDoor+.195;
   const callTarget={minX:wallX*scale,maxX:wallX*scale,minZ:(callZ-.14)*scale,maxZ:(callZ+.14)*scale};
-  const panelTarget={minX:(wallX+cabDepth-.10)*scale,maxX:(wallX+cabDepth-.10)*scale,minZ:(center-.32)*scale,maxZ:(center+.32)*scale};
+  const panelTarget={minX:(wallX+shellCenter-.16)*scale,maxX:(wallX+shellCenter+.16)*scale,
+    minZ:(center-panelZ)*scale,maxZ:(center-panelZ)*scale};
   function choose(n){
     if(!Number.isInteger(n)||n<0||n>top)return;
     destination=n;called=true;zoom=false;
@@ -129,6 +204,7 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
       actor.x<=(wallX+cabDepth)*scale&&Math.abs(actor.z/scale-center)<halfCab;
   }
   return {
+    updateReflection(frame){mirrorPlayer.update(frame);},
     get zoomed(){return zoom;},
     interact(actor){
       if(inCar(actor)){
@@ -173,6 +249,7 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
     },
     key(key){
       if(key===' '||key==='Enter'||key==='Escape')zoom=false;
+      else if(key==='g'||key==='G')choose(0);
       else if(/^\d$/.test(key))choose(Number(key));
     },
     pointer(x,y){
@@ -186,6 +263,6 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
       const auto=renderer.autoClear;renderer.autoClear=false;
       try{renderer.clearDepth();renderer.render(closeup,camera);}finally{renderer.autoClear=auto;}
     },
-    dispose(){for(const mesh of instances)mesh.dispose();for(const resource of resources)resource.dispose();}
+    dispose(){mirror.geometry.dispose();mirror.dispose();mirrorPlayer.dispose();for(const mesh of instances)mesh.dispose();for(const resource of resources)resource.dispose();}
   };
 }

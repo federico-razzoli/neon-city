@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {drawLiftCallButton} from './lift-call-button.js';
 import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,InstancedMesh,Mesh,MeshBasicMaterial,Plane,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
@@ -68,12 +69,19 @@ export function drawResidentialStreetHut(box,wallColor){
 }
 
 const flatOpening=3.5/scale-.11,trim='#584d49';
-function drawHallDoor(box,kind){
+function drawHallDoor(box,kind,face){
   const lift=kind==='lift',w=lift?1.62:2*doorHalfWidth,wood='#754f40';
   function panel(a,b,w,h,relief,color,thickness=.025){
     box(a,b,-relief-thickness,w,h,thickness,color);
   }
   const opening=kind==='flat'?flatOpening:2.24;
+  if(lift){
+    panel(-w/2,opening,w,.11,.012,'#29343c');
+    const buttonX=-w/2-.195;
+    drawLiftCallButton((vertices,color)=>
+      face(vertices.map(({x,y,z})=>({x:buttonX+x/scale,y:y/scale,z:z/scale})),color),0,0);
+    return;
+  }
   panel(-w/2-.08,0,.08,opening+.11,.012,trim);
   panel(w/2,0,.08,opening+.11,.012,trim);
   panel(-w/2,opening,w,.11,.012,trim);
@@ -84,24 +92,20 @@ function drawHallDoor(box,kind){
   }else if(kind==='flat'){
     panel(-w/2,0,w,opening,.012,wood,.056);
   }
-  if(lift){
-    panel(-w/2-.26,1,.13,.23,.04,'#595d60');
-    panel(-w/2-.22,1.08,.05,.05,.073,'#ead99e');
-  }else{
-    const handleCenterY=.96+.045/2;
-    if(kind==='flat'){
-      const bellCenter=w/2+.17;
-      panel(bellCenter-.026,handleCenterY-.0425,.052,.085,0,'#625a52',.002);
-      const buttonSize=.04/scale;
-      panel(bellCenter-buttonSize/2,handleCenterY-buttonSize/2,buttonSize,buttonSize,.002,'#e3d8bb',.001);
-      panel(-.19,.65,.38,.09,.074,'#92784f');
-      panel(-.165,.667,.33,.058,.080,'#c7aa76');
-      panel(-.165,.667,.33,.009,.084,'#806644');
-    }
-    const handleWidth=.14;
-    const handleX=.29;
-    panel(handleX,.96,handleWidth,.045,.084,'#d3b780');
+
+  const handleCenterY=.96+.045/2;
+  if(kind==='flat'){
+    const bellCenter=w/2+.17;
+    panel(bellCenter-.026,handleCenterY-.0425,.052,.085,0,'#625a52',.002);
+    const buttonSize=.04/scale;
+    panel(bellCenter-buttonSize/2,handleCenterY-buttonSize/2,buttonSize,buttonSize,.002,'#e3d8bb',.001);
+    panel(-.19,.65,.38,.09,.074,'#92784f');
+    panel(-.165,.667,.33,.058,.080,'#c7aa76');
+    panel(-.165,.667,.33,.009,.084,'#806644');
   }
+  const handleWidth=.14;
+  const handleX=.29;
+  panel(handleX,.96,handleWidth,.045,.084,'#d3b780');
 }
 
 export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scale));
@@ -243,11 +247,11 @@ export function createResidentialHall(building,streetScene){
   const doorPlacements={flat:[],lift:[]};
   const room=createThreeInteriorScene({name:'residential',viewport:CLOSE_WALL_VIEW,background:'#24253e',actorsFor:()=>[],createExtras({scene,room,builder,material}){
     room.scale.setScalar(scale);
-    lift=createResidentialLift(room,{top,rise,scale,wallX:width,center:liftCenter,building});
+    lift=createResidentialLift(room,{top,rise,scale,wallX:width,center:liftCenter,building,scene});
     const doorInstances=[];
     for(const [kind,placements] of Object.entries(doorPlacements)){
       if(!placements.length)continue;
-      const geometry=builder.build(({box})=>drawHallDoor(box,kind));
+      const geometry=builder.build(({box,face})=>drawHallDoor(box,kind,face));
       const mesh=new InstancedMesh(geometry,material,placements.length);
       placements.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
       room.add(mesh);
@@ -314,6 +318,7 @@ export function createResidentialHall(building,streetScene){
     const hallMaterials=[material,glass,pane.material,entrance.root.material];
     let clipped=false;
     return {prepare:windows.prepare.bind(windows),update(frame){
+      lift.updateReflection(frame);
       windows.update(frame);
       const onRoof=Boolean(rooftopObserver(frame.player));
       if(clipped===onRoof)return;

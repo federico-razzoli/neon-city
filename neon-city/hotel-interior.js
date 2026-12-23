@@ -17,6 +17,7 @@ along with this program (see LICENSE in the repository root).
 If not, see <https://www.gnu.org/licenses/>.
 */
 
+import {drawLiftCallButton} from './lift-call-button.js';
 import {CLERK_SIDE_REPLY,crossesCounterFront,behindClerkDesk} from './clerk-interaction.js';
 import {BoxGeometry,CylinderGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector2,Vector3} from './vendor/three/three.module.js';
 import {doorwayTarget,nearestFloorTarget} from './three-floor-targets.js';
@@ -560,9 +561,7 @@ export function drawHotelInterior({face,quad,box,look:facade,receptionist=NURSE_
   box(lift.x-.02,0,D-.13,.04,3.1,.02,'#3c3732');
   box(lift.x-.35,3.5,D-.08,.7,.3,.06,'#1a1210');
   box(lift.x-.05,3.6,D-.1,.1,.1,.02,'#d8c48c');
-  const button=HOTEL.liftButton;
-  box(button.x-button.halfWidth,1.05,D-.08,2*button.halfWidth,.32,.06,look.metal);
-  box(button.x-.04,1.15,D-.1,.08,.08,.02,'#e8b04a');
+  drawLiftCallButton(face,HOTEL.liftButton.x,D,look.metal);
 
   // A crystal chandelier hangs over the middle of the hall.
   const ch=HOTEL.chandelier,base=H-3;

@@ -2,9 +2,9 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createThreeSinkWater} from './three-sink-water.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
-import {Reflector} from './vendor/three/Reflector.js';
+import {createRoomMirror,createMirrorPlayer} from './three-room-mirror.js';
 import {CLOSE_WALL_VIEW,createThreeInteriorScene} from './three-interior-scene.js';
-import {LAVATORY,blueNoteSink,drawLavatory,drawCubicle,drawLavatoryIndicator,mirrorOf,playerSilhouetteContours} from './lavatory.js?v=staff-room-1';
+import {LAVATORY,blueNoteSink,drawLavatory,drawCubicle,drawLavatoryIndicator,mirrorOf} from './lavatory.js?v=staff-room-1';
 import {bansheeFrame,bansheePortrait} from './banshee.js?v=6';
 import {NATIVE_VIEW} from './render-camera.js';
 
@@ -20,23 +20,12 @@ export function createThreeLavatoryScene({imageFor,now=()=>performance.now()/100
       }));
       const water=createThreeSinkWater(LAVATORY.sinks);scene.add(water.group);
       const mirrors=LAVATORY.sinks.map((sink,i)=>{
-        const m=mirrorOf(sink),geometry=new THREE.PlaneGeometry(m.z1-m.z0,m.y1-m.y0);
-        const mirror=new Reflector(geometry,{textureWidth:640,textureHeight:360,multisample:0,clipBias:0,color:0x7f7f7f});
+        const m=mirrorOf(sink),mirror=createRoomMirror(m.z1-m.z0,m.y1-m.y0);
         mirror.name=`lavatory-mirror-${i}`;mirror.position.set(m.x-.002,(m.y0+m.y1)/2,-(m.z0+m.z1)/2);
         mirror.rotation.y=-Math.PI/2;
-        mirror.getRenderTarget().texture.magFilter=THREE.NearestFilter;
-        mirror.getRenderTarget().texture.minFilter=THREE.NearestFilter;
         scene.add(mirror);return mirror;
       });
-      const silhouette=new THREE.Group();silhouette.name='lavatory-player-silhouette';scene.add(silhouette);
-      const silhouetteMaterial=new THREE.MeshBasicMaterial({color:'#0b0b10',toneMapped:false});
-      const legs=[[[.025,.95],[.17,.95],[.16,0],[.035,0]],[[-.17,.95],[-.025,.95],[-.035,0],[-.16,0]]];
-      for(const [i,points] of [...playerSilhouetteContours(),...legs].entries()){
-        const shape=new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y)));
-        const depth=i===0?.20:.16;
-        const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,steps:1});geometry.translate(0,0,-depth/2);
-        const mesh=new THREE.Mesh(geometry,silhouetteMaterial);mesh.layers.set(1);silhouette.add(mesh);
-      }
+      const silhouette=createMirrorPlayer(scene);
       const reflectors=[...mirrors,...water.reflectors];
       for(const mirror of reflectors){
         const reflect=mirror.onBeforeRender;
@@ -53,13 +42,12 @@ export function createThreeLavatoryScene({imageFor,now=()=>performance.now()/100
         update(frame){
           flags.forEach((pair,i)=>pair.forEach((mesh,j)=>{mesh.visible=(frame.lavatoryOccupied[i]!==false)===!!j;}));
           water.update(frame.lavatoryTaps,now(),frame.running??true);
-          silhouette.position.set(frame.player.x,frame.eye-1.65,-frame.player.z);
-          silhouette.rotation.y=-frame.player.angle;
+          silhouette.update(frame);
         },
         dispose(){
           for(const mesh of flags.flat())mesh.geometry.dispose();water.dispose();
           for(const mirror of mirrors){mirror.geometry.dispose();mirror.dispose();}
-          for(const mesh of silhouette.children)mesh.geometry.dispose();silhouetteMaterial.dispose();
+          silhouette.dispose();
         }
       };
     }
