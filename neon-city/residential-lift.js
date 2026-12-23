@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {BoxGeometry,BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,OrthographicCamera,PlaneGeometry,Raycaster,Scene,Vector2} from './vendor/three/three.module.js';
 import {createRoomMirror,createMirrorPlayer} from './three-room-mirror.js';
+import {fxOutput} from './audio-options.js';
 import {nearestSurfaceTarget} from './three-floor-targets.js';
 
 const digits=['','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
@@ -158,6 +159,22 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
   camera.position.z=2;camera.updateMatrixWorld();panel.updateMatrixWorld(true);
   const ray=new Raycaster(),pointer=new Vector2();
   let position=building.liftFloor??0,destination=position,open=0,doorState='closed',holdTime=0,zoom=false,lastDigit=-1;
+  let soundLoad=null,soundBuffer=null,doorDirection=0,travelling=false;
+  const voices=new Map();
+  function playCue(context,slot,channel,distance){
+    if(!soundBuffer||context?.state!=='running')return;
+    voices.get(channel)?.stop();
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=soundBuffer;
+    gain.gain.value=.75/(1+.22*distance);
+    source.connect(gain);gain.connect(fxOutput(context));
+    voices.set(channel,source);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(voices.get(channel)===source)voices.delete(channel);
+    };
+    source.start(0,slot*1.4,channel==='doors'?.56:1.4);
+  }
   function draw(){
     car.position.y=position*rise;
     const level=Math.round(position);
@@ -223,7 +240,13 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
         !nearestSurfaceTarget(actor,[callTarget],2.5))return false;
       choose(floor);return true;
     },
-    update(dt,actor,companion,droppedItems){
+    update(dt,actor,companion,droppedItems,context){
+      if(context&&!soundLoad){
+        soundLoad=fetch(new URL('./assets/residential-lift.wav',import.meta.url))
+          .then(response=>response.ok?response.arrayBuffer():Promise.reject())
+          .then(data=>context.decodeAudioData(data))
+          .then(buffer=>{soundBuffer=buffer;}).catch(()=>{});
+      }
       const before=position,previousOpen=open,riding=inCar(actor);
       const companionRiding=companion&&inCar(companion);
       if(doorState==='holding'){
@@ -257,7 +280,17 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
       }
       if(riding)actor.hallHeight=position*rise*scale;
       if(companionRiding)companion.ground=companion.y=companion.hallHeight=position*rise*scale;
-      if(before!==position||open!==previousOpen)draw();
+      const moving=before!==position,direction=Math.sign(open-previousOpen);
+      if(moving||direction){
+        const distance=Math.hypot(actor.x-wallX*scale,actor.z-center*scale,
+          (actor.hallHeight??0)-position*rise*scale);
+        if(moving&&!travelling)playCue(context,2,'motor',distance);
+        if(moving&&position===destination)playCue(context,3,'motor',distance);
+        if(direction&&direction!==doorDirection)playCue(context,direction>0?0:1,'doors',distance);
+        draw();
+      }
+      travelling=moving&&position!==destination;
+      doorDirection=direction;
     },
     // Handle only the cab footprint and its threshold. Ordinary hall movement
     // continues to use the hall's floor and wall collisions.
@@ -292,6 +325,6 @@ export function createResidentialLift(room,{top,rise,scale,wallX,center,building
       const auto=renderer.autoClear;renderer.autoClear=false;
       try{renderer.clearDepth();renderer.render(closeup,camera);}finally{renderer.autoClear=auto;}
     },
-    dispose(){mirror.geometry.dispose();mirror.dispose();mirrorPlayer.dispose();for(const mesh of instances)mesh.dispose();for(const resource of resources)resource.dispose();}
+    dispose(){for(const source of voices.values())source.stop();mirror.geometry.dispose();mirror.dispose();mirrorPlayer.dispose();for(const mesh of instances)mesh.dispose();for(const resource of resources)resource.dispose();}
   };
 }

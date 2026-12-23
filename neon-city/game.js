@@ -1756,7 +1756,7 @@ function tick(now){
     }else if(insideResidential){
       const companion=activeCompanion?.visible&&activeCompanion.room==='residential'?activeCompanion:null;
       const chunk=city.chunks.get(`${Math.floor(currentVenue.x/64)},${Math.floor(currentVenue.z/64)}`);
-      threeRenderer?.residentialHall?.lift.update(cameraDt,player,companion,chunk?.droppedItems);
+      threeRenderer?.residentialHall?.lift.update(cameraDt,player,companion,chunk?.droppedItems,audioContext);
       threeRenderer?.residentialHall?.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,
         (Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
       document.querySelector('#message').textContent=notice?noticeText:'';
