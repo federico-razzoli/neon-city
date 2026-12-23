@@ -2,6 +2,7 @@
 import {Box3,BoxGeometry,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
+import {createStorefrontStreet,storefrontWindowView} from './three-storefront-street.js';
 import {residentialDoorModel,residentialDoorPixelHeight,residentialDoorPixelWidth,residentialEntrance,residentialFrameHeight} from './residential-entrance.js';
 
 const frontHeight=residentialFrameHeight*residentialDoorPixelHeight;
@@ -10,6 +11,7 @@ const doorCenter=3,doorHalfWidth=.53;
 export const hallDoor={x:doorCenter*scale,z:0,halfWidth:doorHalfWidth*scale};
 export const hallSpawn={x:hallDoor.x,z:.85*scale,angle:0};
 const width=6,depth=10,landing=1.25;
+const windowWidth=3.2,windowSill=.7,windowHeight=1.55;
 const pitch=1.6/3,slabThickness=.12;
 const originalRise=2*5.4*pitch;
 const doorTop=frontHeight/scale;
@@ -26,9 +28,10 @@ const turn=width+run,end=turn+landing;
 
 export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scale));
 
-export function createResidentialHall(building){
+export function createResidentialHall(building,streetScene){
   const top=building.upperFloors;
-  const entryHalfWidth=residentialEntrance(building).halfWidth/scale;
+  const entry=residentialEntrance(building);
+  const entryHalfWidth=entry.halfWidth/scale;
   const entryHeight=doorTop;
   const floors=[],walls=[],groundObstacles=[];
   const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3();
@@ -88,7 +91,33 @@ export function createResidentialHall(building){
     }));
     pane.position.set(doorCenter,1.575,-depth+.06);
     room.add(pane);
-    return {dispose(){entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
+    const panes=Array.from({length:top},(_,i)=>({
+      x:(doorCenter-windowWidth/2)*scale,y:((i+1)*rise+windowSill)*scale,
+      z:0,w:windowWidth*scale,h:windowHeight*scale
+    }));
+    const layout={
+      panes,doorX:hallDoor.x,wallFor:()=>({...entry,nx:0}),
+      heightOffset:0,
+      preparationPoints:panes.map((_,i)=>[hallDoor.x,.7,(i+1)*rise*scale+1.65])
+    };
+    const windows=createStorefrontStreet(scene,layout,{
+      streetScene,
+      windowViewFor(frame){
+        // Interior storeys are taller than their corresponding facade rows.
+        const floor=Math.max(1,Math.min(top,(frame.eye-1.65)/(rise*scale)));
+        layout.heightOffset=floor*rise*scale-frontHeight-(floor-1)*26/9;
+        return storefrontWindowView(frame,layout);
+      }
+    });
+    const glazing=new PlaneGeometry(windowWidth,windowHeight);
+    const glass=new MeshBasicMaterial({color:'#a6c8be',transparent:true,opacity:.15,depthWrite:false});
+    for(let floor=1;floor<=top;floor++){
+      const window=new Mesh(glazing,glass);
+      window.position.set(doorCenter,floor*rise+windowSill+windowHeight/2,.045);
+      window.rotation.y=Math.PI;
+      room.add(window);
+    }
+    return {prepare:windows.prepare.bind(windows),update:frame=>windows.update(frame),dispose(){windows.dispose();glazing.dispose();glass.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
   },drawRoom({box,primitive}){
     function solid(collection,x,y,z,w,h,d,...colors){
       collection.push(new Box3(new Vector3(x,y,z),new Vector3(x+w,y+h,z+d)));
@@ -171,7 +200,18 @@ export function createResidentialHall(building){
         box(x+(x?.014:0),y+.002,z,1-(x?.014:0),.003,.014,'#847c74');
       for(let x=1;x<width;x++)box(x,y+.002,0,.014,.003,depth,'#847c74');
       hallWall('left',y,0,depth,floor?[[3,'flat'],[7,'flat']]:[]);
-      hallWall('front',y,0,width,[[doorCenter,floor?'flat':'entry']]);
+      if(floor===0)hallWall('front',y,0,width,[[doorCenter,'entry']]);
+      else{
+        const left=doorCenter-windowWidth/2,right=left+windowWidth,head=windowSill+windowHeight;
+        hallWall('front',y,0,left,[]);
+        hallWall('front',y,right,width,[]);
+        wall(left,y,-.12,windowWidth,windowSill,.12,'#a9a094');
+        wall(left,y+head,-.12,windowWidth,rise-head,.12,'#a9a094');
+        for(const x of [left,doorCenter-.03,right-.06])
+          box(x,y+windowSill,-.08,.06,windowHeight,.10,trim);
+        box(left,y+head-.06,-.08,windowWidth,.06,.10,trim);
+        box(left-.07,y+windowSill-.04,-.12,windowWidth+.14,.08,.24,trim);
+      }
       hallWall('back',y,0,width,[[doorCenter,floor?'flat':'yard']]);
       hallWall('right',y,0,near,[]);
       hallWall('right',y,far,depth,floor?[[5.55,'lift'],[8.25,'flat']]:[[5.55,'lift']]);

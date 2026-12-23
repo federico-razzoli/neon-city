@@ -27,12 +27,11 @@ import {createThreeCarHorns} from './three-car-horns.js';
 import {createThreeStreetScene} from './three-street-scene.js';
 
 // Venues opt into one-way street ownership by registering their scene factory.
-const streetWindowVenues=new Map([['fries',createFriesScene],['cafe',createThreeCafeScene],['bookshop',createThreeBookshopScene],['blue-note',createBlueNoteScene]]);
+const streetWindowVenues=new Map([['residential',({venue,streetScene})=>createResidentialHall(venue,streetScene)],['fries',createFriesScene],['cafe',createThreeCafeScene],['bookshop',createThreeBookshopScene],['blue-note',createBlueNoteScene]]);
 
 function createScene(destination,hotel,floor,streetScene){
   const windowVenue=streetWindowVenues.get(destination);
   if(windowVenue)return windowVenue({streetScene,venue:hotel});
-  if(destination==='residential')return createResidentialHall(hotel);
   if(destination==='wines')return createThreeWineShopScene();
   if(destination==='street')return createThreeStreetScene();
   if(destination==='lavatory')return createThreeLavatoryScene();
