@@ -64,8 +64,7 @@ export const residentialFloor=actor=>Math.round((actor.hallHeight??0)/(rise*scal
 
 export function createResidentialHall(building,streetScene){
   const top=building.upperFloors,roofY=(top+1)*rise;
-  // The four adjoining lots form one block. Anchor the interior stair head
-  // at the centre of its street lot when translating to city coordinates.
+  // Align the stair head with the hut at the centre of this building.
   const originX=building.x+building.w/2-(hutLeft+hutRight)*scale/2;
   const originZ=building.z+building.d/2-(hutFront+hutBack)*scale/2;
   const doorTarget={x:roofDoorX*scale,z:hutBack*scale};
@@ -382,9 +381,9 @@ export function createResidentialHall(building,streetScene){
           new Vector3(width,y+railHeight+railDepth,upperEdge)));
       }
     }
-    const roofW=2*building.w/scale,roofD=2*building.d/scale;
-    const left=(building.x-building.i*building.w-originX)/scale,right=left+roofW;
-    const front=(building.z-building.j*building.d-originZ)/scale,back=front+roofD;
+    const roofW=building.w/scale,roofD=building.d/scale;
+    const left=(building.x-originX)/scale,right=left+roofW;
+    const front=(building.z-originZ)/scale,back=front+roofD;
     function deck(x,z,w,d){
       floorSlab(x,roofY-slabThickness,z,w,slabThickness,d,'#68666a','#807e80');
     }
@@ -415,12 +414,23 @@ export function createResidentialHall(building,streetScene){
   room.move=move;
   const street=createElevatedStreetView();
   const streetOrigin={x:originX,z:originZ,nx:0,nz:1};
+  const stairHead={x:width*scale,z:(middle+.035+far)*scale/2};
   function rooftopObserver(actor){
     if((actor.hallHeight??0)+1.65<roofY*scale)return null;
     return streetViewPosition(actor,0,0,streetOrigin);
   }
   return {...room,
-    rooftopObserver,
+    streetObserver(actor){
+      return rooftopObserver(actor)??streetViewPosition({...actor,...stairHead},0,0,streetOrigin);
+    },
+    prepare(renderer,frame){
+      room.prepare(renderer,frame);
+      // Warm the actual rooftop scene from the top flight before presenting the hall.
+      const observer=streetViewPosition({...frame.player,...stairHead},0,0,streetOrigin);
+      for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+        street.render(renderer,frame,{...observer,angle},building.h+1.65,building);
+      }
+    },
     renderBackground(renderer,frame){
       const player=rooftopObserver(frame.player);
       if(!player)return false;

@@ -10,10 +10,10 @@ export function streetViewPosition(actor,localX,localZ,wall){
 export function createElevatedStreetView(){
   let street=null;
   return {
-    render(renderer,frame,player,eye,roofBlockOwner){
+    render(renderer,frame,player,eye,roofBuilding){
       street??=createThreeStreetScene();
       street.update({...frame,player,eye,insideResidential:false,insideHotel:false,indoors:false,
-        hotelCorridor:false,hotelStairs:null,itemRoom:'street',roofBlockOwner,
+        hotelCorridor:false,hotelStairs:null,itemRoom:'street',roofBuilding,
         skyView:{...frame.skyView,angle:player.angle}});
       renderer.render(street.scene,street.camera);
     },

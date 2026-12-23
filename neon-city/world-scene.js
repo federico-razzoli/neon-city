@@ -263,7 +263,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
       });
     }
   }
-  function renderScene(chunkViewStats,roofBlockOwner){
+  function renderScene(chunkViewStats,roofBuilding){
     visibleChunks.length=0;
     renderer.beginFrame({position:player,eye,pitch:windowView?.pitch??playerSeat?.pitch??0,indoors});
     if(insideArcade){
@@ -350,9 +350,7 @@ export function createWorldScene(renderer,{reduced=false}={}){
         renderer.drawRailings?.(chunk);
         if(!renderer.drawStaticBridges)drawRiverStructures(chunk,{face,boundsVisible},{x:player.x,y:eye,z:player.z});
       }
-      if(!roofBlockOwner||!chunk.buildings.includes(roofBlockOwner)){
-        for(const b of chunk.buildings)building(b);
-      }
+      for(const b of chunk.buildings)if(b!==roofBuilding)building(b);
       if(renderer.drawNewspaperMachines)renderer.drawNewspaperMachines(chunk);
       else for(const m of chunk.newspaperMachines??[])newspaperMachine(m);
       if(chunk.park){
@@ -392,6 +390,6 @@ export function createWorldScene(renderer,{reduced=false}={}){
       pubPatrons,bartenderType,currentVenue,pubLife,activeCompanion,city,roadTraffic,wallet,
       banshee,shake,steps,starfield,moon,shootingStars,skyView,hotelGuests,itemRoom,indoors}=frame);
     soundingCharacter=frame.soundingCharacter;
-    renderScene(frame.chunkViewStats,frame.roofBlockOwner);
+    renderScene(frame.chunkViewStats,frame.roofBuilding);
   }};
 }

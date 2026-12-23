@@ -1690,7 +1690,7 @@ function tick(now){
         if(insidePub)seatLisaInPub();
       }
     }
-    const roofObserver=insideResidential&&threeRenderer?.residentialHall?.rooftopObserver(player);
+    const roofObserver=insideResidential&&threeRenderer?.residentialHall?.streetObserver(player);
     if(roofObserver||insideFries||insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
       const wall=roofObserver?null:hotelCorridor?corridorStreetWall():insideFries?currentVenue.friesShop.door:insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
       if(roofObserver)city.update(roofObserver.x,roofObserver.z);
