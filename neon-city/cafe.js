@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {frontageVenue} from './takeaway-frontage.js';
+import {residentialDoorAjar,residentialDoorArtwork,residentialFrameWidth,residentialFrameHeight} from './residential-entrance.js';
 const graffiti=await Promise.all(['cat','koi','boombox','moth','ufo','octopus','window','chase'].map(async name=>{
   const image=new Image();
   image.src=new URL(`./assets/cafe-graffiti-${name}.png`,import.meta.url).href;
@@ -37,6 +38,7 @@ export function drawCafeExterior(g,height,b,side){
     }
     rect('#d3ad75',doorCenter-3,-13,1,4);
     rect('#d3ad75',doorCenter+2,-13,1,4);
+    if(residentialDoorAjar(b))g.drawImage(residentialDoorArtwork(),doorCenter-residentialFrameWidth/2,-residentialFrameHeight,residentialFrameWidth,residentialFrameHeight);
     g.translate(farHalfX,0);
     if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
     rect('#25483f',0,-50,80,50);

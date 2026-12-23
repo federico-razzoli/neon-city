@@ -253,7 +253,7 @@ function useDoor(forceCubicleExit=false){
   }else if(insideCafe&&useCafeStaffDoor(player)){
     return true;
   }else if(indoors()){
-    if(!(insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,hallDoor.halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
+    if(!(insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,residentialEntrance(currentVenue).halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
     if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;

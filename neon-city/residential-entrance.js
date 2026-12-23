@@ -1,34 +1,73 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from './vendor/three/three.module.js';
+import {CanvasTexture,DoubleSide,Mesh,MeshBasicMaterial,NearestFilter,PlaneGeometry,SRGBColorSpace} from './vendor/three/three.module.js';
 
 export const residentialFrameWidth=28,residentialFrameHeight=50;
 const leafOpening=24;
-export const residentialDoorAjar=b=>b.sign==='CAFE'&&b.seed%2===0;
+export const residentialDoorPixelHeight=1/9;
+export const residentialDoorPixelWidth=b=>b.w/160;
+// Debug: open every existing residential entrance. Turn off to open the
+// even-seeded half. Only the split storefront layout contains a door slot.
+const debugOpenAllResidentialDoors=true;
+export const residentialDoorAjar=b=>b.sign==='CAFE'&&(debugOpenAllResidentialDoors||b.seed%2===0);
 
 export function residentialEntrance(b){
   // The double door is centred on the corner half of the front facade.
-  return {x:b.x+b.w*(b.i===0?.25:.75),z:b.z+b.j*b.d,nz:b.j===0?-1:1,halfWidth:b.w*leafOpening/320};
+  return {x:b.x+b.w*(b.i===0?.25:.75),z:b.z+b.j*b.d,nz:b.j===0?-1:1,halfWidth:residentialDoorPixelWidth(b)*leafOpening/2};
 }
 
-// Door models use the same facade texel coordinates as the opening in the wall.
-export function residentialDoorModel(ajar){
-  const root=new Group(),geometry=new BoxGeometry(1,1,1),materials=new Map();
-  function block(parent,x,y,z,w,h,d,color){
-    if(!materials.has(color))materials.set(color,new MeshBasicMaterial({color}));
-    const part=new Mesh(geometry,materials.get(color));
-    part.scale.set(w,h,d);part.position.set(x,y,z);parent.add(part);
+// Both scenes use this opaque drawing.
+let entranceArtwork;
+function drawEntrance(){
+  const canvas=document.createElement('canvas');
+  const resolution=8;
+  canvas.width=residentialFrameWidth*resolution;canvas.height=residentialFrameHeight*resolution;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(resolution,resolution);
+  ctx.fillStyle='#82726d';ctx.fillRect(0,0,28,50);
+  ctx.fillStyle='#191921';ctx.fillRect(2,2,24,48);
+  ctx.fillStyle='#564048';ctx.fillRect(3,4,10,45);
+  ctx.fillStyle='#262c38';ctx.fillRect(5,7,6,28);
+  ctx.fillStyle='#d3ad75';ctx.fillRect(11,37,1,4);
+
+  // The old hinges were 22 texels apart with two 10-texel leaves.
+  const originalGap=22-10-10*Math.cos(Math.PI/6);
+  const gap=originalGap/2;
+  const hinge=24,freeEdge=13+gap;
+  function leafPanel(near,far,top,bottom,color){
+    function point(distance,y){
+      const t=distance/10;
+      // Recede toward the centre of the view along the free edge.
+      const scale=1/(1+t*gap/28);
+      return [hinge+(freeEdge-hinge)*t*scale*(1+gap/28),26.5+(y-26.5)*scale];
+    }
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(...point(near,top));ctx.lineTo(...point(far,top));
+    ctx.lineTo(...point(far,bottom));ctx.lineTo(...point(near,bottom));
+    ctx.closePath();ctx.fill();
   }
-  const half=leafOpening/2,post=(residentialFrameWidth-leafOpening)/2;
-  for(const side of [-1,1])block(root,side*(half+post/2),25,0,post,50,1,'#82726d');
-  block(root,0,49,0,leafOpening,2,1,'#82726d');
-  block(root,0,24,-1.5,leafOpening,48,1,'#191921');
-  for(const side of [-1,1]){
-    const leaf=new Group();root.add(leaf);
-    leaf.position.x=side*11;
-    if(ajar&&side===1)leaf.rotation.y=Math.PI/6;
-    block(leaf,-side*5,23.5,.2,10,45,.55,'#564048');
-    block(leaf,-side*5,29,.54,6,28,.14,'#262c38');
-    block(leaf,-side*8.5,11,.83,1,4,.5,'#d3ad75');
+  leafPanel(0,10,4,49,'#564048');
+  leafPanel(2,8,7,35,'#262c38');
+  leafPanel(8,9,37,41,'#d3ad75');
+  return canvas;
+}
+
+export function residentialDoorArtwork(){
+  return entranceArtwork??=drawEntrance();
+}
+
+export function residentialDoorModel(mirrored=false){
+  const texture=new CanvasTexture(residentialDoorArtwork());
+  if(mirrored){
+    texture.repeat.x=-1;
+    texture.offset.x=1;
   }
-  return {root,dispose(){geometry.dispose();for(const material of materials.values())material.dispose();}};
+  texture.colorSpace=SRGBColorSpace;
+  texture.magFilter=texture.minFilter=NearestFilter;
+  texture.generateMipmaps=false;
+  const geometry=new PlaneGeometry(residentialFrameWidth,residentialFrameHeight);
+  geometry.translate(0,residentialFrameHeight/2,0);
+  const material=new MeshBasicMaterial({map:texture,side:DoubleSide,toneMapped:false});
+  const root=new Mesh(geometry,material);
+  return {root,dispose(){geometry.dispose();texture.dispose();material.dispose();}};
 }

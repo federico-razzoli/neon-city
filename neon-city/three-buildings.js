@@ -2,7 +2,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createFriesFrontage} from './three-fries-frontage.js';
 import {createInteriorGeometryBuilder} from './three-interior-scene.js';
-import {residentialDoorAjar,residentialDoorModel,residentialEntrance,residentialFrameWidth,residentialFrameHeight} from './residential-entrance.js';
 import {buildingTemplate} from './building-geometry.js';
 
 import {cafeAwningDepth} from './cafe.js';
@@ -86,20 +85,17 @@ function createWindowAtlas(){
   return atlas;
 }
 
-function wallMaterial(texture,atlas,building,side){
+function wallMaterial(texture,atlas,building){
   const material=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
   material.onBeforeCompile=shader=>{
-    shader.uniforms.residentialCentre={value:residentialDoorAjar(building)&&side===building.j?(building.i===building.j?40:120):-100};
     shader.uniforms.windowAtlas={value:atlas};
     shader.uniforms.wallColour={value:new THREE.Color(building.color)};
     shader.uniforms.wallLayout={value:new THREE.Vector3(building.h*9,texture.image.height*160/texture.image.width,building.seed%33)};
-    shader.fragmentShader=`uniform float residentialCentre;
-      uniform sampler2D windowAtlas;
+    shader.fragmentShader=`uniform sampler2D windowAtlas;
       uniform vec3 wallColour;
       uniform vec3 wallLayout;
       `+shader.fragmentShader.replace('#include <map_fragment>',`
       float fromBottom = vMapUv.y * wallLayout.x;
-      if (fromBottom < ${residentialFrameHeight.toFixed(1)} && abs(vMapUv.x*160.0-residentialCentre)<${(residentialFrameWidth/2).toFixed(1)}) discard;
       if (fromBottom < wallLayout.y) {
         diffuseColor *= texture2D(map, vec2(vMapUv.x, fromBottom / wallLayout.y));
       } else {
@@ -149,7 +145,6 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
   const roofBuilder=createInteriorGeometryBuilder(),roofs=new Map();
   const roofMaterial=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
   const friesFrontages=new Map();
-  let residentialModel=null;
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
   const visible=[false,false,false,false];
@@ -211,15 +206,6 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           if(building.j===1)awning.rotation.y=Math.PI;
           group.add(awning);
         }
-        if(residentialDoorAjar(building)){
-          const entrance=residentialEntrance(building);
-          residentialModel??=residentialDoorModel(true);
-          const doorModel=residentialModel.root.clone();
-          doorModel.position.set((entrance.x-x)/w,0,(z-entrance.z)/d);
-          doorModel.rotation.y=building.j*Math.PI;
-          doorModel.scale.set(1/160,1/(9*h),1/160);
-          group.add(doorModel);
-        }
         if(building.sign==='CAFE'){
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
@@ -268,7 +254,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         if(!artwork){
           const texture=new THREE.CanvasTexture(image);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
           atlas??=createWindowAtlas();
-          const material=wallMaterial(texture,atlas,building,side);
+          const material=wallMaterial(texture,atlas,building);
           artwork={texture,material};entry.artwork.set(image,artwork);
         }
         let mesh=entry.walls.get(side);
@@ -285,7 +271,6 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
       }
       friesFrontages.clear();
-      residentialModel?.dispose();
       friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
