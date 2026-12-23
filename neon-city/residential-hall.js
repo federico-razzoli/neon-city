@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,PlaneGeometry} from './vendor/three/three.module.js';
+import {Box3,BoxGeometry,Color,CylinderGeometry,LatheGeometry,Vector2,Shape,ExtrudeGeometry,Matrix4,Ray,Sphere,Vector3,Mesh,MeshBasicMaterial,Plane,PlaneGeometry} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 
 import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
@@ -73,6 +73,9 @@ export function createResidentialHall(building,streetScene){
   // Align the stair head with the hut at the centre of this building.
   const originX=building.x+building.w/2-(hutLeft+hutRight)*scale/2;
   const originZ=building.z+building.d/2-(hutFront+hutBack)*scale/2;
+  const roofW=building.w/scale,roofD=building.d/scale;
+  const left=(building.x-originX)/scale,right=left+roofW;
+  const front=(building.z-originZ)/scale,back=front+roofD;
   const doorTarget={x:roofDoorX*scale,z:hutBack*scale};
   let roofDoorOpen=false,doorMesh;
   function toggleRoofDoor(actor){
@@ -181,7 +184,21 @@ export function createResidentialHall(building,streetScene){
       window.rotation.y=Math.PI;
       room.add(window);
     }
-    return {prepare:windows.prepare.bind(windows),update:frame=>windows.update(frame),dispose(){windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
+    // The interior hall extends beyond its street lot. From the roof only the
+    // part inside the facade can be seen, including the stairs through the hatch.
+    const lotPlanes=[
+      new Plane(new Vector3(1,0,0),-left*scale),new Plane(new Vector3(-1,0,0),right*scale),
+      new Plane(new Vector3(0,0,-1),-front*scale),new Plane(new Vector3(0,0,1),back*scale)
+    ];
+    const hallMaterials=[material,glass,pane.material,entrance.root.material];
+    let clipped=false;
+    return {prepare:windows.prepare.bind(windows),update(frame){
+      windows.update(frame);
+      const onRoof=Boolean(rooftopObserver(frame.player));
+      if(clipped===onRoof)return;
+      clipped=onRoof;
+      for(const mat of hallMaterials)mat.clippingPlanes=onRoof?lotPlanes:null;
+    },dispose(){windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
   },drawRoom({box,primitive}){
     function solid(collection,x,y,z,w,h,d,...colors){
       collection.push(new Box3(new Vector3(x,y,z),new Vector3(x+w,y+h,z+d)));
@@ -240,7 +257,7 @@ export function createResidentialHall(building,streetScene){
       const color=lateral?plaster:'#a9a094';
       function segment(from,to,bottom,height){
         if(to<=from)return;
-        if(side==='right'&&y===top*rise)height=Math.min(height,rise-slabThickness-bottom);
+        if(y===top*rise)height=Math.min(height,rise-slabThickness-bottom);
         if(lateral)wall(fixed,y+bottom,from,.12,height,to-from,color);
         else wall(from,y+bottom,fixed,to-from,height,.12,color);
       }
@@ -274,7 +291,7 @@ export function createResidentialHall(building,streetScene){
         hallWall('front',y,0,left,[]);
         hallWall('front',y,right,width,[]);
         wall(left,y,-.12,windowWidth,windowSill,.12,'#a9a094');
-        wall(left,y+head,-.12,windowWidth,rise-head,.12,'#a9a094');
+        wall(left,y+head,-.12,windowWidth,rise-head-(floor===top?slabThickness:0),.12,'#a9a094');
         for(const x of [left,doorCenter-.03,right-.06])
           box(x,y+windowSill,-.08,.06,windowHeight,.10,trim);
         box(left,y+head-.06,-.08,windowWidth,.06,.10,trim);
@@ -390,9 +407,6 @@ export function createResidentialHall(building,streetScene){
           new Vector3(width,y+railHeight+railDepth,upperEdge)));
       }
     }
-    const roofW=building.w/scale,roofD=building.d/scale;
-    const left=(building.x-originX)/scale,right=left+roofW;
-    const front=(building.z-originZ)/scale,back=front+roofD;
     function deck(x,z,w,d){
       floorSlab(x,roofY-slabThickness,z,w,slabThickness,d,building.color);
     }
