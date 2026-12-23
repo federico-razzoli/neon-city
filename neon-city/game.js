@@ -1256,6 +1256,11 @@ optionsDialog.addEventListener('close',()=>{
 let hotelEventPresses=0,hotelEventKey=null;
 const valid=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Shift','Escape',' ']);
 window.addEventListener('keydown',e=>{if(debugMenu?.open||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(debugMenu?.handleKey(e))return;if(banshee){e.preventDefault();return;}const k=e.code==='Space'||e.key==='Enter'?' ':e.key.length===1?e.key.toLowerCase():e.key;
+if(running&&threeRenderer?.residentialHall?.lift.zoomed){
+  e.preventDefault();
+  if(!e.repeat)threeRenderer.residentialHall.lift.key(e.key);
+  return;
+}
 if(k==='o'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')){
   e.preventDefault();
   if(!e.repeat)openOptions();
@@ -1465,7 +1470,9 @@ function handleWorldInput(k,e){
     }
     if(insideResidential){
       if(useDoor())return;
-      const reply=threeRenderer?.residentialHall?.interactionReply(player);
+      const hall=threeRenderer?.residentialHall;
+      if(hall?.lift.interact(player)){keys.clear();shiftKeys.clear();return;}
+      const reply=hall?.interactionReply(player);
       if(reply){notice=3.5;noticeText=reply;}
       return;
     }
@@ -1554,6 +1561,13 @@ window.addEventListener('focus',()=>{browserFocused=true;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){muteBackgroundMusic();if(running)pause();}});
 // Capture taps across the whole screen before movement buttons handle them.
 window.addEventListener('pointerdown',e=>{
+  const lift=threeRenderer?.residentialHall?.lift;
+  if(running&&lift?.zoomed){
+    e.preventDefault();e.stopImmediatePropagation();
+    const rect=canvas.getBoundingClientRect();
+    lift.pointer((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height);
+    return;
+  }
   if(running&&ping?.kind==='byker'&&ping.intro){e.preventDefault();e.stopImmediatePropagation();ping.skipIntro();keys.clear();return;}
   if(!running||ping?.kind!=='frog')return;
   e.preventDefault();e.stopImmediatePropagation();
@@ -1566,7 +1580,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 }
 const touchControls=installSeatedTouch(canvas,{
   getSeat:()=>playerSeat,
-  canUse:()=>running&&!windowView&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk&&!debugMenu?.open,
+  canUse:()=>running&&!threeRenderer?.residentialHall?.lift.zoomed&&!windowView&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk&&!debugMenu?.open,
   look:(yaw,pitch)=>{
     if(!playerSeat){player.angle+=yaw;return;}
     lookFromSeat(playerSeat,yaw,pitch);
@@ -1740,6 +1754,7 @@ function tick(now){
       document.querySelector('#message').textContent=lavatoryLife?.cubicleBlackout?(blackoutAge>=2000?"SOMETHING IS TOUCHING MY LEG...":MIRROR_CHILD_BLACKOUT_TEXT):cubicleKnock?.text||(notice?noticeText:'');
       document.querySelector('#location').textContent=insideCubicle===blueNoteToiletDoor?'BLUE NOTE / TOILET':`${currentPubName} / ${insideCubicle.icon.toUpperCase()}`;
     }else if(insideResidential){
+      threeRenderer?.residentialHall?.lift.update(cameraDt,player);
       threeRenderer?.residentialHall?.move(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,
         (Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
       document.querySelector('#message').textContent=notice?noticeText:'';

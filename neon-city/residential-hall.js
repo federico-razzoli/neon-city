@@ -4,6 +4,7 @@ import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.j
 
 import {createElevatedStreetView,streetViewPosition} from './three-elevated-street-view.js';
 import {createStorefrontStreet,storefrontWindowView} from './three-storefront-street.js';
+import {createResidentialLift} from './residential-lift.js';
 import {doorwayTarget,nearestSurfaceTarget} from './three-floor-targets.js';
 import {residentialDoorModel,residentialDoorPixelHeight,residentialDoorPixelWidth,residentialEntrance,residentialFrameHeight} from './residential-entrance.js';
 
@@ -82,9 +83,8 @@ function drawHallDoor(box,kind){
     for(const edge of [-w/2,.19])panel(edge,1.33,w/2-.19,.49,.043,wood);
   }else if(kind==='flat'){
     panel(-w/2,0,w,opening,.012,wood,.056);
-  }else panel(-w/2,.015,w,opening,.043,'#838b8c');
+  }
   if(lift){
-    panel(-.012,.02,.024,2.22,.075,'#42494a');
     panel(-w/2-.26,1,.13,.23,.04,'#595d60');
     panel(-w/2-.22,1.08,.05,.05,.073,'#ead99e');
   }else{
@@ -146,6 +146,7 @@ export function createResidentialHall(building,streetScene){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/margin));
     for(let i=0;i<count;i++)for(const [ax,az] of [[dx/count,0],[0,dz/count]]){
       if(!ax&&!az)continue;
+      if(lift.step(actor,ax,az,margin))continue;
       const previous=actor.hallHeight??0;
       ray.origin.set(actor.x+ax,previous+maxStep,actor.z+az);
       body.center.copy(ray.origin);body.center.y=previous+.45;
@@ -237,9 +238,12 @@ export function createResidentialHall(building,streetScene){
       }
     }
   }
+  let lift;
+  const liftCenter=5.55;
   const doorPlacements={flat:[],lift:[]};
   const room=createThreeInteriorScene({name:'residential',viewport:CLOSE_WALL_VIEW,background:'#24253e',actorsFor:()=>[],createExtras({scene,room,builder,material}){
     room.scale.setScalar(scale);
+    lift=createResidentialLift(room,{top,rise,scale,wallX:width,center:liftCenter,building});
     const doorInstances=[];
     for(const [kind,placements] of Object.entries(doorPlacements)){
       if(!placements.length)continue;
@@ -316,6 +320,7 @@ export function createResidentialHall(building,streetScene){
       clipped=onRoof;
       for(const mat of hallMaterials)mat.clippingPlanes=onRoof?lotPlanes:null;
     },dispose(){
+      lift.dispose();
       for(const mesh of doorInstances){mesh.geometry.dispose();mesh.dispose();}
       upperFlights?.geometry.dispose();upperFlights?.dispose();windows.dispose();glazing.dispose();glass.dispose();doorMesh.geometry.dispose();entrance.dispose();pane.geometry.dispose();pane.material.dispose();}};
   },drawRoom({box,primitive}){
@@ -369,7 +374,7 @@ export function createResidentialHall(building,streetScene){
         segment(left,right,height,rise-height);
         const barrier=lateral?new Box3(new Vector3(fixed,y,left),new Vector3(fixed+.12,y+height,right)):
           new Box3(new Vector3(left,y,fixed),new Vector3(right,y+height,fixed+.12));
-        walls.push(barrier);
+        if(kind!=='lift')walls.push(barrier);
         if(kind!=='entry')door(side,along,y,kind);
         cursor=right;
       }
@@ -397,7 +402,7 @@ export function createResidentialHall(building,streetScene){
       }
       hallWall('back',y,0,width,[[doorCenter,floor?'flat':'yard']]);
       hallWall('right',y,0,near,[]);
-      hallWall('right',y,far,depth,floor?[[5.55,'lift'],[8.25,'flat']]:[[5.55,'lift']]);
+      hallWall('right',y,far,depth,floor?[[liftCenter,'lift'],[8.25,'flat']]:[[liftCenter,'lift']]);
       if(floor===0){
         // A recessed yard wall and fence are visible through the glazed opening.
         box(-width,0,depth+2,width*3,4,.12,'#404c50');
@@ -525,6 +530,8 @@ export function createResidentialHall(building,streetScene){
     return streetViewPosition(actor,0,0,streetOrigin);
   }
   return {...room,
+    lift,
+    renderOverlay(renderer){lift.render(renderer);},
     streetObserver(actor){
       return rooftopObserver(actor)??streetViewPosition({...actor,...stairHead},0,0,streetOrigin);
     },
