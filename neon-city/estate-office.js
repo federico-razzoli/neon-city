@@ -8,12 +8,12 @@ const width=8,depth=6.6;
 export const estateExit={x:4,z:.08},estateBackDoor={x:6.95,z:depth-.08};
 export const estateSpawn={x:estateExit.x,z:.85,angle:0};
 const desk={x:2.1,z:4.65,w:3.8,d:.88};
-const sideDesk={x:6.05,z:1.55,w:.95,d:3.15};
-const seatX=sideDesk.x+sideDesk.w+.32,seatZ=sideDesk.z+sideDesk.d/2;
+const sideDesk={x:1,z:1.55,w:.95,d:3.15};
+const seatX=sideDesk.x-.32,seatZ=sideDesk.z+sideDesk.d/2;
 const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
-  floorBounds(seatX-.28,seatZ-.3,.62,.6),floorBounds(desk.x,desk.z,desk.w,desk.d),floorBounds(3.68,5.49,.64,.65),
-  floorBounds(.14,2.05,.58,.59),floorBounds(.2,2.98,.42,.42)];
+  floorBounds(seatX-.34,seatZ-.3,.62,.6),floorBounds(desk.x,desk.z,desk.w,desk.d),floorBounds(3.68,5.49,.64,.65),
+  floorBounds(7.28,2.05,.58,.59),floorBounds(7.38,2.98,.42,.42)];
 const point=new Vector2();
 export function moveInEstateOffice(actor,dx,dz){
   function clear(x,z){
@@ -129,9 +129,9 @@ function drawOffice({box,cylinder,face}){
   for(const end of [.07,side.d-.13])box(side.x+.07,0,side.z+end,side.w-.14,.74,.06,'#666e70');
   cylinder(seatX,0,seatZ,.27,.06,'#555d60');
   cylinder(seatX,.06,seatZ,.04,.38,'#666c6c');
-  box(seatX-.28,.44,seatZ-.30,.54,.09,.60,'#4e6065');
-  box(seatX+.26,.49,seatZ-.29,.08,.66,.58,'#4e6065');
-  function suitPart(x,y,z,w,h,d,color){box(seatX-.15+x,y-.30,seatZ-.89+z,w,h,d,color);}
+  box(seatX-.26,.44,seatZ-.30,.54,.09,.60,'#4e6065');
+  box(seatX-.34,.49,seatZ-.29,.08,.66,.58,'#4e6065');
+  function suitPart(x,y,z,w,h,d,color){box(seatX+.15-x-w,y-.30,seatZ-.89+z,w,h,d,color);}
   for(const leg of [.68,.94]){
     suitPart(-.22,.83,leg,.46,.15,.16,'#414957');
     suitPart(-.22,.43,leg,.14,.4,.16,'#414957');
@@ -149,14 +149,14 @@ function drawOffice({box,cylinder,face}){
   suitPart(.055,1.76,.75,.24,.09,.28,'#4e4039');
   for(const eye of [.81,.94])suitPart(.058,1.67,eye,.01,.021,.025,'#403938');
 
-  box(.14,0,2.05,.58,.9,.59,'#d6dbd5');
-  box(.72,.47,2.125,.012,.29,.44,'#677d80');
-  for(const [tz,color] of [[2.21,'#718fa9'],[2.42,'#bf796b']])box(.732,.69,tz,.06,.07,.07,color);
-  cylinder(.43,.9,2.34,.13,.11,'#819fa8');
-  cylinder(.43,1.01,2.34,.235,.4,'#92b9c6','#b4d0d3');
-  cylinder(.43,1.41,2.34,.23,.04,'#b4d0d3','#b4d0d3',.19);
-  cylinder(.41,0,3.19,.17,.43,'#687271','#818b86',.21);
-  cylinder(.41,.431,3.19,.18,.004,'#353e40');
+  box(7.28,0,2.05,.58,.9,.59,'#d6dbd5');
+  box(7.268,.47,2.125,.012,.29,.44,'#677d80');
+  for(const [tz,color] of [[2.21,'#718fa9'],[2.42,'#bf796b']])box(7.208,.69,tz,.06,.07,.07,color);
+  cylinder(7.57,.9,2.34,.13,.11,'#819fa8');
+  cylinder(7.57,1.01,2.34,.235,.4,'#92b9c6','#b4d0d3');
+  cylinder(7.57,1.41,2.34,.23,.04,'#b4d0d3','#b4d0d3',.19);
+  cylinder(7.59,0,3.19,.17,.43,'#687271','#818b86',.21);
+  cylinder(7.59,.431,3.19,.18,.004,'#353e40');
 }
 
 export function createEstateOffice(){
