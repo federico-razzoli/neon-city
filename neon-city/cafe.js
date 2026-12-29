@@ -47,7 +47,22 @@ export function drawCafeExterior(g,height,b,side){
   g.translate(farHalfX,0);
   const venue=frontageVenue(b,side===flank);
   if(venue==='FRIES'){fries();return;}
-  if(venue==='CAFE'){
+  if(venue==='HOMES 4 ALL'){
+    rect('#375661',0,-48,80,48);
+    rect('#e8e3d6',2,-46,76,12);
+    g.textAlign='center';g.font='bold 10px sans-serif';g.fillStyle='#28444b';
+    g.fillText('HOMES 4 ALL',40,-37);
+    rect('#92acaf',3,-31,47,26);
+    for(const x of [6,20,34])for(const y of [-28,-17]){
+      rect('#f5efdd',x,y,11,9);
+      rect('#91adba',x+1,y+1,9,4);
+      rect('#ae7964',x+3,y+2,5,3);
+      rect('#76807b',x+2,y+6,7,1);
+    }
+    rect('#d5d4ca',52,-32,21,32);
+    rect('#809da3',54,-30,17,22);
+    rect('#465e63',68,-13,1,5);
+  }else if(venue==='CAFE'){
     rect('#25483f',0,-50,80,50);
     rect('#ebcb92',3,-47,74,14);
     g.font='bold 13px serif';g.textAlign='center';g.fillStyle='#273e35';

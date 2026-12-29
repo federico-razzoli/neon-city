@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The seed survives chunk unloading. The other half of each wall is the door or mural.
-const venues=['CAFE','WINES','FRIES'];
+const venues=['CAFE','WINES','FRIES','HOMES 4 ALL'];
 export function frontageVenue(building,flank){
   const front=building.seed%venues.length;
-  const offset=flank?1+Math.floor(building.seed/venues.length)%2:0;
+  const offset=flank?1+Math.floor(building.seed/venues.length)%(venues.length-1):0;
   return venues[(front+offset)%venues.length];
 }
 
 export function frontageDoorCenter(building,flank){
   const venue=frontageVenue(building,flank);
   if(venue==='CAFE')return 64.5;
-  if(venue==='WINES')return 62.5;
+  if(venue==='WINES'||venue==='HOMES 4 ALL')return 62.5;
   return flank?17.5:15.5;
 }
 

@@ -15,6 +15,7 @@ import {createThreeStorageScene} from './three-storage-scene.js';
 import {createThreeStairwellScene} from './three-stairwell-scene.js';
 import {createThreeCorridorScene} from './three-corridor-scene.js';
 import {createBlueNoteScene} from './three-blue-note-scene.js';
+import {createEstateOffice} from './estate-office.js';
 import {createThreeWineShopScene} from './three-wine-shop.js';
 import {createThreeCafeScene} from './three-cafe-scene.js';
 import {createThreeArcadeScene} from './three-arcade-scene.js';
@@ -32,6 +33,7 @@ const streetWindowVenues=new Map([['residential',({venue,streetScene})=>createRe
 function createScene(destination,hotel,floor,streetScene){
   const windowVenue=streetWindowVenues.get(destination);
   if(windowVenue)return windowVenue({streetScene,venue:hotel});
+  if(destination==='estate')return createEstateOffice();
   if(destination==='wines')return createThreeWineShopScene();
   if(destination==='street')return createThreeStreetScene();
   if(destination==='lavatory')return createThreeLavatoryScene();
@@ -91,8 +93,8 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
         renderer.clear();
         return;
       }
-      const nextDestination=!frame.indoors?'street':frame.insideResidential?'residential':frame.insideCubicle?'cubicle':frame.insideLavatory?'lavatory':frame.insideFries?'fries':frame.insideWineShop?'wines':frame.insideCafe?'cafe':frame.insidePub?'pub':frame.insideBookshop?'bookshop':frame.insideBlueNote?'blue-note':frame.insideArcade?'arcade':frame.hotelCorridor?'corridor':frame.hotelStorage?'storage':frame.hotelStairs?'stairs':'hotel';
-      const nextHotel=nextDestination==='street'?null:['residential','fries','wines','cafe','arcade','blue-note','bookshop','pub','lavatory','cubicle'].includes(nextDestination)?frame.currentVenue:frame.currentHotel;
+      const nextDestination=!frame.indoors?'street':frame.insideEstate?'estate':frame.insideResidential?'residential':frame.insideCubicle?'cubicle':frame.insideLavatory?'lavatory':frame.insideFries?'fries':frame.insideWineShop?'wines':frame.insideCafe?'cafe':frame.insidePub?'pub':frame.insideBookshop?'bookshop':frame.insideBlueNote?'blue-note':frame.insideArcade?'arcade':frame.hotelCorridor?'corridor':frame.hotelStorage?'storage':frame.hotelStairs?'stairs':'hotel';
+      const nextHotel=nextDestination==='street'?null:['estate','residential','fries','wines','cafe','arcade','blue-note','bookshop','pub','lavatory','cubicle'].includes(nextDestination)?frame.currentVenue:frame.currentHotel;
       const nextFloor=nextDestination==='corridor'?frame.hotelStairs.floor:null;
       if(!room||hotel!==nextHotel||destination!==nextDestination||floor!==nextFloor){
         // Registered window venues inherit outdoor resources. Their extras
