@@ -8,8 +8,7 @@ import {buildingTemplate} from './building-geometry.js';
 import {cafeAwningDepth} from './cafe.js';
 
 import {createCafeSignModel,cafeSignClosed,signOffset} from './cafe-door-sign.js';
-import {frontageDoorCenter,frontageVenue} from './takeaway-frontage.js';
-import {wineShopEntrance} from './wine-shop.js';
+import {frontageDoorCenter,frontageVenue,frontageEntrance} from './takeaway-frontage.js';
 import {cafeEntrance} from './cafe-interior.js';
 
 // Double-sided projecting carton sign, readable along either pavement approach.
@@ -218,26 +217,26 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         if(w===d&&kind!==4)roof.rotation.y=Math.floor(building.seed/6)%4*Math.PI/2;
         group.add(roof);
         let sign=null;
-        if(building.sign==='CAFE'&&frontageVenue(building,false)==='CAFE'){
+        if(building.sign==='CAFE'&&(frontageVenue(building,false)==='CAFE'||frontageVenue(building,true)==='CAFE')){
           signModel??=createCafeSignModel();
           const door=cafeEntrance(building);
           sign=new THREE.Mesh(signModel.geometry,signModel.materials[0]);
-          sign.position.set((door.x-x+door.nz*signOffset)/w,1.84/h,(z-door.z-door.nz*.025)/d);
+          sign.position.set((door.x-x+door.nz*signOffset+door.nx*.025)/w,1.84/h,(z-door.z+door.nx*signOffset-door.nz*.025)/d);
           sign.scale.set(1/w,1/h,1/d);
-          if(door.nz>0)sign.rotation.y=Math.PI;
+          sign.rotation.y=Math.atan2(door.nx,-door.nz);
           group.add(sign);
           awningModel??=createCafeAwning();
           const awning=awningModel.clone();
           // The building group scales unit walls to the lot dimensions.
-          awning.position.set(building.i===0?.75:.25,33/9/h,building.j===0?0:-1);
-          awning.scale.set(.5,1/h,1/d);
-          if(building.j===1)awning.rotation.y=Math.PI;
+          awning.position.set(door.nx?building.i:(building.i===0?.75:.25),33/9/h,door.nx?(building.j===0?-.75:-.25):-building.j);
+          awning.scale.set(.5,1/h,1/(door.nx?w:d));
+          awning.rotation.y=sign.rotation.y;
           group.add(awning);
         }
         if(building.sign==='CAFE'){
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
-            const door=flank?wineShopEntrance(building):cafeEntrance(building);
+            const door=frontageEntrance(building,flank);
             const doorCenter=frontageDoorCenter(building,flank);
             if(!friesFrontages.has(flank))friesFrontages.set(flank,createFriesFrontage(doorCenter));
             const frontage=friesFrontages.get(flank).clone();

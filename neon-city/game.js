@@ -3,7 +3,7 @@ import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interac
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
 import {eatFries,spillFries} from './carried-fries.js';
-import {frontageVenue} from './takeaway-frontage.js';
+import {frontageVenue,frontageEntrance} from './takeaway-frontage.js';
 import {ageCarriedIceCream,dropCarriedIceCream} from './carried-ice-cream.js';
 import {iceCreamVendorTalk,LEFT_CAB_DOOR_REPLY,iceCreamVanCabTarget,iceCreamVanCabExit,iceCreamVanCabSeat,interactIceCreamVan} from './ice-cream-vans.js';
 import {populationCentre} from './population-area.js';
@@ -75,8 +75,8 @@ import {cafeSpatial} from './three-cafe-spatial.js';
 import {nearestFloorTarget,doorwayTarget} from './three-floor-targets.js';
 import {CafeService,consumptionTime} from './cafe-service.js';
 import {cafeSignClosed} from './cafe-door-sign.js';
-import {wineShopSpawn,wineShopEntrance,facingWineShopDoor,wineShelfReplies} from './wine-shop.js';
-import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingCafeDoor,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
+import {wineShopSpawn,facingFlankShopDoor,wineShelfReplies} from './wine-shop.js';
+import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingFrontShopDoor,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
 import {previewBackpack,previewBook} from './bookshop-preview.js';
@@ -272,8 +272,8 @@ function useDoor(forceCubicleExit=false){
     const arcade=!pub&&!hotel&&facingArcadeDoor(player,buildings);
     const bookshop=!pub&&!hotel&&!arcade&&facingBookshopDoor(player,buildings);
     const blueNote=!pub&&!hotel&&!arcade&&!bookshop&&facingBlueNoteDoor(player,buildings);
-    const venue=pub||hotel||arcade||bookshop||blueNote||facingCafeDoor(player,buildings);
-    const wineShop=!venue&&facingWineShopDoor(player,buildings);
+    const venue=pub||hotel||arcade||bookshop||blueNote||facingFrontShopDoor(player,buildings);
+    const wineShop=!venue&&facingFlankShopDoor(player,buildings);
     if(venue||wineShop)enterVenue(venue||wineShop,!!wineShop);
     else{
       const building=buildings.find(b=>{
@@ -314,11 +314,11 @@ function seatLisaInPub(){
   ensureSeatedPubPatron(pubPatrons,LISA_TYPE,pubLife.walker?.chair,playerSeat);
 }
 function friesShopFor(venue){
-  const door=frontageVenue(venue,true)==='FRIES'?wineShopEntrance:cafeEntrance;
-  return venue.friesShop??=new FriesShop(city.chunks.get(`${Math.floor(venue.x/BLOCK)},${Math.floor(venue.z/BLOCK)}`),door(venue));
+  const door=frontageEntrance(venue,frontageVenue(venue,true)==='FRIES');
+  return venue.friesShop??=new FriesShop(city.chunks.get(`${Math.floor(venue.x/BLOCK)},${Math.floor(venue.z/BLOCK)}`),door);
 }
-function enterVenue(venue,wineShop=false){
-  const shop=venue.sign==='CAFE'?frontageVenue(venue,wineShop):venue.sign;
+function enterVenue(venue,flank=false){
+  const shop=venue.sign==='CAFE'?frontageVenue(venue,flank):venue.sign;
   enterVenueDialogue(shop,{
     'arcade-token':(count,price)=>buyArcadeTokens(wallet,inventory,count,price),
     'plain-fries':(_,price)=>venue.friesShop.buy(player,wallet,price),
@@ -340,7 +340,7 @@ function enterVenue(venue,wineShop=false){
   }
   // Each hotel keeps the receptionist first seen on duty there.
   else if(shop==='FRIES'){friesShopFor(venue);friesMusic.enter();Object.assign(player,friesSpawn);insideFries=true;}
-  else if(wineShop){winesMusic.enter();Object.assign(player,wineShopSpawn);insideWineShop=true;}
+  else if(shop==='WINES'){winesMusic.enter();Object.assign(player,wineShopSpawn);insideWineShop=true;}
   else if(venue.sign==='CAFE'){
     cafeMusic.enter();Object.assign(player,CAFE.spawn);insideCafe=true;
     const chunk=city.chunks.get(`${Math.floor(venue.x/64)},${Math.floor(venue.z/64)}`);
@@ -1038,7 +1038,7 @@ async function debugTravel(id,park){
   lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   if(venue){
     const flank=venue.sign==='CAFE'&&frontageVenue(venue,true)===id.toUpperCase();
-    const wall=flank?wineShopEntrance(venue):venue.sign==='CAFE'?cafeEntrance(venue):entranceWall(venue);
+    const wall=venue.sign==='CAFE'?frontageEntrance(venue,flank):entranceWall(venue);
     Object.assign(player,{x:wall.x+wall.nx,z:wall.z+wall.nz,angle:Math.atan2(-wall.nx,-wall.nz)});
     enterVenue(venue,flank);
     if(['stairs','storage','corridor'].includes(id)){

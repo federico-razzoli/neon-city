@@ -39,8 +39,15 @@ export function drawCafeExterior(g,height,b,side){
     rect('#d3ad75',doorCenter-3,-13,1,4);
     rect('#d3ad75',doorCenter+2,-13,1,4);
     if(residentialDoorAjar(b))g.drawImage(residentialDoorArtwork(),doorCenter-residentialFrameWidth/2,-residentialFrameHeight,residentialFrameWidth,residentialFrameHeight);
-    g.translate(farHalfX,0);
-    if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
+  }else{
+    g.imageSmoothingEnabled=false;
+    g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
+    g.imageSmoothingEnabled=true;
+  }
+  g.translate(farHalfX,0);
+  const venue=frontageVenue(b,side===flank);
+  if(venue==='FRIES'){fries();return;}
+  if(venue==='CAFE'){
     rect('#25483f',0,-50,80,50);
     rect('#ebcb92',3,-47,74,14);
     g.font='bold 13px serif';g.textAlign='center';g.fillStyle='#273e35';
@@ -82,11 +89,6 @@ export function drawCafeExterior(g,height,b,side){
     rect('#a37e61',58,-26,13,16);
     rect('#efd495',69,-9,2,4);
   }else{
-    g.imageSmoothingEnabled=false;
-    g.drawImage(graffiti[b.seed%graffiti.length],cornerHalfX+4,-46,72,40.5);
-    g.imageSmoothingEnabled=true;
-    g.translate(farHalfX,0);
-    if(frontageVenue(b,side===flank)==='FRIES'){fries();return;}
     rect('#24493e',4,-50,72,50);
     rect('#ccc8ac',7,-48,66,15);
     rect('#173c32',8,-47,64,13);
