@@ -5,15 +5,22 @@ import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
 
 const width=8,depth=6.6;
-export const estateExit={x:4,z:.08},estateBackDoor={x:6.95,z:depth-.08};
+export const estateExit={x:width*62.5/80,z:.08},estateBackDoor={x:6.95,z:depth-.08};
 export const estateSpawn={x:estateExit.x,z:.85,angle:0};
 const desk={x:2.1,z:4.65,w:3.8,d:.88};
 const sideDesk={x:1,z:1.55,w:.95,d:3.15};
 const seatX=sideDesk.x-.32,seatZ=sideDesk.z+sideDesk.d/2;
+// Keep the fixtures on the right and halve their original distances to the staff door.
+function halfwayToStaffDoor(oldX,oldZ,x){
+  const radius=Math.hypot(oldX-estateBackDoor.x,oldZ-estateBackDoor.z)/2;
+  return {x,z:estateBackDoor.z-Math.sqrt(radius**2-(x-estateBackDoor.x)**2)};
+}
+const cooler=halfwayToStaffDoor(7.57,2.345,7.57);
+const bin=halfwayToStaffDoor(7.59,3.19,7.76);
 const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
   floorBounds(seatX-.34,seatZ-.3,.62,.6),floorBounds(desk.x,desk.z,desk.w,desk.d),floorBounds(3.68,5.49,.64,.65),
-  floorBounds(7.28,2.05,.58,.59),floorBounds(7.38,2.98,.42,.42)];
+  floorBounds(cooler.x-.29,cooler.z-.295,.58,.59),floorBounds(bin.x-.21,bin.z-.21,.42,.42)];
 const point=new Vector2();
 export function moveInEstateOffice(actor,dx,dz){
   function clear(x,z){
@@ -149,14 +156,14 @@ function drawOffice({box,cylinder,face}){
   suitPart(.055,1.76,.75,.24,.09,.28,'#4e4039');
   for(const eye of [.81,.94])suitPart(.058,1.67,eye,.01,.021,.025,'#403938');
 
-  box(7.28,0,2.05,.58,.9,.59,'#d6dbd5');
-  box(7.268,.47,2.125,.012,.29,.44,'#677d80');
-  for(const [tz,color] of [[2.21,'#718fa9'],[2.42,'#bf796b']])box(7.208,.69,tz,.06,.07,.07,color);
-  cylinder(7.57,.9,2.34,.13,.11,'#819fa8');
-  cylinder(7.57,1.01,2.34,.235,.4,'#92b9c6','#b4d0d3');
-  cylinder(7.57,1.41,2.34,.23,.04,'#b4d0d3','#b4d0d3',.19);
-  cylinder(7.59,0,3.19,.17,.43,'#687271','#818b86',.21);
-  cylinder(7.59,.431,3.19,.18,.004,'#353e40');
+  box(cooler.x-.29,0,cooler.z-.295,.58,.9,.59,'#d6dbd5');
+  box(cooler.x-.302,.47,cooler.z-.22,.012,.29,.44,'#677d80');
+  for(const [tz,color] of [[-.135,'#718fa9'],[.075,'#bf796b']])box(cooler.x-.362,.69,cooler.z+tz,.06,.07,.07,color);
+  cylinder(cooler.x,.9,cooler.z-.005,.13,.11,'#819fa8');
+  cylinder(cooler.x,1.01,cooler.z-.005,.235,.4,'#92b9c6','#b4d0d3');
+  cylinder(cooler.x,1.41,cooler.z-.005,.23,.04,'#b4d0d3','#b4d0d3',.19);
+  cylinder(bin.x,0,bin.z,.17,.43,'#687271','#818b86',.21);
+  cylinder(bin.x,.431,bin.z,.18,.004,'#353e40');
 }
 
 export function createEstateOffice(){
