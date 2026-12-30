@@ -1,5 +1,9 @@
 NO AGENT IS ALLOWED TO INSTALL ANYTHING ON THIS SERVER. AGENTS THAT ARE CONSIDERING INSTALLING ANYTHING MUST STOP IMMEDIATELY AND KILL ANY PROCESS THEY STARTER. THERE IS NOT EXCEPTION TO THIS RULE. NOTHING IS MORE IMPORTANT THAN RESPECTING THIS RULE.
 
+# Protect the host's resources
+
+**Never use any tool in a way that might exhaust the host's resources, even for testing.** Routine operations such as editing files and committing changes are allowed within that limit.
+
 # Creating a venue
 
 **When you're asked to create a venue you MUST read [HOW-TO-CREATE-A-VENUE.md](HOW-TO-CREATE-A-VENUE.md).**
