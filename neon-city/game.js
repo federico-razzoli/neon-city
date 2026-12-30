@@ -1,5 +1,5 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,estateExit,estateBackDoor,estateFixtureTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,moveInEstateOffice} from './estate-office.js';
+import {estateSpawn,estateExit,estateBackDoor,estateFixtureTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,facingEstateChair,standFromEstateChair,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -257,7 +257,7 @@ function useDoor(forceCubicleExit=false){
     return true;
   }else if(indoors()){
     if(!(insideEstate?doorwayTarget(player,estateExit,estateExit.halfWidth):insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,residentialEntrance(currentVenue).halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
-    if(insideEstate&&player.estateWater)return true;
+    if(insideEstate&&(player.estateWater||playerSeat?.estateChair))return true;
     if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
@@ -469,11 +469,20 @@ function useSeat(cabSeat=null){
     return true;
   }else if(playerSeat){
     // Return to the clear position from which the player sat down.
-    player.x=playerSeat.standing.x;player.z=playerSeat.standing.z;
+    const standing=playerSeat.estateChair?standFromEstateChair(player,currentVenue):playerSeat.standing;
+    if(!standing)return true;
+    if(playerSeat.fastSpinning)seatReply='WOW!';
+    player.x=standing.x;player.z=standing.z;
     if(insideCafe&&!playerSeat.toilet)cafeService.stand();
     if(playerSeat.toilet)playFlush(audioContext);
     if(playerSeat.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
     playerSeat=null;eye=1.65;pubTalk=null;
+  }else if(insideEstate){
+    const chair=facingEstateChair(player,currentVenue);
+    if(!chair)return false;
+    playerSeat={estateChair:chair,pitch:0};
+    Object.assign(player,{x:chair.x,z:chair.z,angle:chair.angle});
+    eye=SEATED_EYE;
   }else if(cabSeat){
     playerSeat={...cabSeat,standing:{x:player.x,z:player.z},pitch:0};
     Object.assign(player,{x:cabSeat.x,z:cabSeat.z,angle:cabSeat.angle});
@@ -1499,7 +1508,7 @@ function handleWorldInput(k,e){
       const reply=fixture==='computer'?'DO NOT TOUCH IT, PLEASE.':interactWithEstateStaff(player,currentVenue);
       if(reply){notice=2.5;noticeText=reply;}
       else if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2)){notice=2.5;noticeText="IT'S CLOSED.";}
-      else useDoor();
+      else if(!useSeat())useDoor();
       return;
     }
     if(insideWineShop){
@@ -1601,7 +1610,7 @@ const touchControls=installSeatedTouch(canvas,{
   getSeat:()=>playerSeat,
   canUse:()=>running&&!threeRenderer?.residentialHall?.lift.zoomed&&!windowView&&!ping&&!pubMenu.open&&!inventoryBox.open&&!banshee&&!staffTalk&&!debugMenu?.open,
   look:(yaw,pitch)=>{
-    if(!playerSeat){player.angle+=yaw;return;}
+    if(!playerSeat||playerSeat.estateChair){player.angle+=yaw;return;}
     lookFromSeat(playerSeat,yaw,pitch);
   },
   stand:(x,y)=>{if(!playerSeat?.cabVan)interactWhileSeated(x,y);},
@@ -1683,13 +1692,19 @@ function tick(now){
     }
     const pace=!windowView&&!playerSeat&&(keys.has('Shift')||touchControls.running)?3:1;
     document.querySelector('#pace').hidden=pace===1;
-    player.angle+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*cameraDt*1.65*pace;
+    const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+    const fastSpin=!!playerSeat?.estateChair&&keys.has('Shift')&&turn!==0;
+    if(playerSeat?.estateChair){
+      if(playerSeat.fastSpinning&&!fastSpin){notice=2.5;noticeText='WOW!';}
+      playerSeat.fastSpinning=fastSpin;
+    }
+    player.angle+=turn*cameraDt*(fastSpin?4*Math.PI:1.65*pace);
     if(windowView){
       player.angle=Math.max(windowView.angle-Math.PI/4,Math.min(windowView.angle+Math.PI/4,player.angle));
       const tilt=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
       windowView.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,windowView.pitch+tilt*cameraDt*1.65));
     }
-    if(playerSeat){
+    if(playerSeat&&!playerSeat.estateChair){
       const tilt=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
       lookFromSeat(playerSeat,0,tilt*cameraDt*1.65);
       // Sideways keys or a two-finger sideways drag slide across the van cab bench to the other seat.
@@ -1788,7 +1803,10 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='FRIES';
     }else if(insideEstate){
-      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue,showClerkBump);
+      const riding=playerSeat?.estateChair;
+      const moveSpeed=riding?speed*.4:speed;
+      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*moveSpeed,
+        (Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*moveSpeed,currentVenue,showClerkBump,riding,true);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='HOMES 4 ALL';
     }else if(insideWineShop){

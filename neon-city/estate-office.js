@@ -2,7 +2,7 @@
 import {facingClerkBehindDesk} from './clerk-interaction.js';
 import {estateFrontDoorCenter} from './takeaway-frontage.js';
 import {pubRearDoorPanels} from './pub-interior.js';
-import {nearestSurfaceTarget} from './three-floor-targets.js';
+import {nearestSurfaceTarget,nearestFloorTarget} from './three-floor-targets.js';
 import {CylinderGeometry,DoubleSide,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
@@ -67,7 +67,6 @@ function chairAngle(chair,now){
   const progress=Math.min(1,(now-start)/400);
   return to-(to-from)*(1-progress)**2;
 }
-const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
   floorBounds(desk.x,desk.z,desk.w,desk.d),
   floorBounds(cooler.x-.29,cooler.z-.295,.58,.59),floorBounds(bin.x-.21,bin.z-.21,.42,.42)];
@@ -79,14 +78,48 @@ function officeChairs(venue){
       bounds:floorBounds(clerk.x-.32,clerk.z-.33,.64,.65)}
   ];
 }
+export function estateCustomerChairs(venue){
+  return venue.estateCustomerChairs??=[
+    {x:sideDesk.x+sideDesk.w+.5,z:sideDesk.z+.37,angle:-Math.PI/2,radius:.36},
+    {x:desk.x+desk.w-.35,z:desk.z-.5,angle:0,radius:.36}
+  ];
+}
+export function facingEstateChair(player,venue){
+  return nearestFloorTarget(player,estateCustomerChairs(venue));
+}
 const point=new Vector2();
-export function moveInEstateOffice(actor,dx,dz,venue,onClerkBump){
+function estateClear(x,z,radius,venue,riding){
+  point.set(x,z);
+  return x>=radius&&x<=width-radius&&z>=radius&&z<=depth-radius&&
+    obstacles.every(rect=>rect.distanceToPoint(point)>radius)&&
+    estateCustomerChairs(venue).every(chair=>chair===riding||Math.hypot(chair.x-x,chair.z-z)>radius+chair.radius);
+}
+export function standFromEstateChair(player,venue){
+  for(let i=0;i<16;i++){
+    const angle=player.angle+i*Math.PI/8;
+    const x=player.x+.62*Math.sin(angle),z=player.z+.62*Math.cos(angle);
+    if(estateClear(x,z,.21,venue)&&officeChairs(venue).every(chair=>chair.bounds.distanceToPoint(point)>.21))return {x,z};
+  }
+  return null;
+}
+export function moveInEstateOffice(actor,dx,dz,venue,onClerkBump,riding=null,canPush=false){
   const chairs=officeChairs(venue);
   function clear(x,z){
-    point.set(x,z);
-    if(!floor.containsPoint(point)||obstacles.some(rect=>rect.distanceToPoint(point)<=.21))return false;
+    const radius=riding?riding.radius:.21;
+    const pushed=canPush&&!riding&&estateCustomerChairs(venue).find(chair=>
+      Math.hypot(chair.x-x,chair.z-z)<=radius+chair.radius);
+    if(!estateClear(x,z,radius,venue,riding||pushed))return false;
+    if(pushed){
+      if(chairs.some(chair=>chair.bounds.distanceToPoint(point)<=radius))return false;
+      const nextX=pushed.x+(x-actor.x),nextZ=pushed.z+(z-actor.z);
+      if(!estateClear(nextX,nextZ,pushed.radius,venue,pushed)||
+        chairs.some(chair=>chair.bounds.distanceToPoint(point)<=pushed.radius))return false;
+      pushed.x=nextX;pushed.z=nextZ;
+      return true;
+    }
     for(const chair of chairs){
-      if(chair.bounds.distanceToPoint(point)>.21)continue;
+      if(chair.bounds.distanceToPoint(point)>radius)continue;
+      if(riding)return false;
       onClerkBump?.();
       const axis=chair.axis,delta=axis==='z'?z-actor.z:x-actor.x;
       const next=chair[axis]+delta;
@@ -105,6 +138,7 @@ export function moveInEstateOffice(actor,dx,dz,venue,onClerkBump){
     if(x&&clear(actor.x+x,actor.z))actor.x+=x;
     if(z&&clear(actor.x,actor.z+z))actor.z+=z;
   });
+  if(riding){riding.x=actor.x;riding.z=actor.z;riding.angle=actor.angle;}
 }
 
 // Both listing illustrations use the muted colours of printed property brochures.
@@ -228,13 +262,20 @@ function drawWorkstation(box,face,rod,x,z){
   box(x+.009,.839,z+.60,.102,.039,.16,beige);
   for(const dx of [.014,.061])box(x+dx,.878,z+.608,.041,.01,.064,keys);
   // Run over the low-Z edge facing the exit, then loop behind the tower.
-  const cable=[[.06,.856,.60],[.065,.845,.55],[.076,.844,.53],
+  function drawCable(points,radius){
+    const path=points.map(([dx,y,dz])=>({x:x+dx,y,z:z+dz}));
+    for(let i=1;i<path.length;i++)rod(path[i-1],path[i],radius,dark);
+  }
+  drawCable([[.06,.856,.60],[.065,.845,.55],[.076,.844,.53],
     [.09,.836,.49],[.13,.836,.32],[.12,.836,.15],[.09,.836,.015],
     [.088,.832,-.006],[.087,.818,-.015],[.082,.73,-.018],
-    [.12,.55,-.038],[.15,.36,-.04],[.165,.31,-.024],[.17,.35,0]]
-    .map(([dx,y,dz])=>({x:x+dx,y,z:z+dz}));
-  for(let i=1;i<cable.length;i++)rod(cable[i-1],cable[i],.005,dark);
+    [.12,.55,-.038],[.15,.36,-.04],[.165,.31,-.024],[.17,.35,0]],.005);
   box(x+.155,.338,z-.005,.03,.025,.026,shadow);
+  box(x+.52,.955,z-.006,.052,.03,.032,shadow);
+  box(x+.054,.414,z-.008,.052,.03,.03,shadow);
+  drawCable([[.546,.97,-.006],[.54,.956,-.04],[.51,.88,-.06],
+    [.45,.73,-.075],[.31,.53,-.09],[.19,.41,-.08],
+    [.115,.386,-.057],[.08,.407,-.034],[.08,.429,-.008]],.007);
 }
 
 function drawHeels(box,face){
@@ -346,12 +387,13 @@ function casterBase({rod,cylinder,face},x,z){
   }
 }
 
-function drawMainChair(parts){
+function drawMainChair(parts,occupied=true){
   const {box}=parts;
   // Seated agent, facing the entrance with her hands resting on the worktop.
   function agentBox(x,y,z,w,h,d,color){box(clerk.x+x,y,clerk.z+z,w,h,d,color);}
   casterBase(parts,clerk.x,clerk.z);
   agentBox(-0.29,.44,-0.28,.58,.09,.51,'#4e6065');agentBox(-0.28,.49,0.18,.56,.67,.085,'#4e6065');
+  if(!occupied)return;
   // One continuous skirt drapes over her lap and down across both knees.
   agentBox(-.23,.52,-.42,.46,.12,.51,'#514557');
   agentBox(-.235,.405,-.43,.47,.13,.125,'#514557');
@@ -371,11 +413,12 @@ function drawMainChair(parts){
   for(const ex of [-.084,.048])agentBox(ex,1.31,-0.166,.027,.024,.01,'#3f3436');
 }
 
-function drawSideChair(parts){
+function drawSideChair(parts,occupied=true){
   const {box}=parts;
   casterBase(parts,seatX,seatZ);
   box(seatX-.26,.44,seatZ-.30,.54,.09,.60,'#4e6065');
   box(seatX-.34,.49,seatZ-.29,.08,.66,.58,'#4e6065');
+  if(!occupied)return;
   function suitPart(x,y,z,w,h,d,color){box(seatX+.15-x-w,y-.30,seatZ-.89+z,w,h,d,color);}
   for(const leg of [.68,.94]){
     suitPart(-.22,.83,leg,.46,.15,.16,'#414957');
@@ -406,8 +449,9 @@ export function createEstateOffice(){
   const office=createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
     drawRoom:withRoundPrimitives(drawOffice),
     createExtras({scene,builder,material}){
-      const meshes=[[drawSideChair,sideClerk],[drawMainChair,clerk]].map(([draw,origin])=>{
-        const geometry=builder.build(withRoundPrimitives(draw));
+      const models=[[drawSideChair,sideClerk],[drawMainChair,clerk]];
+      const meshes=[...models,...models].map(([draw,origin],i)=>{
+        const geometry=builder.build(withRoundPrimitives(parts=>draw(parts,i<2)));
         geometry.translate(-origin.x,0,origin.z);
         const mesh=new Mesh(geometry,material);
         scene.add(mesh);
@@ -422,11 +466,11 @@ export function createEstateOffice(){
             water.position.y=-.09+.09*level;
             vessel.position.set(player.iceCream||player.fries?-.43:.43,-.405,0);
           }
-          const chairs=officeChairs(currentVenue),now=performance.now();
+          const staff=officeChairs(currentVenue),customers=estateCustomerChairs(currentVenue),now=performance.now();
           meshes.forEach((mesh,i)=>{
-            const chair=chairs[i];
+            const chair=i<2?staff[i]:customers[i-2];
             mesh.position.set(chair.x,0,-chair.z);
-            mesh.rotation.y=chairAngle(chair,now);
+            mesh.rotation.y=i<2?chairAngle(chair,now):(i===2?Math.PI/2:Math.PI)-chair.angle;
           });
         },
         dispose(){
