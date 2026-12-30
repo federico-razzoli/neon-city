@@ -116,15 +116,15 @@ function listing(face,left,bottom,width,height,front,flat){
 
 function drawWorkstation(box,face,rod,x,z){
   const beige='#cec5ae',shadow='#958d7c',keys='#e0d8c4',dark='#423f39';
-  // The drive bays face the aisle.
+  // The drive bays face the seated agent.
   box(x,0,z+.02,.26,.62,.47,beige);
   for(const y of [.43,.52]){
-    box(x+.025,y,z+.013,.21,.065,.008,shadow);
-    box(x+.045,y+.027,z+.01,.16,.01,.004,dark);
+    box(x+.025,y,z+.489,.21,.065,.008,shadow);
+    box(x+.055,y+.027,z+.496,.16,.01,.004,dark);
   }
-  box(x+.034,.32,z+.01,.055,.043,.012,dark);
-  box(x+.113,.34,z+.008,.018,.012,.014,'#8ac65f');
-  for(let row=0;row<5;row++)box(x+.04,.09+row*.028,z+.015,.18,.009,.008,shadow);
+  box(x+.171,.32,z+.488,.055,.043,.012,dark);
+  box(x+.129,.34,z+.488,.018,.012,.014,'#8ac65f');
+  for(let row=0;row<5;row++)box(x+.04,.09+row*.028,z+.487,.18,.009,.008,shadow);
 
   // Deep CRT cabinet, pedestal and inset glass, facing the agent.
   box(x+.41,.83,z+.17,.38,.065,.31,shadow);
@@ -166,18 +166,33 @@ function drawWorkstation(box,face,rod,x,z){
     for(let col=0;col<3;col++)box(x+.84+col*.033,.865,z+.56+row*.047,.028,.016,.036,keys);
   }
   box(x+.354,.865,z+.748,.229,.016,.036,keys);
-  box(x-.07,.83,z+.53,.26,.009,.30,'#354f69');
+  const padWidth=.32,padDepth=.30,radius=.025;
+  const left=x+.06-padWidth/2,front=z+.53;
+  const padTop=[];
+  for(const [cx,cz,start] of [
+    [padWidth-radius,radius,-Math.PI/2],[padWidth-radius,padDepth-radius,0],
+    [radius,padDepth-radius,Math.PI/2],[radius,radius,Math.PI]
+  ]){
+    for(let step=0;step<=4;step++){
+      const angle=start+step*Math.PI/8;
+      padTop.push({x:left+cx+radius*Math.cos(angle),y:.839,z:front+cz+radius*Math.sin(angle)});
+    }
+  }
+  face([...padTop].reverse(),'#354f69');
+  for(let i=0;i<padTop.length;i++){
+    const a=padTop[i],b=padTop[(i+1)%padTop.length];
+    face([a,b,{...b,y:.83},{...a,y:.83}],'#354f69');
+  }
   box(x+.009,.839,z+.60,.102,.039,.16,beige);
   for(const dx of [.014,.061])box(x+dx,.878,z+.608,.041,.01,.064,keys);
   // Run over the low-Z edge facing the exit, then loop behind the tower.
   const cable=[[.06,.856,.60],[.065,.845,.55],[.076,.844,.53],
     [.09,.836,.49],[.13,.836,.32],[.12,.836,.15],[.09,.836,.015],
     [.088,.832,-.006],[.087,.818,-.015],[.082,.73,-.018],
-    [.026,.55,-.035],[-.035,.39,.01],[-.048,.30,.18],
-    [-.04,.28,.40],[-.015,.30,.51],[.055,.34,.54],[.09,.35,.51]]
+    [.12,.55,-.038],[.15,.36,-.04],[.165,.31,-.024],[.17,.35,0]]
     .map(([dx,y,dz])=>({x:x+dx,y,z:z+dz}));
   for(let i=1;i<cable.length;i++)rod(cable[i-1],cable[i],.005,dark);
-  box(x+.075,.338,z+.489,.03,.025,.026,shadow);
+  box(x+.155,.338,z-.005,.03,.025,.026,shadow);
 }
 
 function drawOffice({box,cylinder,face,rod}){
@@ -228,6 +243,15 @@ function drawOffice({box,cylinder,face,rod}){
   const side=sideDesk;
   box(side.x,.74,side.z,side.w,.09,side.d,'#a38a70','#bfaa90');
   for(const end of [.07,side.d-.13])box(side.x+.07,0,side.z+end,side.w-.14,.74,.06,'#666e70');
+  // Rotate the workstation so the screen faces the side clerk at low X.
+  const farEdge=side.x+side.w,stationZ=seatZ-.6;
+  const sidePoint=p=>({...p,x:farEdge-p.z,z:stationZ+p.x});
+  drawWorkstation(
+    (x,y,z,w,h,d,color)=>box(farEdge-z-d,y,stationZ+x,d,h,w,color),
+    (points,...style)=>face(points.map(sidePoint),...style),
+    (a,b,...style)=>rod(sidePoint(a),sidePoint(b),...style),
+    0,0
+  );
   box(cooler.x-.29,0,cooler.z-.295,.58,.9,.59,'#d6dbd5');
   box(cooler.x-.302,.47,cooler.z-.22,.012,.29,.44,'#677d80');
   for(const [tz,color] of [[-.135,'#718fa9'],[.075,'#bf796b']])box(cooler.x-.362,.69,cooler.z+tz,.06,.07,.07,color);
