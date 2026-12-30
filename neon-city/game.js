@@ -1,5 +1,5 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,estateExit,estateBackDoor,facingEstateStaff,moveInEstateOffice} from './estate-office.js';
+import {estateSpawn,estateExit,estateBackDoor,spinEstateChair,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -1488,7 +1488,8 @@ function handleWorldInput(k,e){
       return;
     }
     if(insideEstate){
-      if(facingEstateStaff(player,currentVenue)){notice=2.5;noticeText=CLERK_SIDE_REPLY;}
+      const reply=spinEstateChair(player,currentVenue);
+      if(reply){notice=2.5;noticeText=reply;}
       else if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2)){notice=2.5;noticeText="IT'S CLOSED.";}
       else useDoor();
       return;

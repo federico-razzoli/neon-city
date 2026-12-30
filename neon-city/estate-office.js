@@ -18,12 +18,27 @@ const cooler={x:width-skirtingDepth-.29,z:4.54};
 const bin={x:width-skirtingDepth-.21,z:cooler.z-.295-.08-.21};
 const clerk={x:desk.x+1.9,z:desk.z+1.17,radius:.32};
 const sideClerk={x:seatX,z:seatZ,radius:.32};
-export function facingEstateStaff(player,venue){
+export function spinEstateChair(player,venue){
   const [side,main]=officeChairs(venue);
   // Rotate the side desk so its customer edge is the low-Z edge.
   const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
-  return facingClerkBehindDesk(player,desk,main)||facingClerkBehindDesk(local,
-    {z:-sideDesk.x-sideDesk.w,d:sideDesk.w},{x:side.z,z:-side.x,radius:side.radius});
+  let chair;
+  if(facingClerkBehindDesk(player,desk,main))chair=main;
+  else if(facingClerkBehindDesk(local,{z:-sideDesk.x-sideDesk.w,d:sideDesk.w},
+    {x:side.z,z:-side.x,radius:side.radius}))chair=side;
+  else return null;
+
+  const now=performance.now();
+  const previous=chair.spin;
+  chair.spin={start:now,from:chairAngle(chair,now),to:(previous?.to??0)+2*Math.PI};
+  return previous?"IT'S NOT FUNNY.":"DON'T DO THAT, PLEASE.";
+}
+
+function chairAngle(chair,now){
+  if(!chair.spin)return 0;
+  const {start,from,to}=chair.spin;
+  const progress=Math.min(1,(now-start)/400);
+  return to-(to-from)*(1-progress)**2;
 }
 const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
@@ -357,16 +372,21 @@ export function createEstateOffice(){
   return createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
     drawRoom:withRoundPrimitives(drawOffice),
     createExtras({scene,builder,material}){
-      const meshes=[drawSideChair,drawMainChair].map(draw=>{
-        const mesh=new Mesh(builder.build(withRoundPrimitives(draw)),material);
+      const meshes=[[drawSideChair,sideClerk],[drawMainChair,clerk]].map(([draw,origin])=>{
+        const geometry=builder.build(withRoundPrimitives(draw));
+        geometry.translate(-origin.x,0,origin.z);
+        const mesh=new Mesh(geometry,material);
         scene.add(mesh);
         return mesh;
       });
       return {
         update({currentVenue}){
-          const [side,main]=officeChairs(currentVenue);
-          meshes[0].position.z=seatZ-side.z;
-          meshes[1].position.x=main.x-clerk.x;
+          const chairs=officeChairs(currentVenue),now=performance.now();
+          meshes.forEach((mesh,i)=>{
+            const chair=chairs[i];
+            mesh.position.set(chair.x,0,-chair.z);
+            mesh.rotation.y=chairAngle(chair,now);
+          });
         },
         dispose(){for(const mesh of meshes)mesh.geometry.dispose();}
       };
