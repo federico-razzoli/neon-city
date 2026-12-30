@@ -195,6 +195,27 @@ function drawWorkstation(box,face,rod,x,z){
   box(x+.155,.338,z-.005,.03,.025,.026,shadow);
 }
 
+function drawHeels(box,face){
+  for(const [dx,dz] of [[.31,-.02],[.46,.025]]){
+    const x=clerk.x+dx,z=clerk.z-.51+dz,leather='#593642';
+    // Sections from toe to heel. The sole rises over the arch.
+    const sections=[[-.05,.025,.003,.022],[.012,.052,.003,.052],
+      [.09,.045,.027,.055],[.155,.036,.084,.103],[.19,.035,.084,.139]];
+    for(let i=1;i<sections.length;i++){
+      const ring=([offset,w,low,high])=>[[-w,low],[w,low],[w,high],[-w,high]]
+        .map(([a,y])=>({x:x+a,y,z:z+offset}));
+      const a=ring(sections[i-1]),b=ring(sections[i]);
+      if(i===1)face(a,leather);
+      for(let j=0;j<4;j++){
+        const k=(j+1)%4;
+        face([a[j],b[j],b[k],a[k]],j===2&&i>=3?'#30272c':leather);
+      }
+      if(i===sections.length-1)face(b,leather);
+    }
+    box(x-.011,0,z+.16,.022,.086,.023,'#392b33');
+  }
+}
+
 function drawOffice({box,cylinder,face,rod}){
   box(0,-.1,0,width,.1,depth,'#8e9291');
   box(0,3.05,0,width,.08,depth,'#eeeae3');
@@ -238,6 +259,7 @@ function drawOffice({box,cylinder,face,rod}){
   box(x,.74,z,w,.09,d,'#a38a70','#bfaa90');
   for(const leg of [x+.07,x+w-.13])box(leg,0,z+.07,.07,.74,d-.14,'#666e70');
   drawWorkstation(box,face,rod,x+.52,z);
+  drawHeels(box,face);
   box(x+1.6,.833,z+.22,.33,.023,.26,'#eee9dc');
 
   const side=sideDesk;
@@ -288,9 +310,13 @@ function drawMainChair(parts){
   function agentBox(x,y,z,w,h,d,color){box(clerk.x+x,y,clerk.z+z,w,h,d,color);}
   casterBase(parts,clerk.x,clerk.z);
   agentBox(-0.29,.44,-0.28,.58,.09,.51,'#4e6065');agentBox(-0.28,.49,0.18,.56,.67,.085,'#4e6065');
-  for(const lx of [-.19,.04]){
-    agentBox(lx,.44,-0.4,.145,.17,.4,'#414351');agentBox(lx,.09,-0.42,.145,.36,.14,'#474856');
-    agentBox(lx,.025,-0.51,.15,.075,.23,'#383739');
+  // One continuous skirt drapes over her lap and down across both knees.
+  agentBox(-.23,.52,-.42,.46,.12,.51,'#514557');
+  agentBox(-.235,.405,-.43,.47,.13,.125,'#514557');
+  const tights='#84656a';
+  for(const lx of [-.16,.06]){
+    agentBox(lx,.055,-.408,.10,.36,.105,tights);
+    agentBox(lx-.004,0,-.505,.108,.066,.20,tights);
   }
   agentBox(-0.23,.59,-0.15,.46,.55,.23,'#594f63');agentBox(-0.055,.91,-0.165,.12,.23,.025,'#f0e8da');
   for(const ax of [-.31,.19]){
