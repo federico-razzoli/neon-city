@@ -214,15 +214,19 @@ export function vanAtStreetPosition(city,actor){
   const chunk=city.chunks.get(`${Math.floor(actor.x/BLOCK)},${Math.floor(actor.z/BLOCK)}`);
   return chunk?riverIceCreamVan(chunk):null;
 }
-export function streetFloorHeight(city,actor){
-  const ground=groundHeight(actor.x,actor.z,actor.riverWalk);
+export function streetFloorHeight(city,actor,{smoothStairs=false}={}){
+  const ground=actor.riverWalk?riverWalkHeight(actor.x,actor.z,smoothStairs):groundHeight(actor.x,actor.z);
   const van=vanAtStreetPosition(city,actor);
   return van?Math.max(ground,iceCreamVanFloor(van,actor)):ground;
 }
-export function riverWalkHeight(x,z){
+export function riverWalkHeight(x,z,smoothStairs=false){
   const at=riverWalkPosition(x,z);
-  if(at&&hasRiverStairs(x)&&at.d<=RIVER_STAIRS.width&&at.lx>=RIVER_STAIRS.landing&&at.lx<RIVER_STAIRS.end)
-    return RIVER_WALK_HEIGHT*Math.max(0,Math.min(RIVER_STAIRS.steps,Math.ceil((at.lx-RIVER_STAIRS.start)/((RIVER_STAIRS.end-RIVER_STAIRS.start)/RIVER_STAIRS.steps)-1e-9)))/RIVER_STAIRS.steps||0;
+  if(at&&hasRiverStairs(x)&&at.d<=RIVER_STAIRS.width&&at.lx>=RIVER_STAIRS.landing&&at.lx<RIVER_STAIRS.end){
+    if(at.lx<=RIVER_STAIRS.start)return 0;
+    const progress=(at.lx-RIVER_STAIRS.start)/(RIVER_STAIRS.end-RIVER_STAIRS.start);
+    if(smoothStairs)return RIVER_WALK_HEIGHT*progress;
+    return RIVER_WALK_HEIGHT*Math.ceil(progress*RIVER_STAIRS.steps-1e-9)/RIVER_STAIRS.steps||0;
+  }
   return RIVER_WALK_HEIGHT;
 }
 export const BRIDGE_RISE = 6;
