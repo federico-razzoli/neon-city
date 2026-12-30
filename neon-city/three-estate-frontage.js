@@ -29,7 +29,7 @@ export function drawEstateFrontage({face,box},span){
   const left=-span*estateFrontDoorCenter/80,right=left+span;
   const jamb=estateStreetDoor.width/2,head=estateStreetDoor.height,displayHead=2.1;
   const windowTop=-friesWindow.y/9,fasciaBase=windowTop+.07;
-  const enamel='#324e58',metal='#9b8a74',sky='#8da8ab';
+  const enamel='#324e58',metal='#9b8a74',sky='#202644';
   function slab(x,y,w,h,front,color,thickness=.015){
     box(x,y,-front,w,h,thickness,color);
   }
@@ -76,14 +76,15 @@ export function drawEstateFrontage({face,box},span){
         function patch(u,v,a,b,front,color){slab(x+u*pw,y+v*ph,a*pw,b*ph,front,color,.002);}
         slab(x,y,pw,ph,.085,'#f6efdc');
         patch(.064,.35,.872,.58,.091,sky);
-        patch(.064,.35,.872,.10,.094,'#93a081');
+        patch(.064,.35,.872,.10,.094,'#31463f');
+        patch(design%2?.21:.74,.85,.032,.023,.094,'#d4dbef');
         const terraces=design%3+1,house=.69/terraces;
         for(let k=0;k<terraces;k++){
           const u=.155+k*house,eave=.62+(design%2)*.055;
-          patch(u,.42,house,eave-.42,.098,['#d7b189','#c99178','#cebfa2'][design%3]);
+          patch(u,.42,house,eave-.42,.098,['#756477','#805b63','#626c80'][design%3]);
           shape([[x+u*pw,y+eave*ph],[x+(u+house*.28)*pw,y+(eave+.14)*ph],
-            [x+(u+house*.7)*pw,y+(eave+.14)*ph],[x+(u+house)*pw,y+eave*ph]],.102,'#715755');
-          patch(u+house*.14,.49,house*.23,.079,.104,enamel);
+            [x+(u+house*.7)*pw,y+(eave+.14)*ph],[x+(u+house)*pw,y+eave*ph]],.102,'#312e45');
+          patch(u+house*.14,.49,house*.23,.079,.104,'#ffd78e');
           patch(u+house*.61,.42,house*.18,.14,.104,enamel);
         }
         patch(.07,.225,.48,.052,.091,enamel);
