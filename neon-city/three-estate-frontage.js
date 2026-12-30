@@ -2,6 +2,28 @@
 import {friesWindow} from './fries-window.js';
 import {estateFrontDoorCenter,estateStreetDoor} from './takeaway-frontage.js';
 
+import {menuLetters} from './fries-menu-letters.js';
+import {ShapeUtils,Vector2} from './vendor/three/three.module.js';
+
+// Filled outlines in the same cap-height coordinates as the menu typeface.
+const soldD=[[4,0,4,66,25,66,36,65,45,61,52,54,56,45,57,34,56,22,52,12,45,5,36,1,25,0],
+  [17,11,25,11,33,13,39,18,42,25,43,34,42,42,39,49,33,53,25,55,17,55]];
+const soldTriangles=[];
+let pen=0;
+for(const char of 'SOLD'){
+  const contours=(menuLetters.bold[char]??soldD).map(coords=>{
+    const points=[];
+    for(let i=0;i<coords.length;i+=2)points.push(new Vector2(pen+coords[i],coords[i+1]));
+    return points;
+  });
+  const points=contours.flat();
+  for(const indices of ShapeUtils.triangulateShape(contours[0],contours.slice(1))){
+    soldTriangles.push(indices.map(i=>points[i]));
+  }
+  pen=Math.max(...points.map(p=>p.x))+4;
+}
+const soldWidth=pen-4;
+
 // The threshold is the local origin. All dimensions are in street world units.
 export function drawEstateFrontage({face,box},span){
   const left=-span*estateFrontDoorCenter/80,right=left+span;
@@ -14,9 +36,28 @@ export function drawEstateFrontage({face,box},span){
   function shape(points,front,color){
     face(points.map(([x,y])=>({x,y,z:-front})),color);
   }
-  function line(x,y,u,v,weight,front,color){
+  function strokeOutline(x,y,u,v,weight){
     const length=Math.hypot(u-x,v-y),ox=(v-y)*weight/(2*length),oy=(x-u)*weight/(2*length);
-    shape([[x+ox,y+oy],[u+ox,v+oy],[u-ox,v-oy],[x-ox,y-oy]],front,color);
+    return [[x+ox,y+oy],[u+ox,v+oy],[u-ox,v-oy],[x-ox,y-oy]];
+  }
+
+  const letters={
+    H:['0004','0222','2024'],O:['0020','2024','2404','0400'],
+    M:['0004','0412','1224','2420'],E:['2000','0004','0424','0222'],
+    S:['2404','0402','0222','2220','2000'],4:['0402','0222','2420'],
+    A:['0003','0314','1423','2320','0121'],L:['0400','0020'],
+  };
+  function wordGeometry(word){
+    const outlines=[];
+    Array.from(word).forEach((ch,i)=>{
+      for(const stroke of letters[ch]){
+        const [a,b,c,d]=Array.from(stroke,Number);
+        outlines.push(strokeOutline(i*.35+a*.102,b*.102,i*.35+c*.102,d*.102,.045));
+      }
+    });
+    const xs=outlines.flatMap(points=>points.map(([x])=>x));
+    const min=Math.min(...xs);
+    return {outlines,min,width:Math.max(...xs)-min};
   }
 
   // A run of glazed display cases fits to the left of the existing doorway.
@@ -47,6 +88,17 @@ export function drawEstateFrontage({face,box},span){
         }
         patch(.07,.225,.48,.052,.091,enamel);
         patch(.07,.132,.78,.025,.091,metal);
+        const sold=start===left?(row===1&&i===1)||(row===0&&i===3):row===0;
+        if(sold){
+          const unit=.90*pw/soldWidth,angle=Math.PI/12;
+          for(const triangle of soldTriangles){
+            shape(triangle.map(p=>{
+              const dx=(p.x-soldWidth/2+.16*(p.y-33))*unit,dy=p.y*unit;
+              return [cx+dx*Math.cos(angle)-dy*Math.sin(angle),
+                y+.33*ph+dx*Math.sin(angle)+dy*Math.cos(angle)];
+            }),.117,'#b31c23');
+          }
+        }
       }
       if(i>0)slab(start+.07+i*pitch-.012,.17,.024,head-.24,.11,metal);
     }
@@ -60,22 +112,25 @@ export function drawEstateFrontage({face,box},span){
   slab(-jamb,head,2*jamb,fasciaBase-head,.04,enamel);
   slab(left+.065,head,span-.13,windowTop-head,.065,'#647d82');
 
-  // Letter strokes are laid out at a fixed aspect ratio across the fascia.
-  const letters={
-    H:['0004','0222','2024'],O:['0020','2024','2404','0400'],
-    M:['0004','0412','1224','2420'],E:['2000','0004','0424','0222'],
-    S:['2404','0402','0222','2220','2000'],4:['0402','0222','2420'],
-    A:['0003','0314','1423','2320','0121'],L:['0400','0020']
-  };
-  const name='HOMES 4 ALL',unit=.102,advance=.35;
-  const textWidth=(name.length-1)*advance+2*unit,cx=(left+right)/2;
-  const bandHeight=.66,base=fasciaBase+.13;
-  slab(left,fasciaBase,span,bandHeight,.12,enamel);
-  Array.from(name).forEach((ch,i)=>{
-    const x=cx-textWidth/2+i*advance;
-    for(const stroke of letters[ch]??[]){
-      const [a,b,c,d]=Array.from(stroke,Number);
-      line(x+a*unit,base+b*unit,x+c*unit,base+d*unit,.045,.129,'#fff0d1');
+  slab(left,fasciaBase,span,.66,.12,enamel);
+  const words=['HOMES','4','ALL'].map(wordGeometry),logoWidth=.64,gap=.22;
+  const groupWidth=words.reduce((width,word)=>width+gap+word.width,logoWidth);
+  const groupLeft=(left+right-groupWidth)/2;
+  const logoX=groupLeft+logoWidth/2,logoY=fasciaBase+.11;
+  // A gold gable over two cream walls, with an open doorway between them.
+  shape([[logoX-.32,logoY+.22],[logoX,logoY+.47],[logoX,logoY+.37],
+    [logoX-.32,logoY+.12]],.129,'#e4b56b');
+  shape([[logoX,logoY+.47],[logoX+.32,logoY+.22],[logoX+.32,logoY+.12],
+    [logoX,logoY+.37]],.129,'#e4b56b');
+  for(const side of [-1,1]){
+    const inner=logoX+side*.075,outer=logoX+side*.23;
+    shape([[inner,logoY],[outer,logoY],[outer,logoY+.14],[inner,logoY+.26]],.129,'#fff0d1');
+  }
+  let wordLeft=groupLeft+logoWidth+gap;
+  for(const word of words){
+    for(const outline of word.outlines){
+      shape(outline.map(([x,y])=>[wordLeft+x-word.min,fasciaBase+.13+y]),.129,'#fff0d1');
     }
-  });
+    wordLeft+=word.width+gap;
+  }
 }
