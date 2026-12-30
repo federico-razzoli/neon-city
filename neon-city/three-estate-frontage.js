@@ -121,6 +121,33 @@ export function drawEstateFrontage({face,box},span){
   slab(left+.065,displayHead,-jamb-left-.065,head-displayHead,.065,'#647d82');
   slab(jamb,displayHead,right-jamb-.065,head-displayHead,.065,'#647d82');
 
+  // A shallow backlit case, centred between the door lintel and the fascia.
+  const panelWidth=2*(jamb+trim),panelHeight=.53;
+  const panelY=(head+trim+windowTop-panelHeight)/2;
+  slab(-panelWidth/2,panelY,panelWidth,panelHeight,.13,'#283c42',.065);
+  slab(-jamb,panelY+.035,2*jamb,panelHeight-.07,.136,'#edcb92');
+  const prices=['68000','92000','87500'];
+  const segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+  const bars={a:[0,2,1,2],b:[1,2,1,1],c:[1,1,1,0],d:[0,0,1,0],
+    e:[0,0,0,1],f:[0,1,0,2],g:[0,1,1,1]};
+  for(const [i,price] of prices.entries()){
+    const cx=(i-1)*.337,y=panelY+.064;
+    slab(cx-.151,y,.302,.40,.143,'#fff0d0');
+    const roof=.235+.025*(i%2);
+    slab(cx-.112,y+.17,.224,roof-.17,.15,enamel,.002);
+    shape([[cx-.136,y+roof],[cx,y+roof+.091],[cx+.136,y+roof]],.15,enamel);
+    slab(cx-.075,y+.195,.038,.039,.155,'#ffdd91',.002);
+    slab(cx+.04,y+.169,.038,.062,.155,'#ffdd91',.002);
+    for(const [column,digit] of Array.from(price).entries()){
+      const x=cx-.115+column*.05;
+      for(const segment of segments[digit]){
+        const [a,b,c,d]=bars[segment];
+        shape(strokeOutline(x+a*.033,y+.044+b*.035,x+c*.033,y+.044+d*.035,.011),.15,enamel);
+      }
+    }
+  }
+  slab(-jamb,panelY+panelHeight-.04,2*jamb,.009,.156,'#fff7df',.002);
+
   slab(left,fasciaBase,span,.66,.12,enamel);
   const words=['HOMES','4','ALL'].map(wordGeometry),logoWidth=.64,gap=.22;
   const groupWidth=words.reduce((width,word)=>width+gap+word.width,logoWidth);
