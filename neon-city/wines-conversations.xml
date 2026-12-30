@@ -10,7 +10,7 @@
     </complimentary>
     <block id="counter">
       <choice ask="HI!"><line>HEY!</line></choice>
-      <choice ask="WOULD YOU SUGGEST A WINE?">
+      <choice ask="CAN YOU SUGGEST A WINE?">
         <line>NOT REALLY.</line>
         <line>I LIKE ALL WINES EXCEPT TERRIBLE WINES.</line>
       </choice>

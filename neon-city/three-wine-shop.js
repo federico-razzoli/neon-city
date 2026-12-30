@@ -16,10 +16,23 @@ export function createThreeWineShopScene(){
     const liquor=lathe([[0,0],[.061,0],[.061,.163],[.052,.19],[.02,.21],[.02,.268],[0,.268]]);
     const material=new THREE.MeshLambertMaterial();
     const matrix=new THREE.Matrix4();
+    const movingMaterials=new Map(),movingShapes=new Set();
+    let parent=null;
+    function movingMesh(shape,color,group){
+      if(!movingMaterials.has(color))movingMaterials.set(color,new THREE.MeshLambertMaterial({color}));
+      const mesh=new THREE.Mesh(shape,movingMaterials.get(color));
+      group.add(mesh);movingShapes.add(shape);
+      return mesh;
+    }
     function place(shape,x,y,z,w,h,d,color){
       matrix.makeScale(w,h,d).setPosition(x,y,-z);
-      if(!batches.has(shape))batches.set(shape,[]);
-      batches.get(shape).push({matrix:matrix.clone(),color});
+      if(parent){
+        const mesh=movingMesh(shape,color,parent);
+        mesh.position.set(x,y,-z);mesh.scale.set(w,h,d);
+      }else{
+        if(!batches.has(shape))batches.set(shape,[]);
+        batches.get(shape).push({matrix:matrix.clone(),color});
+      }
       if(!shape.boundingBox)shape.computeBoundingBox();
       return shape.boundingBox.clone().applyMatrix4(matrix);
     }
@@ -30,7 +43,7 @@ export function createThreeWineShopScene(){
       // The game's standing interaction uses yaw. Project the model onto its floor footprint.
       const footprint=bounds.clone().expandByScalar(padding);
       footprint.min.y=-1;footprint.max.y=1;
-      targets.push({footprint,type});
+      const entry={footprint,type};targets.push(entry);return entry;
     }
     const width=7.6,depth=6,wall='#ccd3c1',green='#34594c',ivory='#e4dcc3';
     box(0,-.1,0,width,.1,depth,'#beb7a3');
@@ -132,31 +145,47 @@ export function createThreeWineShopScene(){
     const tillBounds=new THREE.Box3();
     till.draw((...args)=>tillBounds.union(box(...args)),1.08);
     target(tillBounds,'till',.045);
-    target(bottle(5.91,1.08,.48,0),'desk',.11);
-    const glassX=5.85,glassZ=.10;
-    place(cylinder,glassX,1.088,glassZ,.11,.016,.11,'#d0dfdb');
-    place(cylinder,glassX,1.132,glassZ,.014,.08,.014,'#ceddd8');
+    const decanter=new THREE.Group(),gobletGroup=new THREE.Group(),person=new THREE.Group();
+    room.add(decanter,gobletGroup,person);
+    const bottleHome=new THREE.Vector3(6.18,1.08,-.58);
+    const glassHome=new THREE.Vector3(6.15,1.08,-.23);
+    parent=decanter;
+    bottle(0,0,0,0);
+    decanter.position.copy(bottleHome);
+    parent=gobletGroup;
+    place(cylinder,0,.008,0,.11,.016,.11,'#d0dfdb');
+    place(cylinder,0,.052,0,.014,.08,.014,'#ceddd8');
     const bowl=lathe([[.012,0],[.058,.04],[.055,.13]]);
     const glassMaterial=new THREE.MeshPhongMaterial({color:'#e0efeb',transparent:true,opacity:.33,side:THREE.DoubleSide,depthWrite:false});
     const glass=new THREE.Mesh(bowl,glassMaterial);
-    glass.position.set(glassX,1.17,-glassZ);room.add(glass);
+    glass.position.y=.09;gobletGroup.add(glass);
     const pour=lathe([[0,0],[.01,0],[.055,.04],[.054,.075],[0,.075]]);
-    place(pour,glassX,1.17,glassZ,1,1,1,'#772c42');
-    target(new THREE.Box3().setFromObject(glass),'desk',.11);
-
+    const liquid=movingMesh(pour,'#772c42',gobletGroup);
+    liquid.position.y=.09;liquid.visible=false;
+    gobletGroup.position.copy(glassHome);
+    const bottleTarget=target(new THREE.Box3().setFromObject(decanter),'desk',.11);
+    const glassTarget=target(new THREE.Box3().setFromObject(gobletGroup),'desk',.11);
+    const stream=movingMesh(cylinder,'#772c42',room);
+    stream.visible=false;
+    parent=person;
     const clerk=new THREE.Box3(),skin='#e5bfa8',hair='#eeeae4',shirt='#657870';
     // Local -Z faces the customers across the desk.
     function part(x,y,z,w,h,d,color){clerk.union(box(6.94+z,y,2.65+x,d,h,w,color));}
+    const legs=[];
     for(const x of [-.2,.045]){
+      parent=new THREE.Group();person.add(parent);legs.push(parent);
       part(x,.07,-.1,.155,.73,.22,'#46454b');
       part(x-.015,0,-.16,.185,.11,.3,'#312e31');
     }
+    parent=person;
     part(-.25,.78,-.14,.5,.61,.29,shirt);
     part(-.1,1,-.155,.2,.375,.025,'#e5dcbe');
-    for(const x of [-.33,.22]){
-      part(x,.88,-.105,.11,.45,.21,shirt);
-      part(x,.77,-.11,.1,.13,.15,skin);
-    }
+    const arms=[-.275,.275].map(offset=>{
+      const shoulder=new THREE.Vector3(6.90,1.32,-(2.65+offset));
+      const sleeve=movingMesh(cube,shirt,person),hand=movingMesh(cube,skin,person);
+      hand.scale.set(.1,.13,.1);
+      return {shoulder,sleeve,hand};
+    });
     part(-.14,1.38,-.14,.28,.34,.25,skin);
     part(-.155,1.67,-.143,.31,.085,.27,hair);
     for(const x of [-.155,.13])part(x,1.51,-.12,.025,.17,.22,hair);
@@ -176,7 +205,9 @@ export function createThreeWineShopScene(){
     place(moustache,6.79,1.478,2.65,1,1,1,hair);
     const otherHalf=moustache.clone().rotateY(Math.PI);
     place(otherHalf,6.774,1.478,2.65,1,1,1,hair);
-    solids.push(clerk);target(clerk,'clerk',.055);
+    parent=null;
+    solids.push(clerk);
+    const clerkTarget=target(clerk,'clerk',.055),homeBounds=clerk.clone();
 
     for(const [geometry,items] of batches){
       const mesh=new THREE.InstancedMesh(geometry,material,items.length);
@@ -188,9 +219,80 @@ export function createThreeWineShopScene(){
     const light=new THREE.DirectionalLight(0xffedcf,1.25);
     light.position.set(1,5,1);scene.add(light);
     spatial=createWineShopSpatial(solids,targets,desk,clerk);
-    return {dispose(){
+    let started=null;
+    spatial.startDrink=now=>{
+      if(started!==null)return;
+      started=now;clerkTarget.busy=true;
+    };
+    const direction=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+    const grip=new THREE.Vector3(),rim=new THREE.Vector3(),spout=new THREE.Vector3();
+    function progress(t,start,end){
+      const p=THREE.MathUtils.clamp((t-start)/(end-start),0,1);
+      return p*p*(3-2*p);
+    }
+    function aimSegment(mesh,a,b,width){
+      direction.subVectors(b,a);
+      mesh.position.copy(a).addScaledVector(direction,.5);
+      mesh.scale.set(width,direction.length(),width);
+      mesh.quaternion.setFromUnitVectors(up,direction.normalize());
+    }
+    function pose(t){
+      const travel=progress(t,0,1.65)-progress(t,6.45,8.1);
+      person.position.set(-.37*travel,0,2.25*travel);
+      const stride=Math.sin(travel*Math.PI*8)*.075;
+      legs.forEach((leg,i)=>{leg.position.z=i?stride:-stride;leg.position.y=Math.max(0,leg.position.z)*.5;});
+      clerk.copy(homeBounds).translate(person.position);
+      clerkTarget.footprint.copy(clerk).expandByScalar(.055);
+      clerkTarget.footprint.min.y=-1;clerkTarget.footprint.max.y=1;
+
+      const lift=progress(t,1.95,2.45)-progress(t,3.55,4.05);
+      const tilt=progress(t,2.25,2.65)-progress(t,3.35,3.75);
+      decanter.position.copy(bottleHome);
+      decanter.position.y+=.34*lift;
+      decanter.rotation.x=1.85*tilt;
+      const sip=progress(t,4.5,5.05)-progress(t,5.65,6.15);
+      gobletGroup.position.copy(glassHome);
+      gobletGroup.position.x+=.10*sip;
+      gobletGroup.position.y+=.27*sip;
+      gobletGroup.position.z-=.17*sip;
+      gobletGroup.rotation.z=-1.05*sip;
+      const level=progress(t,2.65,3.35)-progress(t,5.05,5.65);
+      liquid.visible=level>0;
+      liquid.scale.set(.4+.6*level,level,.4+.6*level);
+      stream.visible=t>=2.65&&t<3.35;
+      if(stream.visible){
+        decanter.localToWorld(spout.set(0,.32,0));
+        gobletGroup.localToWorld(rim.set(0,.115+.05*level,0));
+        aimSegment(stream,spout,rim,.013);
+      }
+      for(const [i,arm] of arms.entries()){
+        const holding=i?progress(t,1.65,1.95)-progress(t,4.05,4.35):progress(t,4.15,4.5)-progress(t,6.15,6.45);
+        const prop=i?decanter:gobletGroup;
+        prop.localToWorld(grip.set(.035,i ? .14 : .075,0));
+        person.worldToLocal(grip);
+        arm.hand.position.copy(arm.shoulder);arm.hand.position.y-=.49;
+        arm.hand.position.z+=i?stride:-stride;
+        arm.hand.position.lerp(grip,holding);
+        aimSegment(arm.sleeve,arm.shoulder,arm.hand.position,.11);
+      }
+    }
+    function updatePropTarget(entry,prop){
+      entry.footprint.setFromObject(prop).expandByScalar(.11);
+      entry.footprint.min.y=-1;entry.footprint.max.y=1;
+    }
+    pose(0);
+    return {update(frame){
+      if(started===null)return;
+      const t=frame.time-started;
+      pose(t);
+      updatePropTarget(bottleTarget,decanter);
+      updatePropTarget(glassTarget,gobletGroup);
+      if(t>=8.1){started=null;clerkTarget.busy=false;}
+    },dispose(){
       for(const child of room.children)if(child.isInstancedMesh)child.dispose();
       for(const geometry of batches.keys())geometry.dispose();
+      for(const geometry of movingShapes)if(!batches.has(geometry))geometry.dispose();
+      for(const movingMaterial of movingMaterials.values())movingMaterial.dispose();
       material.dispose();glassMaterial.dispose();bowl.dispose();
     }};
   }});
@@ -231,7 +333,8 @@ function createWineShopSpatial(solids,targets,desk,clerk){
       ray.origin.set(player.x,0,-player.z);
       ray.direction.set(Math.sin(player.angle),0,-Math.cos(player.angle));
       let nearest=null,reach=2;
-      for(const {footprint,type} of targets){
+      for(const {footprint,type,busy} of targets){
+        if(busy)continue;
         let kind=type;
         if(type==='clerk'){
           if(player.x<desk.min.x&&ray.intersectBox(desk,block)&&Math.abs(block.x-desk.min.x)<1e-6)kind='wine-clerk';

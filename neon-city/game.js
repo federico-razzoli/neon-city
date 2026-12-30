@@ -426,6 +426,7 @@ function talkToVenueCharacter(id,available,carried=inventory,speaker=null){
     if(talk&&!staffTalk&&available()){
       const script=id==='bartender'?bartenderOrderScript(talk,wallet,player):talk.script;
       talkToStaff(script,talk.label,talk.gifts,carried,speaker);
+      staffTalk.venueCharacter=id;
       if(speaker)playCharacterGreeting(speaker);
     }
   });
@@ -702,6 +703,11 @@ function startFollowup(){
   talkToStaff(script,label,gifts,inventory,conversation.speaker);
   return true;
 }
+function finishStaffTalk(){
+  if(insideCafe)cafeService.endTalk();
+  if(staffTalk.venueCharacter==='wine-clerk')threeRenderer?.wineShopSpatial?.startDrink(time);
+  staffTalk=null;canvas.focus();
+}
 function answerStaff(choice){
   const answering=!staffTalk.line;
   staffTalk.confirm(choice);
@@ -710,7 +716,7 @@ function answerStaff(choice){
   }
   if(staffTalk.over&&staffTalk.chosen?.starts==='lisa-date'&&insidePub&&playerSeat)startLisaDate();
   moneyDisplay.textContent=wallet.balance;
-  if(staffTalk.over){if(insideCafe)cafeService.endTalk();staffTalk=null;canvas.focus();}
+  if(staffTalk.over)finishStaffTalk();
   showStaffTalk();
 }
 // Collision body for the companion visible in this room.
@@ -1380,7 +1386,7 @@ if(staffTalk){
   if(!['Escape',' ','ArrowUp','ArrowDown','w','s'].includes(k)&&!choice)return;
   e.preventDefault();
   if(e.repeat)return;
-  if(k==='Escape'){if(insideCafe)cafeService.endTalk();staffTalk=null;canvas.focus();showStaffTalk();}
+  if(k==='Escape'){finishStaffTalk();showStaffTalk();}
   else if(k===' '){answerStaff();startSpaceHeld=!staffTalk;}
   else if(/^[1-9]$/.test(k)&&!staffTalk.line&&k<=staffTalk.script.length)answerStaff(Number(k)-1);
   else{const step={ArrowUp:-1,w:-1,ArrowDown:1,s:1}[k];if(step){staffTalk.move(step);showStaffTalk();}}
