@@ -1,5 +1,5 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,estateExit,estateBackDoor,moveInEstateOffice} from './estate-office.js';
+import {estateSpawn,estateExit,estateBackDoor,facingEstateStaff,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -256,7 +256,7 @@ function useDoor(forceCubicleExit=false){
   }else if(insideCafe&&useCafeStaffDoor(player)){
     return true;
   }else if(indoors()){
-    if(!(insideEstate?doorwayTarget(player,estateExit,.52):insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,residentialEntrance(currentVenue).halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
+    if(!(insideEstate?doorwayTarget(player,estateExit,estateExit.halfWidth):insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,residentialEntrance(currentVenue).halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
     if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
@@ -1488,7 +1488,8 @@ function handleWorldInput(k,e){
       return;
     }
     if(insideEstate){
-      if(doorwayTarget(player,estateBackDoor,.52,2)){notice=2.5;noticeText="IT'S CLOSED.";}
+      if(facingEstateStaff(player)){notice=2.5;noticeText=CLERK_SIDE_REPLY;}
+      else if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2)){notice=2.5;noticeText="IT'S CLOSED.";}
       else useDoor();
       return;
     }
@@ -1777,7 +1778,7 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='FRIES';
     }else if(insideEstate){
-      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed);
+      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,showClerkBump);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='HOMES 4 ALL';
     }else if(insideWineShop){

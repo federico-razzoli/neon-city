@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {frontageVenue,frontageEntrance} from './takeaway-frontage.js';
+import {frontageDoorHalfWidth,frontageVenue,frontageEntrance} from './takeaway-frontage.js';
 import {CLERK_SIDE_REPLY,facingClerkBehindDesk,acrossCounterTarget} from './clerk-interaction.js';
 import {PUB} from './pub-interior.js';
 
@@ -166,7 +166,7 @@ export function facingFrontShopDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='CAFE')return false;
     const door=frontageEntrance(b,false);
-    const halfWidth=frontageVenue(b,false)==='CAFE'?10.5:9.5;
+    const halfWidth=frontageDoorHalfWidth(frontageVenue(b,false));
     return (player.z-door.z)*door.nz>0&&doorwayTarget(player,door,b.w*halfWidth/160);
   });
 }

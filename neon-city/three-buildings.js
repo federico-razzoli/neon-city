@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as THREE from './vendor/three/three.module.js';
+import {drawEstateFrontage} from './three-estate-frontage.js';
 import {createFriesFrontage} from './three-fries-frontage.js';
 import {createInteriorGeometryBuilder} from './three-interior-scene.js';
 import {drawResidentialStreetHut,residentialParapetHeight} from './residential-hall.js';
@@ -168,6 +169,7 @@ function drawRoof({box},kind,w,d,wallColor){
 export function createThreeBuildings(scene,{boundsVisible}={}){
   const roofBuilder=createInteriorGeometryBuilder(),roofs=new Map();
   const roofMaterial=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
+  let estateGeometry;
   const friesFrontages=new Map();
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
@@ -216,7 +218,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         roof.scale.set(1/w,1/h,1/d);
         if(w===d&&kind!==4)roof.rotation.y=Math.floor(building.seed/6)%4*Math.PI/2;
         group.add(roof);
-        let sign=null;
+        let sign=null,estateFrontage=null,estateSide;
         if(building.sign==='CAFE'&&(frontageVenue(building,false)==='CAFE'||frontageVenue(building,true)==='CAFE')){
           signModel??=createCafeSignModel();
           const door=cafeEntrance(building);
@@ -234,6 +236,19 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           group.add(awning);
         }
         if(building.sign==='CAFE'){
+          const estateFlank=frontageVenue(building,true)==='HOMES 4 ALL';
+          if(estateFlank||frontageVenue(building,false)==='HOMES 4 ALL'){
+            const door=frontageEntrance(building,estateFlank);
+            const center=frontageDoorCenter(building,estateFlank);
+            estateGeometry??=roofBuilder.build(parts=>drawEstateFrontage(parts,center));
+            const frontage=new THREE.Mesh(estateGeometry,roofMaterial);
+            estateFrontage=frontage;
+            estateSide=estateFlank?2+building.i:building.j;
+            frontage.position.set((door.x-x)/w,0,(z-door.z)/d);
+            frontage.rotation.y=Math.atan2(door.nx,-door.nz);
+            frontage.scale.set(1/160,1/(9*h),1/(estateFlank?w:d));
+            group.add(frontage);
+          }
           const flank=frontageVenue(building,true)==='FRIES';
           if(flank||frontageVenue(building,false)==='FRIES'){
             const door=frontageEntrance(building,flank);
@@ -257,7 +272,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
             group.add(blade);
           }
         }
-        entry={group,sign,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
+        entry={group,sign,estateFrontage,estateSide,walls:new Map(),artwork:new Map(),transform:null};buildings.set(building,entry);
       }
       // Previous version, which allocated an array and a callback every frame:
       // const transform=[x,z,w,d,h];
@@ -275,6 +290,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
       // Previous version, which allocated a new array every frame:
       // const visible=[viewer.z<z,viewer.z>z+d,viewer.x<x,viewer.x>x+w];
       visible[0]=viewer.z<z;visible[1]=viewer.z>z+d;visible[2]=viewer.x<x;visible[3]=viewer.x>x+w;
+      if(entry.estateFrontage)entry.estateFrontage.visible=visible[entry.estateSide];
       for(const [side,mesh] of entry.walls)mesh.visible=visible[side];
       for(let side=0;side<4;side++)if(visible[side]){
         const image=imageFor(side);let artwork=entry.artwork.get(image);
@@ -300,6 +316,7 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
       }
       friesFrontages.clear();
+      estateGeometry?.dispose();
       friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();

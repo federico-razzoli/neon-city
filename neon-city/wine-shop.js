@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {frontageEntrance,frontageVenue} from './takeaway-frontage.js';
+import {frontageDoorHalfWidth,frontageEntrance,frontageVenue} from './takeaway-frontage.js';
 import {facingDoorway} from './pub-interior.js';
 
 export const wineShopSpawn={x:4.85,z:.8,angle:0};
@@ -13,6 +13,6 @@ export function facingFlankShopDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='CAFE')return false;
     const door=frontageEntrance(b,true);
-    return (player.x-door.x)*door.nx>0&&facingDoorway(local,{x:door.z,z:door.x},(frontageVenue(b,true)==='CAFE'?10.5:9.5)*b.d/160);
+    return (player.x-door.x)*door.nx>0&&facingDoorway(local,{x:door.z,z:door.x},(frontageDoorHalfWidth(frontageVenue(b,true)))*b.d/160);
   });
 }

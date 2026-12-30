@@ -1,31 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {facingClerkBehindDesk} from './clerk-interaction.js';
+import {estateFrontDoorCenter} from './takeaway-frontage.js';
+import {pubRearDoorPanels} from './pub-interior.js';
 import {Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
 
 const width=8,depth=6.6;
-export const estateExit={x:width*62.5/80,z:.08},estateBackDoor={x:6.95,z:depth-.08};
+export const estateExit={x:width*estateFrontDoorCenter/80,z:0,halfWidth:.52,height:2.1},estateBackDoor={x:6.95,z:depth,halfWidth:.52,height:2.1};
 export const estateSpawn={x:estateExit.x,z:.85,angle:0};
 const desk={x:2.1,z:4.65,w:3.8,d:.88};
 const sideDesk={x:1,z:1.55,w:.95,d:3.15};
 const seatX=sideDesk.x-.32,seatZ=sideDesk.z+sideDesk.d/2;
-// Keep the fixtures on the right and halve their original distances to the staff door.
-function halfwayToStaffDoor(oldX,oldZ,x){
-  const radius=Math.hypot(oldX-estateBackDoor.x,oldZ-estateBackDoor.z)/2;
-  return {x,z:estateBackDoor.z-Math.sqrt(radius**2-(x-estateBackDoor.x)**2)};
+const skirtingDepth=.012;
+const cooler={x:width-skirtingDepth-.29,z:4.54};
+const bin={x:width-skirtingDepth-.21,z:cooler.z-.295-.08-.21};
+const clerk={x:desk.x+1.9,z:desk.z+1.17,radius:.32};
+const sideClerk={x:seatX,z:seatZ,radius:.32};
+export function facingEstateStaff(player){
+  // Rotate the side desk so its customer edge is the low-Z edge.
+  const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
+  return facingClerkBehindDesk(player,desk,clerk)||facingClerkBehindDesk(local,
+    {z:-sideDesk.x-sideDesk.w,d:sideDesk.w},{x:sideClerk.z,z:-sideClerk.x,radius:sideClerk.radius});
 }
-const cooler=halfwayToStaffDoor(7.57,2.345,7.57);
-const bin=halfwayToStaffDoor(7.59,3.19,7.76);
 const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
-  floorBounds(seatX-.34,seatZ-.3,.62,.6),floorBounds(desk.x,desk.z,desk.w,desk.d),floorBounds(3.68,5.49,.64,.65),
+  floorBounds(desk.x,desk.z,desk.w,desk.d),
   floorBounds(cooler.x-.29,cooler.z-.295,.58,.59),floorBounds(bin.x-.21,bin.z-.21,.42,.42)];
+const seats=[floorBounds(sideClerk.x-.34,sideClerk.z-.3,.62,.6),floorBounds(clerk.x-.32,clerk.z-.33,.64,.65)];
 const point=new Vector2();
-export function moveInEstateOffice(actor,dx,dz){
+export function moveInEstateOffice(actor,dx,dz,onClerkBump){
   function clear(x,z){
     point.set(x,z);
-    return floor.containsPoint(point)&&obstacles.every(rect=>rect.distanceToPoint(point)>.21);
+    if(!floor.containsPoint(point)||obstacles.some(rect=>rect.distanceToPoint(point)<=.21))return false;
+    if(seats.some(rect=>rect.distanceToPoint(point)<=.21)){
+      onClerkBump?.();
+      return false;
+    }
+    return true;
   }
   stepHotelMovement(dx,dz,.12,(x,z)=>{
     if(x&&clear(actor.x+x,actor.z))actor.x+=x;
@@ -34,15 +47,14 @@ export function moveInEstateOffice(actor,dx,dz){
 }
 
 // Both listing illustrations use the muted colours of printed property brochures.
-function listing(flat){
-  const c=document.createElement('canvas');c.width=240;c.height=144;
-  const g=c.getContext('2d');
-  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h);}
+function listing(face,left,bottom,width,height,front,flat){
+  // Layer the coloured polygons in print order, facing into the room.
+  let z=front;
   function poly(points,color){
-    g.fillStyle=color;g.beginPath();
-    points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
-    g.closePath();g.fill();
+    z-=.00035;
+    face(points.map(([u,v])=>({x:left+width*u/240,y:bottom+height*(1-v/144),z})),color);
   }
+  function rect(x,y,w,h,color){poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],color);}
   if(flat){
     rect(0,0,240,144,'#e3dacc');rect(0,99,240,45,'#ad8e75');
     rect(12,9,105,80,'#526775');rect(16,13,97,71,'#a7cbd6');
@@ -67,7 +79,7 @@ function listing(flat){
   }else{
     rect(0,0,240,144,'#b5d1da');rect(0,88,240,56,'#81966c');
     for(const [x,y,r] of [[22,69,24],[222,63,29],[198,78,17]]){
-      rect(x-3,y,6,42,'#816b52');g.fillStyle='#647e60';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+      rect(x-3,y,6,42,'#816b52');poly(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),y+r*Math.sin(i*Math.PI/12)]),'#647e60');
     }
     rect(52,61,134,48,'#dfc6a6');rect(151,30,11,29,'#956d5c');
     poly([[42,63],[77,31],[161,31],[195,63]],'#765b56');
@@ -80,29 +92,43 @@ function listing(flat){
     poly([[108,109],[130,109],[153,144],[92,144]],'#c4b49e');
     for(const x of [49,70,153,173])rect(x,98,18,10,'#65805c');
   }
-  return c;
 }
 
 function drawOffice({box,cylinder,face}){
   box(0,-.1,0,width,.1,depth,'#8e9291');
   box(0,3.05,0,width,.08,depth,'#eeeae3');
-  for(const [x,z,w,d] of [[-.1,0,.1,depth],[width,0,.1,depth],[0,-.1,width,.1],[0,depth,width,.1]]){
-    box(x,0,z,w,3.05,d,'#d9d7cc');
-    box(x-.008,0,z-.008,w+.016,.12,d+.016,'#798582');
+  for(const x of [-.1,width]){
+    box(x,0,0,.1,3.05,depth,'#c2c5bd');
+    box(x<0?0:width-skirtingDepth,0,0,skirtingDepth,.12,depth,'#74807e');
+  }
+  for(const door of [estateExit,estateBackDoor]){
+    const entry=door===estateExit,wallZ=entry?door.z-.1:door.z;
+    const left=door.x-door.halfWidth,right=door.x+door.halfWidth;
+    for(const [x,w] of [[0,left],[right,width-right]]){
+      box(x,0,wallZ,w,3.05,.1,'#d9d7cc');
+      const start=Math.max(.012,x),end=Math.min(width-.012,x+w);
+      box(start,0,entry?door.z:door.z-.012,end-start,.12,.012,'#798582');
+    }
+    box(left,door.height,wallZ,right-left,3.05-door.height,.1,'#d9d7cc');
+    box(left,0,wallZ,right-left,door.height,.1,entry?'#a5b5b4':'#ac9076');
+    if(entry)box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
+    else{
+      const z=door.z-.002;
+      for(const panel of pubRearDoorPanels(door,['STAFF','ONLY'])){
+        // Copy the pub plaque and its letters onto the shorter office door.
+        const {x,w,h,color}=panel;
+        if(color!=='#24232b'&&color!=='#eee0bb')continue;
+        const y=panel.y-2.065+1.4;
+        face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
+      }
+    }
+    box(door.x+.33,.96,entry?door.z+.014:door.z-.08,.12,.035,.08,'#525e60');
   }
   for(const x of [2,5.6])box(x,3.01,2,.4,.04,2.5,'#fff8dc');
-  for(const [door,entry] of [[estateExit,true],[estateBackDoor,false]]){
-    const z=entry?.006:depth-.06;
-    box(door.x-.56,0,z,1.12,2.18,.055,'#697777');
-    box(door.x-.51,.015,entry?.063:z-.02,1.02,2.1,.018,entry?'#a5b5b4':'#ac9076');
-    if(entry)box(door.x-.43,.82,.083,.86,1.2,.014,'#829da2');
-    box(door.x+.33,.96,entry?.099:z-.09,.12,.035,.08,'#525e60');
-  }
   for(const [x,flat] of [[.65,false],[3.58,true]]){
-    const y=1.49,w=2.32,h=1.39,z=depth-.08,p=.045,image=listing(flat);
-    box(x-p,y-p,z,w+2*p,h+2*p,.06,'#586466');
-    face([{x,y:y+h,z:z-.004,u:0,v:0},{x:x+w,y:y+h,z:z-.004,u:240,v:0},
-      {x:x+w,y,z:z-.004,u:240,v:144},{x,y,z:z-.004,u:0,v:144}],'#fff',image);
+    const y=1.49,w=2.32,h=1.39,z=depth-.08,p=.045;
+    box(x-p,y-p,z,w+2*p,h+2*p,.08,'#586466');
+    listing(face,x,y,w,h,z,flat);
   }
   const {x,z,w,d}=desk;
   box(x,.74,z,w,.09,d,'#a38a70','#bfaa90');
@@ -114,21 +140,22 @@ function drawOffice({box,cylinder,face}){
   box(x+1.6,.833,z+.22,.33,.023,.26,'#eee9dc');
 
   // Seated agent, facing the entrance with her hands resting on the worktop.
-  cylinder(4,0,5.82,.27,.06,'#555d60');cylinder(4,.06,5.82,.04,.38,'#666c6c');
-  box(3.71,.44,5.54,.58,.09,.51,'#4e6065');box(3.72,.49,6,.56,.67,.085,'#4e6065');
-  for(const lx of [3.81,4.04]){
-    box(lx,.44,5.42,.145,.17,.4,'#414351');box(lx,.09,5.4,.145,.36,.14,'#474856');
-    box(lx,.025,5.31,.15,.075,.23,'#383739');
+  function agentBox(x,y,z,w,h,d,color){box(clerk.x+x,y,clerk.z+z,w,h,d,color);}
+  cylinder(clerk.x,0,clerk.z,.27,.06,'#555d60');cylinder(clerk.x,.06,clerk.z,.04,.38,'#666c6c');
+  agentBox(-0.29,.44,-0.28,.58,.09,.51,'#4e6065');agentBox(-0.28,.49,0.18,.56,.67,.085,'#4e6065');
+  for(const lx of [-.19,.04]){
+    agentBox(lx,.44,-0.4,.145,.17,.4,'#414351');agentBox(lx,.09,-0.42,.145,.36,.14,'#474856');
+    agentBox(lx,.025,-0.51,.15,.075,.23,'#383739');
   }
-  box(3.77,.59,5.67,.46,.55,.23,'#594f63');box(3.945,.91,5.655,.12,.23,.025,'#f0e8da');
-  for(const ax of [3.69,4.19]){
-    box(ax,.82,5.65,.12,.28,.19,'#594f63');box(ax,.83,5.42,.12,.12,.28,'#594f63');
-    box(ax,.84,5.33,.11,.08,.12,'#bb8a70');
+  agentBox(-0.23,.59,-0.15,.46,.55,.23,'#594f63');agentBox(-0.055,.91,-0.165,.12,.23,.025,'#f0e8da');
+  for(const ax of [-.31,.19]){
+    agentBox(ax,.82,-0.17,.12,.28,.19,'#594f63');agentBox(ax,.83,-0.4,.12,.12,.28,'#594f63');
+    agentBox(ax,.84,-0.49,.11,.08,.12,'#bb8a70');
   }
-  box(3.865,1.14,5.66,.27,.32,.23,'#bb8a70');
-  box(3.845,1.39,5.65,.31,.095,.27,'#4b3834');
-  box(3.84,1.17,5.84,.32,.25,.09,'#4b3834');
-  for(const ex of [3.916,4.048])box(ex,1.31,5.654,.027,.024,.01,'#3f3436');
+  agentBox(-0.135,1.14,-0.16,.27,.32,.23,'#bb8a70');
+  agentBox(-0.155,1.39,-0.17,.31,.095,.27,'#4b3834');
+  agentBox(-0.16,1.17,0.02,.32,.25,.09,'#4b3834');
+  for(const ex of [-.084,.048])agentBox(ex,1.31,-0.166,.027,.024,.01,'#3f3436');
 
   // The second agent sits behind the desk, facing the aisle.
   const side=sideDesk;

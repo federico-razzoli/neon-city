@@ -7,10 +7,17 @@ export function frontageVenue(building,flank){
   return venues[(front+offset)%venues.length];
 }
 
+export const estateFrontDoorCenter=62.5,estateFrontDoorWidth=21;
+export function frontageDoorHalfWidth(venue){
+  if(venue==='HOMES 4 ALL')return estateFrontDoorWidth/2;
+  return venue==='CAFE'?10.5:9.5;
+}
+
 export function frontageDoorCenter(building,flank){
   const venue=frontageVenue(building,flank);
   if(venue==='CAFE')return 64.5;
-  if(venue==='WINES'||venue==='HOMES 4 ALL')return 62.5;
+  if(venue==='HOMES 4 ALL')return estateFrontDoorCenter;
+  if(venue==='WINES')return 62.5;
   return flank?17.5:15.5;
 }
 
