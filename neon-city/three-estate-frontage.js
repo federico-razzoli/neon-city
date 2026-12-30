@@ -27,7 +27,7 @@ const soldWidth=pen-4;
 // The threshold is the local origin. All dimensions are in street world units.
 export function drawEstateFrontage({face,box},span){
   const left=-span*estateFrontDoorCenter/80,right=left+span;
-  const jamb=estateStreetDoor.width/2,head=estateStreetDoor.height;
+  const jamb=estateStreetDoor.width/2,head=estateStreetDoor.height,displayHead=2.1;
   const windowTop=-friesWindow.y/9,fasciaBase=windowTop+.07;
   const enamel='#324e58',metal='#9b8a74',sky='#8da8ab';
   function slab(x,y,w,h,front,color,thickness=.015){
@@ -65,11 +65,11 @@ export function drawEstateFrontage({face,box},span){
   function display(start,end,count){
     const w=end-start,pitch=(w-.14)/count;
     slab(start,0,w,fasciaBase,.04,enamel);
-    slab(start+.065,.17,w-.13,head-.17,.065,'#647d82');
+    slab(start+.065,.17,w-.13,displayHead-.17,.065,'#647d82');
     for(let i=0;i<count;i++){
       const cx=start+.07+(i+.5)*pitch;
       const scale=Math.min(1,pitch/1.15),pw=1.03*scale,ph=1.44*scale;
-      const x=cx-pw/2,lowerY=(head-ph)/2+.04;
+      const x=cx-pw/2,lowerY=(displayHead-ph)/2+.04;
       const upperY=(lowerY+windowTop)/2;
       for(const [row,y] of [lowerY,upperY].entries()){
         const design=i+row;
@@ -100,17 +100,25 @@ export function drawEstateFrontage({face,box},span){
           }
         }
       }
-      if(i>0)slab(start+.07+i*pitch-.012,.17,.024,head-.24,.11,metal);
+      if(i>0)slab(start+.07+i*pitch-.012,.17,.024,displayHead-.24,.11,metal);
     }
   }
   display(left,-jamb,Math.max(1,Math.round((-jamb-left)/1.25)));
   display(jamb,right,1);
   slab(-jamb,0,2*jamb,head,.065,'#a5b5b4',.055);
-  slab(-.43,.82,.86,1.2,.08,'#829da2');
-  slab(-.45,.96,.12,.035,.16,'#525e60',.08);
+  slab(-.43,.82,.86,head-.82-.08,.08,'#829da2');
+  const trim=.045;
+  for(const x of [-jamb-trim,jamb])slab(x,0,trim,head,.105,enamel,.05);
+  slab(-jamb-trim,head,2*(jamb+trim),trim,.105,enamel,.05);
+
+  // Two stand-offs leave room for a hand behind the street-side pull.
+  for(const y of [.91,1.35])slab(-.42,y,.045,.04,.17,'#636f70',.095);
+  slab(-.425,.86,.055,.58,.20,'#39494c',.035);
 
   slab(-jamb,head,2*jamb,fasciaBase-head,.04,enamel);
   slab(left+.065,head,span-.13,windowTop-head,.065,'#647d82');
+  slab(left+.065,displayHead,-jamb-left-.065,head-displayHead,.065,'#647d82');
+  slab(jamb,displayHead,right-jamb-.065,head-displayHead,.065,'#647d82');
 
   slab(left,fasciaBase,span,.66,.12,enamel);
   const words=['HOMES','4','ALL'].map(wordGeometry),logoWidth=.64,gap=.22;

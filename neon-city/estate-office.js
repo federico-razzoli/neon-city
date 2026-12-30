@@ -111,8 +111,11 @@ function drawOffice({box,cylinder,face}){
     }
     box(left,door.height,wallZ,right-left,3.05-door.height,.1,'#d9d7cc');
     box(left,0,wallZ,right-left,door.height,.1,entry?'#a5b5b4':'#ac9076');
-    if(entry)box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
-    else{
+    if(entry){
+      box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
+      for(const y of [.91,1.35])box(door.x+.375,y,door.z+.014,.045,.04,.095,'#636f70');
+      box(door.x+.37,.86,door.z+.104,.055,.58,.035,'#39494c');
+    }else{
       const z=door.z-.002;
       for(const panel of pubRearDoorPanels(door,['STAFF','ONLY'])){
         // Copy the pub plaque and its letters onto the shorter office door.
@@ -121,8 +124,8 @@ function drawOffice({box,cylinder,face}){
         const y=panel.y-2.065+1.4;
         face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
       }
+      box(door.x+.33,.96,door.z-.08,.12,.035,.08,'#525e60');
     }
-    box(door.x+.33,.96,entry?door.z+.014:door.z-.08,.12,.035,.08,'#525e60');
   }
   for(const x of [2,5.6])box(x,3.01,2,.4,.04,2.5,'#fff8dc');
   for(const [x,flat] of [[.65,false],[3.58,true]]){

@@ -8,8 +8,7 @@ export function frontageVenue(building,flank){
 }
 
 export const estateFrontDoorCenter=62.5;
-// Exterior counterpart of the fixed estateExit opening.
-export const estateStreetDoor={width:1.04,height:2.1};
+export const estateStreetDoor={width:1.04,height:2.25};
 export function frontageDoorHalfWidth(venue,span){
   if(venue==='HOMES 4 ALL')return estateStreetDoor.width/2;
   return (venue==='CAFE'?10.5:9.5)*span/160;
