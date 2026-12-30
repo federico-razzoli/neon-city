@@ -2,7 +2,7 @@
 import {facingClerkBehindDesk} from './clerk-interaction.js';
 import {estateFrontDoorCenter} from './takeaway-frontage.js';
 import {pubRearDoorPanels} from './pub-interior.js';
-import {Vector2} from './vendor/three/three.module.js';
+import {Mesh,Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
@@ -18,24 +18,43 @@ const cooler={x:width-skirtingDepth-.29,z:4.54};
 const bin={x:width-skirtingDepth-.21,z:cooler.z-.295-.08-.21};
 const clerk={x:desk.x+1.9,z:desk.z+1.17,radius:.32};
 const sideClerk={x:seatX,z:seatZ,radius:.32};
-export function facingEstateStaff(player){
+export function facingEstateStaff(player,venue){
+  const [side,main]=officeChairs(venue);
   // Rotate the side desk so its customer edge is the low-Z edge.
   const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
-  return facingClerkBehindDesk(player,desk,clerk)||facingClerkBehindDesk(local,
-    {z:-sideDesk.x-sideDesk.w,d:sideDesk.w},{x:sideClerk.z,z:-sideClerk.x,radius:sideClerk.radius});
+  return facingClerkBehindDesk(player,desk,main)||facingClerkBehindDesk(local,
+    {z:-sideDesk.x-sideDesk.w,d:sideDesk.w},{x:side.z,z:-side.x,radius:side.radius});
 }
 const floor=floorBounds(0,0,width,depth).expandByScalar(-.21);
 const obstacles=[floorBounds(sideDesk.x,sideDesk.z,sideDesk.w,sideDesk.d),
   floorBounds(desk.x,desk.z,desk.w,desk.d),
   floorBounds(cooler.x-.29,cooler.z-.295,.58,.59),floorBounds(bin.x-.21,bin.z-.21,.42,.42)];
-const seats=[floorBounds(sideClerk.x-.34,sideClerk.z-.3,.62,.6),floorBounds(clerk.x-.32,clerk.z-.33,.64,.65)];
+function officeChairs(venue){
+  return venue.estateChairs??=[
+    {...sideClerk,axis:'z',min:sideDesk.z+.45,max:sideDesk.z+sideDesk.d-.45,
+      bounds:floorBounds(seatX-.34,seatZ-.3,.62,.6)},
+    {...clerk,axis:'x',min:desk.x+.95,max:desk.x+desk.w-.45,
+      bounds:floorBounds(clerk.x-.32,clerk.z-.33,.64,.65)}
+  ];
+}
 const point=new Vector2();
-export function moveInEstateOffice(actor,dx,dz,onClerkBump){
+export function moveInEstateOffice(actor,dx,dz,venue,onClerkBump){
+  const chairs=officeChairs(venue);
   function clear(x,z){
     point.set(x,z);
     if(!floor.containsPoint(point)||obstacles.some(rect=>rect.distanceToPoint(point)<=.21))return false;
-    if(seats.some(rect=>rect.distanceToPoint(point)<=.21)){
+    for(const chair of chairs){
+      if(chair.bounds.distanceToPoint(point)>.21)continue;
       onClerkBump?.();
+      const axis=chair.axis,delta=axis==='z'?z-actor.z:x-actor.x;
+      const next=chair[axis]+delta;
+      if(delta*(chair[axis]-actor[axis])>0&&next>=chair.min&&next<=chair.max){
+        chair[axis]=next;
+        const boundsAxis=axis==='z'?'y':'x';
+        chair.bounds.min[boundsAxis]+=delta;
+        chair.bounds.max[boundsAxis]+=delta;
+        return true;
+      }
       return false;
     }
     return true;
@@ -95,7 +114,73 @@ function listing(face,left,bottom,width,height,front,flat){
   }
 }
 
-function drawOffice({box,cylinder,face}){
+function drawWorkstation(box,face,rod,x,z){
+  const beige='#cec5ae',shadow='#958d7c',keys='#e0d8c4',dark='#423f39';
+  // The drive bays face the aisle.
+  box(x,0,z+.02,.26,.62,.47,beige);
+  for(const y of [.43,.52]){
+    box(x+.025,y,z+.013,.21,.065,.008,shadow);
+    box(x+.045,y+.027,z+.01,.16,.01,.004,dark);
+  }
+  box(x+.034,.32,z+.01,.055,.043,.012,dark);
+  box(x+.113,.34,z+.008,.018,.012,.014,'#8ac65f');
+  for(let row=0;row<5;row++)box(x+.04,.09+row*.028,z+.015,.18,.009,.008,shadow);
+
+  // Deep CRT cabinet, pedestal and inset glass, facing the agent.
+  box(x+.41,.83,z+.17,.38,.065,.31,shadow);
+  box(x+.37,.895,z+.025,.46,.36,.36,beige);
+  box(x+.28,.895,z+.32,.64,.49,.15,beige);
+  box(x+.315,.953,z+.469,.57,.40,.008,dark);
+  box(x+.845,.919,z+.471,.018,.011,.008,'#a4da71');
+
+  const screen=document.createElement('canvas');
+  screen.width=384;screen.height=288;
+  const g=screen.getContext('2d');
+  g.font='bold 16px monospace';g.textBaseline='top';
+  g.fillStyle='#111c45';g.fillRect(0,0,384,288);
+  function line(row,label,ink,background){
+    if(background){g.fillStyle=background;g.fillRect(0,row*24,384,24);}
+    g.fillStyle=ink;g.fillText(label,6,row*24+4);
+  }
+  line(0,'HOMES 4 ALL   |   SALES.WKS','#fff7c0','#245397');
+  line(1,'D7: @SUM(D2..D6)','#8bf2eb');
+  line(2,'      A            B      C      D','#12213d','#8fb6b5');
+  line(3,' 1  PROPERTY      BEDS   ASK    FEE','#f5dc75');
+  const rows=['ASH TERRACE    2   68000  1360','RIVER FLAT     1   45000   900',
+    'PARK VILLA     4  128000  2560','MILL ROW       3   82000  1640','HILL COTTAGE   2   76000  1520'];
+  rows.forEach((row,i)=>line(4+i,' '+(i+2)+'  '+row,'#e2eafa'));
+  line(9,' 7  TOTAL FEES','#f5dc75');
+  g.fillStyle='#98dcaa';g.fillRect(298,216,68,24);
+  g.fillStyle='#102549';g.fillText('7980',311,220);
+  line(11,'F1 HELP     F2 EDIT     F9 CALC','#fff7c0','#245397');
+  const glass=z+.479;
+  face([[.87,1.34,0,0],[.33,1.34,384,0],[.33,.966,384,288],[.87,.966,0,288]]
+    .map(([dx,y,u,v])=>({x:x+dx,y,z:glass,u,v})),dark,screen);
+
+  box(x+.22,.83,z+.54,.73,.035,.27,beige);
+  for(let row=0;row<5;row++){
+    for(let col=0;col<15;col++){
+      if(row===4&&col>=3&&col<=8)continue;
+      box(x+.237+col*.039,.865,z+.56+row*.047,.034,.016,.036,keys);
+    }
+    for(let col=0;col<3;col++)box(x+.84+col*.033,.865,z+.56+row*.047,.028,.016,.036,keys);
+  }
+  box(x+.354,.865,z+.748,.229,.016,.036,keys);
+  box(x-.07,.83,z+.53,.26,.009,.30,'#354f69');
+  box(x+.009,.839,z+.60,.102,.039,.16,beige);
+  for(const dx of [.014,.061])box(x+dx,.878,z+.608,.041,.01,.064,keys);
+  // Run over the low-Z edge facing the exit, then loop behind the tower.
+  const cable=[[.06,.856,.60],[.065,.845,.55],[.076,.844,.53],
+    [.09,.836,.49],[.13,.836,.32],[.12,.836,.15],[.09,.836,.015],
+    [.088,.832,-.006],[.087,.818,-.015],[.082,.73,-.018],
+    [.026,.55,-.035],[-.035,.39,.01],[-.048,.30,.18],
+    [-.04,.28,.40],[-.015,.30,.51],[.055,.34,.54],[.09,.35,.51]]
+    .map(([dx,y,dz])=>({x:x+dx,y,z:z+dz}));
+  for(let i=1;i<cable.length;i++)rod(cable[i-1],cable[i],.005,dark);
+  box(x+.075,.338,z+.489,.03,.025,.026,shadow);
+}
+
+function drawOffice({box,cylinder,face,rod}){
   box(0,-.1,0,width,.1,depth,'#8e9291');
   box(0,3.05,0,width,.08,depth,'#eeeae3');
   for(const x of [-.1,width]){
@@ -137,15 +222,47 @@ function drawOffice({box,cylinder,face}){
   const {x,z,w,d}=desk;
   box(x,.74,z,w,.09,d,'#a38a70','#bfaa90');
   for(const leg of [x+.07,x+w-.13])box(leg,0,z+.07,.07,.74,d-.14,'#666e70');
-  box(x+.08,.23,z+.08,w-.16,.5,.05,'#b8a68d');
-  box(x+.32,.83,z+.28,.45,.025,.22,'#495257');
-  box(x+.51,.85,z+.37,.07,.13,.07,'#5a6162');
-  box(x+.18,.97,z+.36,.72,.43,.05,'#3e484b');
+  drawWorkstation(box,face,rod,x+.52,z);
   box(x+1.6,.833,z+.22,.33,.023,.26,'#eee9dc');
 
+  const side=sideDesk;
+  box(side.x,.74,side.z,side.w,.09,side.d,'#a38a70','#bfaa90');
+  for(const end of [.07,side.d-.13])box(side.x+.07,0,side.z+end,side.w-.14,.74,.06,'#666e70');
+  box(cooler.x-.29,0,cooler.z-.295,.58,.9,.59,'#d6dbd5');
+  box(cooler.x-.302,.47,cooler.z-.22,.012,.29,.44,'#677d80');
+  for(const [tz,color] of [[-.135,'#718fa9'],[.075,'#bf796b']])box(cooler.x-.362,.69,cooler.z+tz,.06,.07,.07,color);
+  cylinder(cooler.x,.9,cooler.z-.005,.13,.11,'#819fa8');
+  cylinder(cooler.x,1.01,cooler.z-.005,.235,.4,'#92b9c6','#b4d0d3');
+  cylinder(cooler.x,1.41,cooler.z-.005,.23,.04,'#b4d0d3','#b4d0d3',.19);
+  cylinder(bin.x,0,bin.z,.17,.43,'#687271','#818b86',.21);
+  cylinder(bin.x,.431,bin.z,.18,.004,'#353e40');
+}
+
+function casterBase({rod,cylinder,face},x,z){
+  cylinder(x,.115,z,.043,.325,'#666c6c');
+  for(let i=0;i<5;i++){
+    const angle=i*2*Math.PI/5,dx=Math.cos(angle),dz=Math.sin(angle);
+    const cx=x+.25*dx,cz=z+.25*dz;
+    rod({x,y:.15,z},{x:cx,y:.095,z:cz},.023,'#555d60');
+    cylinder(cx,.045,cz,.017,.066,'#787c7a');
+    const cap=offset=>Array.from({length:12},(_,j)=>{
+      const t=j*Math.PI/6,r=.045*Math.cos(t);
+      return {x:cx+dx*r-dz*offset,y:.045+.045*Math.sin(t),z:cz+dz*r+dx*offset};
+    });
+    const left=cap(-.024),right=cap(.024);
+    face(left,'#383c40');face(right,'#383c40');
+    for(let j=0;j<12;j++){
+      const k=(j+1)%12;
+      face([left[j],left[k],right[k],right[j]],'#292c30');
+    }
+  }
+}
+
+function drawMainChair(parts){
+  const {box}=parts;
   // Seated agent, facing the entrance with her hands resting on the worktop.
   function agentBox(x,y,z,w,h,d,color){box(clerk.x+x,y,clerk.z+z,w,h,d,color);}
-  cylinder(clerk.x,0,clerk.z,.27,.06,'#555d60');cylinder(clerk.x,.06,clerk.z,.04,.38,'#666c6c');
+  casterBase(parts,clerk.x,clerk.z);
   agentBox(-0.29,.44,-0.28,.58,.09,.51,'#4e6065');agentBox(-0.28,.49,0.18,.56,.67,.085,'#4e6065');
   for(const lx of [-.19,.04]){
     agentBox(lx,.44,-0.4,.145,.17,.4,'#414351');agentBox(lx,.09,-0.42,.145,.36,.14,'#474856');
@@ -160,13 +277,11 @@ function drawOffice({box,cylinder,face}){
   agentBox(-0.155,1.39,-0.17,.31,.095,.27,'#4b3834');
   agentBox(-0.16,1.17,0.02,.32,.25,.09,'#4b3834');
   for(const ex of [-.084,.048])agentBox(ex,1.31,-0.166,.027,.024,.01,'#3f3436');
+}
 
-  // The second agent sits behind the desk, facing the aisle.
-  const side=sideDesk;
-  box(side.x,.74,side.z,side.w,.09,side.d,'#a38a70','#bfaa90');
-  for(const end of [.07,side.d-.13])box(side.x+.07,0,side.z+end,side.w-.14,.74,.06,'#666e70');
-  cylinder(seatX,0,seatZ,.27,.06,'#555d60');
-  cylinder(seatX,.06,seatZ,.04,.38,'#666c6c');
+function drawSideChair(parts){
+  const {box}=parts;
+  casterBase(parts,seatX,seatZ);
   box(seatX-.26,.44,seatZ-.30,.54,.09,.60,'#4e6065');
   box(seatX-.34,.49,seatZ-.29,.08,.66,.58,'#4e6065');
   function suitPart(x,y,z,w,h,d,color){box(seatX+.15-x-w,y-.30,seatZ-.89+z,w,h,d,color);}
@@ -186,19 +301,25 @@ function drawOffice({box,cylinder,face}){
   suitPart(.065,1.51,.76,.22,.29,.26,'#bf977c');
   suitPart(.055,1.76,.75,.24,.09,.28,'#4e4039');
   for(const eye of [.81,.94])suitPart(.058,1.67,eye,.01,.021,.025,'#403938');
-
-  box(cooler.x-.29,0,cooler.z-.295,.58,.9,.59,'#d6dbd5');
-  box(cooler.x-.302,.47,cooler.z-.22,.012,.29,.44,'#677d80');
-  for(const [tz,color] of [[-.135,'#718fa9'],[.075,'#bf796b']])box(cooler.x-.362,.69,cooler.z+tz,.06,.07,.07,color);
-  cylinder(cooler.x,.9,cooler.z-.005,.13,.11,'#819fa8');
-  cylinder(cooler.x,1.01,cooler.z-.005,.235,.4,'#92b9c6','#b4d0d3');
-  cylinder(cooler.x,1.41,cooler.z-.005,.23,.04,'#b4d0d3','#b4d0d3',.19);
-  cylinder(bin.x,0,bin.z,.17,.43,'#687271','#818b86',.21);
-  cylinder(bin.x,.431,bin.z,.18,.004,'#353e40');
 }
 
 export function createEstateOffice(){
   return createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
-    drawRoom:withRoundPrimitives(drawOffice)
+    drawRoom:withRoundPrimitives(drawOffice),
+    createExtras({scene,builder,material}){
+      const meshes=[drawSideChair,drawMainChair].map(draw=>{
+        const mesh=new Mesh(builder.build(withRoundPrimitives(draw)),material);
+        scene.add(mesh);
+        return mesh;
+      });
+      return {
+        update({currentVenue}){
+          const [side,main]=officeChairs(currentVenue);
+          meshes[0].position.z=seatZ-side.z;
+          meshes[1].position.x=main.x-clerk.x;
+        },
+        dispose(){for(const mesh of meshes)mesh.geometry.dispose();}
+      };
+    }
   });
 }

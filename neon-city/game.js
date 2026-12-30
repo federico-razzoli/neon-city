@@ -964,7 +964,7 @@ function moveIndoorCompanion(actor,dx,dz){
     case 'cubicle': washroomSpatial('cubicle').move(actor,dx,dz);break;
     case 'residential': threeRenderer?.residentialHall?.move(actor,dx,dz);actor.ground=actor.y=actor.hallHeight??0;break;
     case 'fries': currentVenue.friesShop.move(actor,dx,dz,player);break;
-    case 'estate': moveInEstateOffice(actor,dx,dz);break;
+    case 'estate': moveInEstateOffice(actor,dx,dz,currentVenue);break;
     case 'wines': threeRenderer?.wineShopSpatial?.move(actor,dx,dz);break;
     case 'cafe': cafeSpatial.move(actor,dx,dz,cafeService?.bartender,currentVenue);break;
     case 'blue-note': moveInBlueNote(actor,dx,dz,currentVenue,threeRenderer?.blueNoteSpatial,false);actor.y=actor.ground=blueNoteFloor(actor);break;
@@ -1488,7 +1488,7 @@ function handleWorldInput(k,e){
       return;
     }
     if(insideEstate){
-      if(facingEstateStaff(player)){notice=2.5;noticeText=CLERK_SIDE_REPLY;}
+      if(facingEstateStaff(player,currentVenue)){notice=2.5;noticeText=CLERK_SIDE_REPLY;}
       else if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2)){notice=2.5;noticeText="IT'S CLOSED.";}
       else useDoor();
       return;
@@ -1778,7 +1778,7 @@ function tick(now){
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='FRIES';
     }else if(insideEstate){
-      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,showClerkBump);
+      moveInEstateOffice(player,(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*speed,(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*speed,currentVenue,showClerkBump);
       document.querySelector('#message').textContent=notice?noticeText:'';
       document.querySelector('#location').textContent='HOMES 4 ALL';
     }else if(insideWineShop){
