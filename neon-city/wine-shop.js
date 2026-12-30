@@ -13,6 +13,6 @@ export function facingFlankShopDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='CAFE')return false;
     const door=frontageEntrance(b,true);
-    return (player.x-door.x)*door.nx>0&&facingDoorway(local,{x:door.z,z:door.x},(frontageDoorHalfWidth(frontageVenue(b,true)))*b.d/160);
+    return (player.x-door.x)*door.nx>0&&facingDoorway(local,{x:door.z,z:door.x},frontageDoorHalfWidth(frontageVenue(b,true),b.d));
   });
 }

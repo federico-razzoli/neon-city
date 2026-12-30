@@ -166,8 +166,8 @@ export function facingFrontShopDoor(player,buildings){
   return buildings.find(b=>{
     if(b.sign!=='CAFE')return false;
     const door=frontageEntrance(b,false);
-    const halfWidth=frontageDoorHalfWidth(frontageVenue(b,false));
-    return (player.z-door.z)*door.nz>0&&doorwayTarget(player,door,b.w*halfWidth/160);
+    const halfWidth=frontageDoorHalfWidth(frontageVenue(b,false),b.w);
+    return (player.z-door.z)*door.nz>0&&doorwayTarget(player,door,halfWidth);
   });
 }
 export function useCafeStaffDoor(player){

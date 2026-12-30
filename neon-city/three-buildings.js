@@ -169,7 +169,7 @@ function drawRoof({box},kind,w,d,wallColor){
 export function createThreeBuildings(scene,{boundsVisible}={}){
   const roofBuilder=createInteriorGeometryBuilder(),roofs=new Map();
   const roofMaterial=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
-  let estateGeometry;
+  const estateFrontages=new Map();
   const friesFrontages=new Map();
   const models=new Map(),buildings=new Map();let atlas=null,awningModel=null,friesSign=null,signModel=null,disposed=false;
   // Which sides face the viewer; overwritten by each draw call and read only within it.
@@ -239,14 +239,14 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
           const estateFlank=frontageVenue(building,true)==='HOMES 4 ALL';
           if(estateFlank||frontageVenue(building,false)==='HOMES 4 ALL'){
             const door=frontageEntrance(building,estateFlank);
-            const center=frontageDoorCenter(building,estateFlank);
-            estateGeometry??=roofBuilder.build(parts=>drawEstateFrontage(parts,center));
-            const frontage=new THREE.Mesh(estateGeometry,roofMaterial);
+            const span=estateFlank?d:w;
+            if(!estateFrontages.has(span))estateFrontages.set(span,roofBuilder.build(parts=>drawEstateFrontage(parts,span/2)));
+            const frontage=new THREE.Mesh(estateFrontages.get(span),roofMaterial);
             estateFrontage=frontage;
             estateSide=estateFlank?2+building.i:building.j;
             frontage.position.set((door.x-x)/w,0,(z-door.z)/d);
             frontage.rotation.y=Math.atan2(door.nx,-door.nz);
-            frontage.scale.set(1/160,1/(9*h),1/(estateFlank?w:d));
+            frontage.scale.set(1/span,1/h,1/(estateFlank?w:d));
             group.add(frontage);
           }
           const flank=frontageVenue(building,true)==='FRIES';
@@ -316,7 +316,8 @@ export function createThreeBuildings(scene,{boundsVisible}={}){
         mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
       }
       friesFrontages.clear();
-      estateGeometry?.dispose();
+      for(const geometry of estateFrontages.values())geometry.dispose();
+      estateFrontages.clear();
       friesSign?.geometry.dispose();friesSign?.material.dispose();
       if(awningModel){
         awningModel.children[0].material.map.dispose();
