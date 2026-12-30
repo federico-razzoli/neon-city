@@ -79,6 +79,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
   let room=null,hotel=null,destination=null,floor=null;
   function leave(){horns?.dispose();horns=null;bookshopSpatial?.dispose();bookshopSpatial=null;if(!room)return;room.dispose();room=null;hotel=null;destination=null;floor=null;renderer.renderLists.dispose();}
   return {
+    estateTarget(){return destination==='estate'?room.target():null;},
     get residentialHall(){return destination==='residential'?room:undefined;},
     get wineShopSpatial(){return destination==='wines'?room.spatial:undefined;},
     playBlueNoteChuckle(context){if(destination==='blue-note')room.playChuckle(context);},

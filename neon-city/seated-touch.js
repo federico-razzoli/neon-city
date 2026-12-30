@@ -91,7 +91,7 @@ export function installSeatedTouch(canvas,{getSeat,canUse,look,stand,tap=()=>{},
     if(gesture.dragged){
       gesture.mode??='rotate';
       const rect=canvas.getBoundingClientRect();
-      look(-(e.clientX-gesture.x)/rect.width*Math.PI,gesture.seat?(e.clientY-gesture.y)/rect.height*Math.PI/2:0);
+      look(-(e.clientX-gesture.x)/rect.width*Math.PI,(e.clientY-gesture.y)/rect.height*Math.PI/2);
     }
     gesture.x=e.clientX;gesture.y=e.clientY;
   });

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {facingClerkBehindDesk} from './clerk-interaction.js';
+import {doorwayTarget,nearestFloorTarget,nearestSurfaceTarget} from './three-floor-targets.js';
 import {estateFrontDoorCenter} from './takeaway-frontage.js';
 import {pubRearDoorPanels} from './pub-interior.js';
-import {nearestSurfaceTarget,nearestFloorTarget} from './three-floor-targets.js';
-import {CylinderGeometry,DoubleSide,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
+import {Box3,Vector3,CylinderGeometry,DoubleSide,Group,Raycaster,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
@@ -19,17 +19,34 @@ const cooler={x:width-skirtingDepth-.29,z:4.54};
 const bin={x:width-skirtingDepth-.21,z:cooler.z-.295-.08-.21};
 const clerk={x:desk.x+1.9,z:desk.z+1.17,radius:.32};
 const sideClerk={x:seatX,z:seatZ,radius:.32};
-function fixture(type,x,z,w,d){
-  return {type,minX:x,maxX:x+w,minZ:z,maxZ:z+d};
-}
-const fixtures=[
-  fixture('computer',desk.x+.52,desk.z,.95,.81),
-  fixture('computer',sideDesk.x+sideDesk.w-.81,seatZ-.6,.81,.95),
-  fixture('dispenser',cooler.x-.32,cooler.z-.30,.61,.60),
-  fixture('bin',bin.x-.21,bin.z-.21,.42,.42)
-];
-export function estateFixtureTarget(player){
-  return nearestSurfaceTarget(player,fixtures,1.45)?.type;
+// Use the same placement for the rendered workstations and their walking controls.
+const stations=[[desk.x+.52,desk.z,0],[sideDesk.x+sideDesk.w,seatZ-.6,Math.PI/2]].map(([x,z,angle])=>{
+  const group=new Group();
+  group.position.set(x,0,-z);
+  group.rotation.y=angle;
+  group.updateMatrix();
+  return group;
+});
+const fixtures=stations.map(station=>{
+  const bounds=new Box3(new Vector3(0,0,-.81),new Vector3(.95,1.39,0)).applyMatrix4(station.matrix);
+  return {type:'computer',minX:bounds.min.x,maxX:bounds.max.x,minZ:-bounds.max.z,maxZ:-bounds.min.z};
+});
+fixtures.push(
+  {type:'dispenser',minX:cooler.x-.32,maxX:cooler.x+.29,minZ:cooler.z-.30,maxZ:cooler.z+.30},
+  {type:'bin',minX:bin.x-.21,maxX:bin.x+.21,minZ:bin.z-.21,maxZ:bin.z+.21}
+);
+export function nearbyEstateTarget(player,venue){
+  const fixture=nearestSurfaceTarget(player,fixtures,1.45);
+  if(fixture)return fixture;
+  const [side,main]=officeChairs(venue);
+  if(facingClerkBehindDesk(player,desk,main))return {type:'staff',chair:main};
+  const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
+  if(facingClerkBehindDesk(local,{z:-sideDesk.x-sideDesk.w,d:sideDesk.w},
+    {x:side.z,z:-side.x,radius:side.radius}))return {type:'staff',chair:side};
+  if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2))return {type:'back-door'};
+  const chair=nearestFloorTarget(player,estateCustomerChairs(venue));
+  if(chair)return {type:'chair',chair};
+  return doorwayTarget(player,estateExit,estateExit.halfWidth)?{type:'exit'}:null;
 }
 const waterDuration=30;
 export function takeEstateWater(player){
@@ -41,16 +58,9 @@ export function sipEstateWater(player,dt){
   vase.remaining=Math.max(0,vase.remaining-dt*(vase.discarding?waterDuration/.6:1));
   if(vase.discarding&&vase.remaining===0)delete player.estateWater;
 }
-export function interactWithEstateStaff(player,venue){
-  const [side,main]=officeChairs(venue);
-  // Rotate the side desk so its customer edge is the low-Z edge.
-  const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
-  let chair;
-  if(facingClerkBehindDesk(player,desk,main))chair=main;
-  else if(facingClerkBehindDesk(local,{z:-sideDesk.x-sideDesk.w,d:sideDesk.w},
-    {x:side.z,z:-side.x,radius:side.radius}))chair=side;
-  else return null;
-
+export function interactWithEstateStaff(player,chair){
+  const behindDesk=chair.axis==='x'?player.z>desk.z+desk.d:player.x<sideDesk.x;
+  if(!behindDesk)return null;
   if(player.estateWater){
     delete player.estateWater;
     return 'OK... I WILL THROW IT AWAY FOR YOU.';
@@ -83,9 +93,6 @@ export function estateCustomerChairs(venue){
     {x:sideDesk.x+sideDesk.w+.5,z:sideDesk.z+.37,angle:-Math.PI/2,radius:.36},
     {x:desk.x+desk.w-.35,z:desk.z-.5,angle:0,radius:.36}
   ];
-}
-export function facingEstateChair(player,venue){
-  return nearestFloorTarget(player,estateCustomerChairs(venue));
 }
 const point=new Vector2();
 function estateClear(x,z,radius,venue,riding){
@@ -299,7 +306,28 @@ function drawHeels(box,face){
   }
 }
 
-function drawOffice({box,cylinder,face,rod}){
+function drawEstateDoor({box,face},door){
+  const entry=door===estateExit,wallZ=entry?door.z-.1:door.z;
+  const left=door.x-door.halfWidth,right=door.x+door.halfWidth;
+  box(left,0,wallZ,right-left,door.height,.1,entry?'#a5b5b4':'#ac9076');
+  if(entry){
+    box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
+    for(const y of [.91,1.35])box(door.x+.375,y,door.z+.014,.045,.04,.095,'#636f70');
+    box(door.x+.37,.86,door.z+.104,.055,.58,.035,'#39494c');
+  }else{
+    const z=door.z-.002;
+    for(const panel of pubRearDoorPanels(door,['STAFF','ONLY'])){
+      // Copy the pub plaque and its letters onto the shorter office door.
+      const {x,w,h,color}=panel;
+      if(color!=='#24232b'&&color!=='#eee0bb')continue;
+      const y=panel.y-2.065+1.4;
+      face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
+    }
+    box(door.x+.33,.96,door.z-.08,.12,.035,.08,'#525e60');
+  }
+}
+
+function drawOffice({box,face}){
   box(0,-.1,0,width,.1,depth,'#8e9291');
   box(0,3.05,0,width,.08,depth,'#eeeae3');
   for(const x of [-.1,width]){
@@ -315,22 +343,6 @@ function drawOffice({box,cylinder,face,rod}){
       box(start,0,entry?door.z:door.z-.012,end-start,.12,.012,'#798582');
     }
     box(left,door.height,wallZ,right-left,3.05-door.height,.1,'#d9d7cc');
-    box(left,0,wallZ,right-left,door.height,.1,entry?'#a5b5b4':'#ac9076');
-    if(entry){
-      box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
-      for(const y of [.91,1.35])box(door.x+.375,y,door.z+.014,.045,.04,.095,'#636f70');
-      box(door.x+.37,.86,door.z+.104,.055,.58,.035,'#39494c');
-    }else{
-      const z=door.z-.002;
-      for(const panel of pubRearDoorPanels(door,['STAFF','ONLY'])){
-        // Copy the pub plaque and its letters onto the shorter office door.
-        const {x,w,h,color}=panel;
-        if(color!=='#24232b'&&color!=='#eee0bb')continue;
-        const y=panel.y-2.065+1.4;
-        face([{x,y,z},{x:x+w,y,z},{x:x+w,y:y+h,z},{x,y:y+h,z}],color);
-      }
-      box(door.x+.33,.96,door.z-.08,.12,.035,.08,'#525e60');
-    }
   }
   for(const x of [2,5.6])box(x,3.01,2,.4,.04,2.5,'#fff8dc');
   for(const [x,flat] of [[.65,false],[3.58,true]]){
@@ -341,28 +353,24 @@ function drawOffice({box,cylinder,face,rod}){
   const {x,z,w,d}=desk;
   box(x,.74,z,w,.09,d,'#a38a70','#bfaa90');
   for(const leg of [x+.07,x+w-.13])box(leg,0,z+.07,.07,.74,d-.14,'#666e70');
-  drawWorkstation(box,face,rod,x+.52,z);
   drawHeels(box,face);
   box(x+1.6,.833,z+.22,.33,.023,.26,'#eee9dc');
 
   const side=sideDesk;
   box(side.x,.74,side.z,side.w,.09,side.d,'#a38a70','#bfaa90');
   for(const end of [.07,side.d-.13])box(side.x+.07,0,side.z+end,side.w-.14,.74,.06,'#666e70');
-  // Rotate the workstation so the screen faces the side clerk at low X.
-  const farEdge=side.x+side.w,stationZ=seatZ-.6;
-  const sidePoint=p=>({...p,x:farEdge-p.z,z:stationZ+p.x});
-  drawWorkstation(
-    (x,y,z,w,h,d,color)=>box(farEdge-z-d,y,stationZ+x,d,h,w,color),
-    (points,...style)=>face(points.map(sidePoint),...style),
-    (a,b,...style)=>rod(sidePoint(a),sidePoint(b),...style),
-    0,0
-  );
+}
+
+function drawDispenser({box,cylinder}){
   box(cooler.x-.29,0,cooler.z-.295,.58,.9,.59,'#d6dbd5');
   box(cooler.x-.302,.47,cooler.z-.22,.012,.29,.44,'#677d80');
   for(const [tz,color] of [[-.135,'#718fa9'],[.075,'#bf796b']])box(cooler.x-.362,.69,cooler.z+tz,.06,.07,.07,color);
   cylinder(cooler.x,.9,cooler.z-.005,.13,.11,'#819fa8');
   cylinder(cooler.x,1.01,cooler.z-.005,.235,.4,'#92b9c6','#b4d0d3');
   cylinder(cooler.x,1.41,cooler.z-.005,.23,.04,'#b4d0d3','#b4d0d3',.19);
+}
+
+function drawBin({cylinder}){
   cylinder(bin.x,0,bin.z,.17,.43,'#687271','#818b86',.21);
   cylinder(bin.x,.431,bin.z,.18,.004,'#353e40');
 }
@@ -446,15 +454,44 @@ export function createEstateOffice(){
   vessel.add(water);
   vessel.rotation.set(.24,0,-.08);
   heldScene.add(vessel);
+  const picker=new Raycaster();
+  const aim=new Vector2();
+  const pickable=[];
   const office=createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
     drawRoom:withRoundPrimitives(drawOffice),
-    createExtras({scene,builder,material}){
+    createExtras({scene,room,builder,material,artwork}){
+      // Untagged room geometry occludes the interactive meshes behind it.
+      pickable.push(room);
+      const station=new Group();
+      const stationGeometry=builder.build(withRoundPrimitives(({box,face,rod})=>drawWorkstation(box,face,rod,0,0)),{
+        onTexture(vertices,color,image){station.add(artwork.mesh(vertices,image));}
+      });
+      station.add(new Mesh(stationGeometry,material));
+      for(const placement of stations){
+        const group=station.clone();
+        group.position.copy(placement.position);
+        group.quaternion.copy(placement.quaternion);
+        for(const mesh of group.children)mesh.userData.target={type:'computer',reach:1.9};
+        pickable.push(...group.children);
+        scene.add(group);
+      }
+      const fixtures=[
+        ['bin',drawBin,2],['dispenser',drawDispenser,1.9],
+        ['exit',parts=>drawEstateDoor(parts,estateExit),3],
+        ['back-door',parts=>drawEstateDoor(parts,estateBackDoor),2]
+      ].map(([type,draw,reach])=>{
+        const mesh=new Mesh(builder.build(withRoundPrimitives(draw)),material);
+        mesh.userData.target={type,reach};
+        scene.add(mesh);pickable.push(mesh);
+        return mesh;
+      });
       const models=[[drawSideChair,sideClerk],[drawMainChair,clerk]];
       const meshes=[...models,...models].map(([draw,origin],i)=>{
         const geometry=builder.build(withRoundPrimitives(parts=>draw(parts,i<2)));
         geometry.translate(-origin.x,0,origin.z);
         const mesh=new Mesh(geometry,material);
-        scene.add(mesh);
+        mesh.userData.target={type:i<2?'staff':'chair',reach:2};
+        scene.add(mesh);pickable.push(mesh);
         return mesh;
       });
       return {
@@ -469,17 +506,26 @@ export function createEstateOffice(){
           const staff=officeChairs(currentVenue),customers=estateCustomerChairs(currentVenue),now=performance.now();
           meshes.forEach((mesh,i)=>{
             const chair=i<2?staff[i]:customers[i-2];
+            mesh.userData.target.chair=chair;
             mesh.position.set(chair.x,0,-chair.z);
             mesh.rotation.y=i<2?chairAngle(chair,now):(i===2?Math.PI/2:Math.PI)-chair.angle;
           });
         },
         dispose(){
-          for(const mesh of meshes)mesh.geometry.dispose();
+          stationGeometry.dispose();
+          for(const mesh of [...meshes,...fixtures])mesh.geometry.dispose();
           water.geometry.dispose();water.material.dispose();
           vessel.geometry.dispose();plastic.dispose();heldScene.clear();
         }
       };
     }
   });
-  return {...office,heldScene};
+  function target(){
+    picker.setFromCamera(aim,office.camera);
+    picker.far=3;
+    const hit=picker.intersectObjects(pickable,false)[0];
+    const selected=hit?.object.userData.target;
+    return selected&&hit.distance<=selected.reach?selected:null;
+  }
+  return {...office,heldScene,target};
 }

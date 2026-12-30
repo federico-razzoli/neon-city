@@ -110,7 +110,7 @@ export function createThreeInteriorScene({name,viewport=NATIVE_VIEW,drawRoom,cre
   const carriedCones=createThreeCarriedIceCreams(scene);
   function update(frame){
     if(disposed)throw new Error('Interior scene has been disposed.');
-    updateInteriorCamera(camera,{position:frame.player,eye:frame.eye,pitch:frame.windowView?.pitch??frame.playerSeat?.pitch??0});
+    updateInteriorCamera(camera,{position:frame.player,eye:frame.eye,pitch:frame.insideEstate?frame.estatePitch??0:frame.windowView?.pitch??frame.playerSeat?.pitch??0});
     extras?.update?.(frame);
     // Native collectible renderers are created lazily and share templates and
     // instance buffers across matching drops. Natural outdoor objects stay out
