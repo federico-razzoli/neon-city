@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {facingClerkBehindDesk} from './clerk-interaction.js';
 import {doorwayTarget,nearestFloorTarget,nearestSurfaceTarget} from './three-floor-targets.js';
-import {estateFrontDoorCenter} from './takeaway-frontage.js';
+import {createStorefrontStreet} from './three-storefront-street.js';
+import {estateFrontDoorCenter,frontageEntrance,frontageVenue} from './takeaway-frontage.js';
 import {pubRearDoorPanels} from './pub-interior.js';
-import {Box3,Vector3,CylinderGeometry,DoubleSide,Group,Raycaster,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
+import {Box3,PlaneGeometry,Vector3,CylinderGeometry,DoubleSide,Group,Raycaster,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
@@ -11,6 +12,11 @@ import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
 const width=8,depth=6.6;
 export const estateExit={x:width*estateFrontDoorCenter/80,z:0,halfWidth:.52,height:2.1},estateBackDoor={x:6.95,z:depth,halfWidth:.52,height:2.1};
 export const estateSpawn={x:estateExit.x,z:.85,angle:0};
+const pane={x:estateExit.x-.43,y:.82,z:0,w:.86,h:estateExit.height-.82-.08};
+const displayPane={x:estateExit.x-3.46,y:.82,z:0,w:2.48,h:1.32,trim:.065,color:'#324e58'};
+export const estateStreetEntrance=venue=>frontageEntrance(venue,frontageVenue(venue,true)==='HOMES 4 ALL');
+const storefront={panes:[pane,displayPane],doorX:estateExit.x,wallFor:estateStreetEntrance,
+  preparationPoints:[[estateSpawn.x,estateSpawn.z],[displayPane.x+displayPane.w/2,estateSpawn.z]]};
 const desk={x:2.1,z:4.65,w:3.8,d:.88};
 const sideDesk={x:1,z:1.55,w:.95,d:3.15};
 const seatX=sideDesk.x-.32,seatZ=sideDesk.z+sideDesk.d/2;
@@ -309,12 +315,16 @@ function drawHeels(box,face){
 function drawEstateDoor({box,face},door){
   const entry=door===estateExit,wallZ=entry?door.z-.1:door.z;
   const left=door.x-door.halfWidth,right=door.x+door.halfWidth;
-  box(left,0,wallZ,right-left,door.height,.1,entry?'#a5b5b4':'#ac9076');
   if(entry){
-    box(left+.09,.82,door.z,.86,1.2,.014,'#829da2');
+    const top=pane.y+pane.h,end=pane.x+pane.w;
+    for(const [x,y,w,h] of [[left,0,pane.x-left,door.height],[end,0,right-end,door.height],
+      [pane.x,0,pane.w,pane.y],[pane.x,top,pane.w,door.height-top]]){
+      box(x,y,wallZ,w,h,.1,'#a5b5b4');
+    }
     for(const y of [.91,1.35])box(door.x+.375,y,door.z+.014,.045,.04,.095,'#636f70');
     box(door.x+.37,.86,door.z+.104,.055,.58,.035,'#39494c');
   }else{
+    box(left,0,wallZ,right-left,door.height,.1,'#ac9076');
     const z=door.z-.002;
     for(const panel of pubRearDoorPanels(door,['STAFF','ONLY'])){
       // Copy the pub plaque and its letters onto the shorter office door.
@@ -338,7 +348,17 @@ function drawOffice({box,face}){
     const entry=door===estateExit,wallZ=entry?door.z-.1:door.z;
     const left=door.x-door.halfWidth,right=door.x+door.halfWidth;
     for(const [x,w] of [[0,left],[right,width-right]]){
-      box(x,0,wallZ,w,3.05,.1,'#d9d7cc');
+      if(entry&&x===0){
+        const {x:start,y,w:opening,h,trim,color}=displayPane;
+        const end=start+opening,top=y+h;
+        for(const [sx,sy,sw,sh] of [[0,0,start,3.05],[end,0,left-end,3.05],
+          [start,0,opening,y],[start,top,opening,3.05-top]]){
+          box(sx,sy,wallZ,sw,sh,.1,'#d9d7cc');
+        }
+        for(const sx of [start-trim,end])box(sx,y,0,trim,h,.045,color);
+        box(start-trim,top,0,opening+2*trim,trim,.045,color);
+        box(start-trim,y-trim,0,opening+2*trim,trim,.085,color);
+      }else box(x,0,wallZ,w,3.05,.1,'#d9d7cc');
       const start=Math.max(.012,x),end=Math.min(width-.012,x+w);
       box(start,0,entry?door.z:door.z-.012,end-start,.12,.012,'#798582');
     }
@@ -446,7 +466,7 @@ function drawSideChair(parts,occupied=true){
   for(const eye of [.81,.94])suitPart(.058,1.67,eye,.01,.021,.025,'#403938');
 }
 
-export function createEstateOffice(){
+export function createEstateOffice({streetScene}={}){
   const heldScene=new Scene();
   const plastic=new MeshBasicMaterial({color:0xe6f4f6,transparent:true,opacity:.36,depthWrite:false,side:DoubleSide});
   const vessel=new Mesh(new CylinderGeometry(.081,.055,.19,18,1,true),plastic);
@@ -460,6 +480,18 @@ export function createEstateOffice(){
   const office=createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
     drawRoom:withRoundPrimitives(drawOffice),
     createExtras({scene,room,builder,material,artwork}){
+      const street=createStorefrontStreet(scene,storefront,{streetScene});
+      const paneGeometry=new PlaneGeometry(1,1);
+      const paneMaterial=new MeshBasicMaterial({
+        color:'#9cb6b1',transparent:true,opacity:.27,side:DoubleSide,depthWrite:false
+      });
+      for(const opening of storefront.panes){
+        const glass=new Mesh(paneGeometry,paneMaterial);
+        glass.scale.set(opening.w,opening.h,1);
+        glass.position.set(opening.x+opening.w/2,opening.y+opening.h/2,-opening.z);
+        if(opening===pane)glass.userData.target={type:'exit',reach:3};
+        scene.add(glass);pickable.push(glass);
+      }
       // Untagged room geometry occludes the interactive meshes behind it.
       pickable.push(room);
       const station=new Group();
@@ -495,7 +527,10 @@ export function createEstateOffice(){
         return mesh;
       });
       return {
-        update({currentVenue,player}){
+        prepare:(renderer,frame)=>street.prepare(renderer,frame),
+        update(frame){
+          street.update(frame);
+          const {currentVenue,player}=frame;
           if(player.estateWater){
             const level=Math.ceil(5*player.estateWater.remaining/waterDuration)/5;
             water.visible=level>0;
@@ -512,6 +547,7 @@ export function createEstateOffice(){
           });
         },
         dispose(){
+          street.dispose();paneGeometry.dispose();paneMaterial.dispose();
           stationGeometry.dispose();
           for(const mesh of [...meshes,...fixtures])mesh.geometry.dispose();
           water.geometry.dispose();water.material.dispose();

@@ -1,5 +1,5 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,nearbyEstateTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,standFromEstateChair,moveInEstateOffice} from './estate-office.js';
+import {estateSpawn,estateStreetEntrance,nearbyEstateTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,standFromEstateChair,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -1759,8 +1759,8 @@ function tick(now){
       }
     }
     const roofObserver=insideResidential&&threeRenderer?.residentialHall?.streetObserver(player);
-    if(roofObserver||insideFries||insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
-      const wall=roofObserver?null:hotelCorridor?corridorStreetWall():insideFries?currentVenue.friesShop.door:insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
+    if(roofObserver||insideEstate||insideFries||insideCafe||insideBookshop||insideBlueNote||hotelCorridor){
+      const wall=roofObserver?null:hotelCorridor?corridorStreetWall():insideEstate?estateStreetEntrance(currentVenue):insideFries?currentVenue.friesShop.door:insideCafe?cafeEntrance(currentVenue):entranceWall(currentVenue);
       if(roofObserver)city.update(roofObserver.x,roofObserver.z);
       const area=populationCentre(city,roofObserver||wall,BLOCK,wall,Boolean(roofObserver));
       city.updatePopulation(area,time,null,dt,roadTraffic);

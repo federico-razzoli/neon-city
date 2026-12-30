@@ -5,11 +5,13 @@ import {createRenderCamera} from './render-camera.js';
 
 import {createVenueStreetWindow} from './three-venue-street-window.js';
 
+const viewPitch=frame=>frame.insideEstate?frame.estatePitch??0:frame.playerSeat?.pitch??0;
+
 // Conservative cones from the eye through each visible display window. Reject
 // exterior bounds before building their geometry, rather than clipping on GPU.
 export function storefrontWindowView(frame,{panes,doorX,wallFor=entranceWall,heightOffset=0}){
   const camera=createRenderCamera();
-  camera.set({position:frame.player,eye:frame.eye,pitch:frame.playerSeat?.pitch??0});
+  camera.set({position:frame.player,eye:frame.eye,pitch:viewPitch(frame)});
   const windows=panes.filter(p=>camera.boundsVisible(p.x,p.y,p.z,p.x+p.w,p.y+p.h,p.z));
   const {x:px,z:pz}=frame.player,eye=frame.eye;
   if(!windows.length)return {visible:false,boundsVisible:()=>false};
@@ -42,9 +44,9 @@ export function storefrontStreetView(frame,doorX,wallFor=entranceWall,heightOffs
   // Keep loaded chunks cached even outside the window view; draw culling
   // handles visibility. Omit the shop shell supplied by the interior.
   const chunks=new Map([...frame.city.chunks].map(([key,chunk])=>[key,{...chunk,buildings:chunk.buildings.filter(b=>b!==frame.currentVenue)}]));
-  return {transform,frame:{...frame,player,eye:frame.eye-heightOffset,insideResidential:false,city:{...frame.city,chunks},indoors:false,insideFries:false,insideCafe:false,insideBookshop:false,insideBlueNote:false,
-    playerSeat:null,windowView:{pitch:frame.playerSeat?.pitch??0},
-    skyView:{...frame.skyView,angle:player.angle,pitch:frame.playerSeat?.pitch??0}}};
+  return {transform,frame:{...frame,player,eye:frame.eye-heightOffset,insideResidential:false,city:{...frame.city,chunks},indoors:false,insideEstate:false,insideFries:false,insideCafe:false,insideBookshop:false,insideBlueNote:false,
+    playerSeat:null,windowView:{pitch:viewPitch(frame)},
+    skyView:{...frame.skyView,angle:player.angle,pitch:viewPitch(frame)}}};
 }
 
 export function createStorefrontStreet(scene,layout,options={}){
@@ -54,7 +56,7 @@ export function createStorefrontStreet(scene,layout,options={}){
     streetViewFor:frame=>storefrontStreetView(frame,layout.doorX,layout.wallFor,layout.heightOffset),
     clippingPlanes:[new Plane(new Vector3(0,0,1),0)],
     preparationViews:frame=>layout.preparationPoints.map(([x,z,eye=frame.eye])=>({
-      ...frame,eye,player:{...frame.player,x,z,angle:Math.PI},playerSeat:null
+      ...frame,eye,estatePitch:0,player:{...frame.player,x,z,angle:Math.PI},playerSeat:null
     })),
     ...options
   });
