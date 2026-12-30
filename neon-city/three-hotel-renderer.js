@@ -128,7 +128,7 @@ export function createThreeHotelRenderer(canvas,{createRenderer=options=>new THR
           renderer.clearDepth();
           composite(heldScene,heldCamera);
         }
-        if(room.heldScene&&frame.player.pubDrink&&frame.playerSeat?.tableIndex==null){
+        if(room.heldScene&&(frame.player.estateWater||(frame.player.pubDrink&&frame.playerSeat?.tableIndex==null))){
           renderer.clearDepth();
           composite(room.heldScene,heldCamera);
         }

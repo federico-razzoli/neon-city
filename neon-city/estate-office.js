@@ -2,7 +2,8 @@
 import {facingClerkBehindDesk} from './clerk-interaction.js';
 import {estateFrontDoorCenter} from './takeaway-frontage.js';
 import {pubRearDoorPanels} from './pub-interior.js';
-import {Mesh,Vector2} from './vendor/three/three.module.js';
+import {nearestSurfaceTarget} from './three-floor-targets.js';
+import {CylinderGeometry,DoubleSide,Mesh,MeshBasicMaterial,Scene,Vector2} from './vendor/three/three.module.js';
 import {createThreeInteriorScene,CLOSE_WALL_VIEW} from './three-interior-scene.js';
 import {withRoundPrimitives} from './three-round-primitives.js';
 import {floorBounds,stepHotelMovement} from './three-hotel-spatial.js';
@@ -18,7 +19,29 @@ const cooler={x:width-skirtingDepth-.29,z:4.54};
 const bin={x:width-skirtingDepth-.21,z:cooler.z-.295-.08-.21};
 const clerk={x:desk.x+1.9,z:desk.z+1.17,radius:.32};
 const sideClerk={x:seatX,z:seatZ,radius:.32};
-export function spinEstateChair(player,venue){
+function fixture(type,x,z,w,d){
+  return {type,minX:x,maxX:x+w,minZ:z,maxZ:z+d};
+}
+const fixtures=[
+  fixture('computer',desk.x+.52,desk.z,.95,.81),
+  fixture('computer',sideDesk.x+sideDesk.w-.81,seatZ-.6,.81,.95),
+  fixture('dispenser',cooler.x-.32,cooler.z-.30,.61,.60),
+  fixture('bin',bin.x-.21,bin.z-.21,.42,.42)
+];
+export function estateFixtureTarget(player){
+  return nearestSurfaceTarget(player,fixtures,1.45)?.type;
+}
+const waterDuration=30;
+export function takeEstateWater(player){
+  player.estateWater??={remaining:waterDuration,discarding:false};
+}
+export function sipEstateWater(player,dt){
+  const vase=player.estateWater;
+  if(!vase)return;
+  vase.remaining=Math.max(0,vase.remaining-dt*(vase.discarding?waterDuration/.6:1));
+  if(vase.discarding&&vase.remaining===0)delete player.estateWater;
+}
+export function interactWithEstateStaff(player,venue){
   const [side,main]=officeChairs(venue);
   // Rotate the side desk so its customer edge is the low-Z edge.
   const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
@@ -28,6 +51,10 @@ export function spinEstateChair(player,venue){
     {x:side.z,z:-side.x,radius:side.radius}))chair=side;
   else return null;
 
+  if(player.estateWater){
+    delete player.estateWater;
+    return 'OK... I WILL THROW IT AWAY FOR YOU.';
+  }
   const now=performance.now();
   const previous=chair.spin;
   chair.spin={start:now,from:chairAngle(chair,now),to:(previous?.to??0)+2*Math.PI};
@@ -369,7 +396,14 @@ function drawSideChair(parts){
 }
 
 export function createEstateOffice(){
-  return createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
+  const heldScene=new Scene();
+  const plastic=new MeshBasicMaterial({color:0xe6f4f6,transparent:true,opacity:.36,depthWrite:false,side:DoubleSide});
+  const vessel=new Mesh(new CylinderGeometry(.081,.055,.19,18,1,true),plastic);
+  const water=new Mesh(new CylinderGeometry(.079,.053,.18,18),new MeshBasicMaterial({color:0x8ccde0}));
+  vessel.add(water);
+  vessel.rotation.set(.24,0,-.08);
+  heldScene.add(vessel);
+  const office=createThreeInteriorScene({name:'estate',viewport:CLOSE_WALL_VIEW,actorsFor:()=>[],
     drawRoom:withRoundPrimitives(drawOffice),
     createExtras({scene,builder,material}){
       const meshes=[[drawSideChair,sideClerk],[drawMainChair,clerk]].map(([draw,origin])=>{
@@ -380,7 +414,14 @@ export function createEstateOffice(){
         return mesh;
       });
       return {
-        update({currentVenue}){
+        update({currentVenue,player}){
+          if(player.estateWater){
+            const level=Math.ceil(5*player.estateWater.remaining/waterDuration)/5;
+            water.visible=level>0;
+            water.scale.set(.67+.33*level,level,.67+.33*level);
+            water.position.y=-.09+.09*level;
+            vessel.position.set(player.iceCream||player.fries?-.43:.43,-.405,0);
+          }
           const chairs=officeChairs(currentVenue),now=performance.now();
           meshes.forEach((mesh,i)=>{
             const chair=chairs[i];
@@ -388,8 +429,13 @@ export function createEstateOffice(){
             mesh.rotation.y=chairAngle(chair,now);
           });
         },
-        dispose(){for(const mesh of meshes)mesh.geometry.dispose();}
+        dispose(){
+          for(const mesh of meshes)mesh.geometry.dispose();
+          water.geometry.dispose();water.material.dispose();
+          vessel.geometry.dispose();plastic.dispose();heldScene.clear();
+        }
       };
     }
   });
+  return {...office,heldScene};
 }

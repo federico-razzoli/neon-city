@@ -1,5 +1,5 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,estateExit,estateBackDoor,spinEstateChair,moveInEstateOffice} from './estate-office.js';
+import {estateSpawn,estateExit,estateBackDoor,estateFixtureTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -257,6 +257,7 @@ function useDoor(forceCubicleExit=false){
     return true;
   }else if(indoors()){
     if(!(insideEstate?doorwayTarget(player,estateExit,estateExit.halfWidth):insideResidential?player.hallHeight===0&&doorwayTarget(player,hallDoor,residentialEntrance(currentVenue).halfWidth):insideFries?doorwayTarget(player,friesDoor,friesDoor.halfWidth):insideWineShop?threeRenderer?.wineShopSpatial?.target(player)==='exit':insideCafe?doorwayTarget(player,CAFE.door,1):insideBlueNote?facingBlueNoteExit(player):insideBookshop?(bookshopSpatial()?bookshopTarget()?.type==='exit':facingBookshopExit(player)):insideArcade?facingArcadeExit(player):insidePub?pubFacing('exit',facingPubExit):facingHotelExit(player)))return false;
+    if(insideEstate&&player.estateWater)return true;
     if(insidePub&&player.pubDrink){remindPlayerToFinishDrink();return true;}
     if(insideBookshop&&bookshopLife?.carried(inventory)){
       notice=4.5;noticeText=BOOK_EXIT_REPLY;keys.clear();shiftKeys.clear();startSpaceHeld=true;
@@ -1037,7 +1038,7 @@ async function debugTravel(id,park){
   if(insideFries){currentVenue.friesShop.leave(player);moneyDisplay.textContent=wallet.balance;}
   if(playerSeat?.bookshopChair)bookshopLife.stand(playerSeat.bookshopChair,inventory);
   exitVenueDialogue();
-  playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;
+  playerSeat=null;windowView=null;eye=1.65;delete player.riverWalk;delete player.pubDrink;delete player.estateWater;
   delete player.hallHeight;insideEstate=insideResidential=insideFries=insideWineShop=insideCafe=insideBlueNote=insideBookshop=insideArcade=insideHotel=insidePub=insideLavatory=false;insideCubicle=null;hotelStorage=hotelCorridor=false;hotelStairs=null;
   lobbyMusic.choose(null);pubMusic.choose(null);bookshopMusic.choose(null);blueNoteMusic.choose(null);winesMusic.choose(null);cafeMusic.choose(null);friesMusic.choose(null);
   if(venue){
@@ -1488,7 +1489,14 @@ function handleWorldInput(k,e){
       return;
     }
     if(insideEstate){
-      const reply=spinEstateChair(player,currentVenue);
+      const fixture=estateFixtureTarget(player);
+      if(fixture==='dispenser'){takeEstateWater(player);return;}
+      if(fixture==='bin'){
+        if(player.estateWater)player.estateWater.discarding=true;
+        else{notice=2.5;noticeText="I DON'T HAVE ANYTHING TO THROW AWAY.";}
+        return;
+      }
+      const reply=fixture==='computer'?'DO NOT TOUCH IT, PLEASE.':interactWithEstateStaff(player,currentVenue);
       if(reply){notice=2.5;noticeText=reply;}
       else if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2)){notice=2.5;noticeText="IT'S CLOSED.";}
       else useDoor();
@@ -1665,6 +1673,7 @@ function tick(now){
       if(service.afterOfficeLine==null&&!cafeSignClosed(service.venue)&&!service.route.length)unattendedCafes.delete(room);
     }
     shootingStars.update(cameraDt,Boolean(hotelCorridor&&windowView)||!indoors()&&(onRiverWalk(player)||Boolean(playerSeat?.cabVan)),skyView());
+    sipEstateWater(player,dt);
     eatFries(player,dt);
     ageCarriedIceCream(player,dt);ageCarriedIceCream(activeCompanion,dt);
     time+=dt;hitCooldown=Math.max(0,hitCooldown-dt);shake=Math.max(0,shake-dt*12);notice=Math.max(0,notice-dt);
