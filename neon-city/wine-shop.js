@@ -8,6 +8,25 @@ export const wineShelfReplies=[
   'ROMULAN BEER... WHATEVER IT IS.'
 ];
 
+const bottles={
+  'terrible-wine':'TERRIBLE WINE',
+  'white-wine':'WHITE WINE',
+  'red-wine':'RED WINE',
+  'french-wine':'FRENCH WINE',
+  'italian-wine':'ITALIAN WINE',
+  'romulan-beer':'ROMULAN BEER'
+};
+export function winePurchases(wallet,inventory){
+  return Object.fromEntries(Object.entries(bottles).map(([id,name])=>[id,(_count,price)=>{
+    const complimentary=wallet.pence<price;
+    if(complimentary&&(id!=='terrible-wine'||inventory.items.some(item=>item.bottle||item.id==='pastis-bottle')))return false;
+    inventory.take({id,name,bottle:true,description:`A BOTTLE OF ${name}.`});
+    if(complimentary)return 'complimentary';
+    wallet.pence-=price;
+    return true;
+  }]));
+}
+
 export function facingFlankShopDoor(player,buildings){
   const local={x:player.z,z:player.x,angle:Math.PI/2-player.angle};
   return buildings.find(b=>{

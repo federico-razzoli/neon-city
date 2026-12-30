@@ -50,7 +50,7 @@ export class Inventory{
       const stack=this.items.find(entry=>entry.id===item.id);
       if(stack){stack.count+=item.count;return TAKEN;}
     }
-    if(this.items.some(entry=>entry.id===item.id))return ALREADY_HAVE_ONE;
+    if(!item.bottle&&this.items.some(entry=>entry.id===item.id))return ALREADY_HAVE_ONE;
     this.items.push(item);
     return TAKEN;
   }

@@ -37,6 +37,8 @@ export async function loadConversations(url,items=[],signal,purchases={}){
     if(!blocks.length)fail('Missing conversation block');
     const insufficientFunds=node.querySelector(':scope > insufficientFunds');
     const declined=insufficientFunds?lines(insufficientFunds):[];
+    const houseOffer=node.querySelector(':scope > complimentary');
+    const complimentary=houseOffer?lines(houseOffer):[];
     const script=blocks.map(block=>Array.from(block.children,element=>{
       const ask=element.getAttribute('ask');
       if(element.tagName!=='choice'||!ask)fail('Expected a choice with an ask attribute');
@@ -49,7 +51,11 @@ export async function loadConversations(url,items=[],signal,purchases={}){
         if(!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(price)||price<1)
           fail(`Invalid quantity or price for "${ask}"`);
         if(!declined.length)fail(`Missing insufficientFunds reply for "${ask}"`);
-        choice.answer=()=>purchases[item](count,price)?answer:declined;
+        choice.answer=()=>{
+          const outcome=purchases[item](count,price);
+          if(outcome==='complimentary')return complimentary;
+          return outcome?answer:declined;
+        };
       }
       for(const key of ['needs','unless','marks','starts']){
         if(element.hasAttribute(key))choice[key]=element.getAttribute(key);

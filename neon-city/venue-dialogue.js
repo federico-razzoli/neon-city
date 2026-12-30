@@ -9,6 +9,7 @@ const venues={
   'MIDNITE BOOKS':{id:'bookshop',hasConversationXml:false},
   HOTEL:{id:'hotel',hasConversationXml:true},
   ARCADE:{id:'arcade',hasConversationXml:true},
+  WINES:{id:'wines',hasConversationXml:true},
   FRIES:{id:'fries',hasConversationXml:true},
   CAFE:{id:'cafe',hasConversationXml:false},
 };

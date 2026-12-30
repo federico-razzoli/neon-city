@@ -70,16 +70,24 @@ export function createThreeWineShopScene(){
         return alongZ?box(x+v,y,z+u,d,h,w,color):box(x+u,y,z+v,w,h,d,color);
       }
       const back=front?0:.38,lip=front ? .38 : 0;
-      const base=fitting(0,0,0,length,.15,.42,'#7d8781');
-      fitting(0,.14,back,length,2.1,.04,'#9ca9a1');
-      for(let bay=0;bay<=bays;bay++)fitting(Math.min(bay*1.18,length-.035),.15,back,.035,2.14,.04,'#677970');
+      const baseHeight=.125,postWidth=.035;
+      const base=fitting(0,0,0,length,baseHeight,.42,'#7d8781');
+      // Infill panels fit between the posts, so each visible face belongs to one part.
+      for(let bay=0;bay<=bays;bay++){
+        const u=Math.min(bay*1.18,length-postWidth);
+        fitting(u,baseHeight,back,postWidth,2.29-baseHeight,.04,'#677970');
+        if(bay<bays){
+          const next=Math.min((bay+1)*1.18,length-postWidth);
+          fitting(u+postWidth,baseHeight,back,next-u-postWidth,2.24-baseHeight,.04,'#9ca9a1');
+        }
+      }
       for(let row=0;row<5;row++){
         const y=.19+row*.48;
-        fitting(0,y-.045,0,length,.045,.42,'#cad1c9');
+        fitting(0,y-.045,.04,length,.045,.34,'#cad1c9');
         fitting(0,y-.065,lip,length,.045,.04,'#73857c');
         for(let bay=0;bay<bays;bay++)for(let group=0;group<2;group++){
           const u=bay*1.18+group*.57;
-          fitting(u+.14,y-.057,front ? .419 : -.006,.13,.038,.007,ivory);
+          fitting(u+.14,y-.057,front ? .42 : -.007,.13,.038,.007,ivory);
           const style=(bay*2+group+row)%colors.length;
           for(let n=0;n<3;n++)for(const v of [.12,.29]){
             const across=u+.1+n*.168;
@@ -224,12 +232,16 @@ function createWineShopSpatial(solids,targets,desk,clerk){
       ray.direction.set(Math.sin(player.angle),0,-Math.cos(player.angle));
       let nearest=null,reach=2;
       for(const {footprint,type} of targets){
-        if(type==='clerk'&&(player.x<=desk.max.x||ray.origin.z<desk.min.z||ray.origin.z>desk.max.z))continue;
+        let kind=type;
+        if(type==='clerk'){
+          if(player.x<desk.min.x&&ray.intersectBox(desk,block)&&Math.abs(block.x-desk.min.x)<1e-6)kind='wine-clerk';
+          else if(player.x<=desk.max.x||ray.origin.z<desk.min.z||ray.origin.z>desk.max.z)continue;
+        }
         if(!ray.intersectBox(footprint,hit))continue;
         const distance=ray.origin.distanceTo(hit);
         if(distance>reach)continue;
         if(type==='shelf'&&ray.intersectBox(desk,block)&&ray.origin.distanceTo(block)<distance)continue;
-        nearest=type;reach=distance;
+        nearest=kind;reach=distance;
       }
       return nearest;
     }

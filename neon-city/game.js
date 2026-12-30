@@ -76,7 +76,7 @@ import {cafeSpatial} from './three-cafe-spatial.js';
 import {nearestFloorTarget,doorwayTarget} from './three-floor-targets.js';
 import {CafeService,consumptionTime} from './cafe-service.js';
 import {cafeSignClosed} from './cafe-door-sign.js';
-import {wineShopSpawn,facingFlankShopDoor,wineShelfReplies} from './wine-shop.js';
+import {winePurchases,wineShopSpawn,facingFlankShopDoor,wineShelfReplies} from './wine-shop.js';
 import {CAFE,cafeEntrance,cafeOfficeReply,cafeReply,facingFrontShopDoor,facingCafeSink,facingCafeToilet,cafeTapVolume,toggleCafeBathDoor,toggleCafeLight,useCafeStaffDoor,takeCafeTissue} from './cafe-interior.js';
 import {BOOKSHOP,facingBookshopDoor,facingBookshopExit,facingBookshopSeat,facingBookseller,booksellerTalk,BOOK_EXIT_REPLY,bookshopReply,moveInBookshop} from './midnite-interior.js';
 import {BookshopLife} from './midnite-life.js';
@@ -323,6 +323,7 @@ function friesShopFor(venue){
 function enterVenue(venue,flank=false){
   const shop=venue.sign==='CAFE'?frontageVenue(venue,flank):venue.sign;
   enterVenueDialogue(shop,{
+    ...(shop==='WINES'?winePurchases(wallet,inventory):{}),
     'arcade-token':(count,price)=>buyArcadeTokens(wallet,inventory,count,price),
     'plain-fries':(_,price)=>venue.friesShop.buy(player,wallet,price),
     'topped-fries':(_,price)=>venue.friesShop.buy(player,wallet,price,staffTalk.marks)
@@ -609,7 +610,7 @@ function drawInventoryObject(item,{face,quad,box}){
   else if(item.id==='arcade-token')drawDroppedToken(position,face);
   else if(item.id==='lamp')drawHotelLamp(0,0,0,box);
   else if(item.id==='backpack')previewBackpack(position,face);
-  else if(item.id==='pastis-bottle')drawPastisBottle(position,box,face);
+  else if(item.bottle||item.id==='pastis-bottle')drawPastisBottle(position,box,face);
   else if(item.id==='marijuana-plant')drawMarijuanaPlant(position,box,face);
   else if(item.id==='magic-boot')drawMagicBoot(position,box);
   else if(item.id==='arbre-magique')drawArbreMagique(position,face,{upright:true});
@@ -1518,6 +1519,10 @@ function handleWorldInput(k,e){
     if(insideWineShop){
       const target=threeRenderer?.wineShopSpatial?.target(player);
       if(target==='exit'){useDoor();return;}
+      if(target==='wine-clerk'){
+        talkToVenueCharacter('wine-clerk',()=>insideWineShop&&threeRenderer?.wineShopSpatial?.target(player)==='wine-clerk',null);
+        return;
+      }
       const reply=target==='shelf'?randomReply(wineShelfReplies):target==='clerk'?CLERK_SIDE_REPLY:target==='till'?TILL_REPLY:target==='desk'?'DO NOT TOUCH, PLEASE.':null;
       if(reply){notice=2.5;noticeText=reply;}
       return;

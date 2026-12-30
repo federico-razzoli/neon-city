@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <interactive id="wine-clerk" label="Talk to the wine shop clerk">
+    <insufficientFunds>
+      <line>COME BACK WHEN YOU HAVE THE MONEY, PAL.</line>
+    </insufficientFunds>
+    <complimentary>
+      <line>YOU'RE HAVING A BAD TIME, ARE YOU?</line>
+      <line>THIS IS ON THE HOUSE.</line>
+    </complimentary>
+    <block id="counter">
+      <choice ask="HI!"><line>HEY!</line></choice>
+      <choice ask="WOULD YOU SUGGEST A WINE?">
+        <line>NOT REALLY.</line>
+        <line>I LIKE ALL WINES EXCEPT TERRIBLE WINES.</line>
+      </choice>
+      <choice ask="I'D LIKE A BOTTLE OF BOOZE." next="bottles"><line>WHICH ONE?</line></choice>
+      <choice ask="BYE!" ends="true"><line>SEE YA LATER.</line></choice>
+    </block>
+    <block id="bottles">
+      <choice ask="A TERRIBLE WINE (£1)" buy="terrible-wine" count="1" pricePence="100" next="counter">
+        <line>EW. TERRIBLE CHOICE. BUT THE CLIENT IS ALWAYS RIGHT.</line>
+        <line>EXCEPT WHEN WE DISAGREE.</line>
+        <line>SO, THIS ACTUALLY SUCKS.</line>
+      </choice>
+      <choice ask="A WHITE WINE (£2)" buy="white-wine" count="1" pricePence="200" next="counter">
+        <line>EXCELLENT CHOICE! HERE'S YOUR BOOZE.</line>
+      </choice>
+      <choice ask="A RED WINE (£3)" buy="red-wine" count="1" pricePence="300" next="counter">
+        <line>EXCELLENT CHOICE! HERE'S YOUR BOOZE.</line>
+      </choice>
+      <choice ask="A FRENCH WINE (£5)" buy="french-wine" count="1" pricePence="500" next="counter">
+        <line>EXCELLENT CHOICE! HERE'S YOUR BOOZE.</line>
+      </choice>
+      <choice ask="AN ITALIAN WINE (£5)" buy="italian-wine" count="1" pricePence="500" next="counter">
+        <line>EXCELLENT CHOICE! HERE'S YOUR BOOZE.</line>
+      </choice>
+      <choice ask="A ROMULAN BEER (£10)" buy="romulan-beer" count="1" pricePence="1000" next="counter">
+        <line>EXCELLENT CHOICE! HERE'S YOUR BOOZE.</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

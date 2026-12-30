@@ -33,7 +33,7 @@ export function drawDroppedObject(item,{face,quad,box},viewer=null){
   else if(item.item.id==='arcade-token')drawDroppedToken(item,face);
   else if(item.item.id==='lamp')drawHotelLamp(item.x,(item.ground??0)+.006,item.z,box);
   else if(item.item.id==='backpack')previewBackpack(item,face);
-  else if(item.item.id==='pastis-bottle')drawPastisBottle(item,box,face);
+  else if(item.item.bottle||item.item.id==='pastis-bottle')drawPastisBottle(item,box,face);
   else if(item.item.id==='marijuana-plant')drawMarijuanaPlant(item,box,face);
   else if(item.item.id==='magic-boot')drawMagicBoot(item,box);
   else if(item.item.id==='arbre-magique')drawArbreMagique(item,face);
