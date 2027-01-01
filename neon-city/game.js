@@ -450,8 +450,24 @@ function bartenderBehindBarReply(){
   }
   notice=2.5;noticeText=CLERK_SIDE_REPLY;
 }
+function useEstateWaterFixture(type){
+  if(type==='dispenser'){takeEstateWater(player);return true;}
+  if(type!=='bin')return false;
+  if(player.estateWater)player.estateWater.discarding=true;
+  else{notice=2.5;noticeText="I DON'T HAVE ANYTHING TO THROW AWAY.";}
+  return true;
+}
 function interactWhileSeated(x=0,y=0){
   if(insideEstate&&playerSeat?.estateChair){
+    const target=currentEstateTarget();
+    if(useEstateWaterFixture(target?.type))return;
+    if(target?.type==='exit'||target?.type==='back-door'){
+      notice=2.5;noticeText="I'D PREFER TO STAND UP FIRST...";return;
+    }
+    if(target?.type==='staff'){
+      const reply=interactWithEstateStaff(player,target.chair);
+      if(reply){notice=2.5;noticeText=reply;return;}
+    }
     const employee=estateEmployeeAcrossDesk(player,currentVenue);
     if(employee){
       talkToVenueCharacter(employee,()=>insideEstate&&playerSeat?.estateChair&&estateEmployeeAcrossDesk(player,currentVenue)===employee);
@@ -1518,12 +1534,7 @@ function handleWorldInput(k,e){
     if(insideEstate){
       const target=currentEstateTarget();
       const fixture=target?.type;
-      if(fixture==='dispenser'){takeEstateWater(player);return;}
-      if(fixture==='bin'){
-        if(player.estateWater)player.estateWater.discarding=true;
-        else{notice=2.5;noticeText="I DON'T HAVE ANYTHING TO THROW AWAY.";}
-        return;
-      }
+      if(useEstateWaterFixture(fixture))return;
       if((!fixture||fixture==='staff')&&estateEmployeeAcrossDesk(player,currentVenue)){
         notice=2.5;noticeText='PLEASE, HAVE A SEAT.';return;
       }
@@ -1636,9 +1647,9 @@ for(const button of document.querySelectorAll('[data-key]')){
 function currentEstateTarget(){
   if(Math.abs(estatePitch)>.01){
     const aimed=threeRenderer?.estateTarget();
-    if(aimed)return aimed;
+    if(aimed&&(aimed.type!=='chair'||aimed.chair!==playerSeat?.estateChair))return aimed;
   }
-  return nearbyEstateTarget(player,currentVenue);
+  return nearbyEstateTarget(player,currentVenue,playerSeat?.estateChair);
 }
 function tiltEstateView(delta){estatePitch=Math.max(-1.45,Math.min(1.45,estatePitch+delta));}
 const touchControls=installSeatedTouch(canvas,{

@@ -49,7 +49,7 @@ export function estateEmployeeAcrossDesk(player,venue){
   const counter={x:sideDesk.z,z:-sideDesk.x-sideDesk.w,w:sideDesk.d,d:sideDesk.w};
   return acrossCounterTarget(local,counter,{x:side.z,z:-side.x,radius:side.radius})?'jay':null;
 }
-export function nearbyEstateTarget(player,venue){
+export function nearbyEstateTarget(player,venue,riding=null){
   const fixture=nearestSurfaceTarget(player,fixtures,1.45);
   if(fixture)return fixture;
   const [side,main]=officeChairs(venue);
@@ -58,7 +58,7 @@ export function nearbyEstateTarget(player,venue){
   if(facingClerkBehindDesk(local,{z:-sideDesk.x-sideDesk.w,d:sideDesk.w},
     {x:side.z,z:-side.x,radius:side.radius}))return {type:'staff',chair:side};
   if(doorwayTarget(player,estateBackDoor,estateBackDoor.halfWidth,2))return {type:'back-door'};
-  const chair=nearestFloorTarget(player,estateCustomerChairs(venue));
+  const chair=nearestFloorTarget(player,estateCustomerChairs(venue).filter(seat=>seat!==riding));
   if(chair)return {type:'chair',chair};
   return doorwayTarget(player,estateExit,estateExit.halfWidth)?{type:'exit'}:null;
 }
@@ -140,7 +140,6 @@ export function moveInEstateOffice(actor,dx,dz,venue,onClerkBump,riding=null,can
     }
     for(const chair of chairs){
       if(chair.bounds.distanceToPoint(point)>radius)continue;
-      if(riding)return false;
       onClerkBump?.();
       const axis=chair.axis,delta=axis==='z'?z-actor.z:x-actor.x;
       const next=chair[axis]+delta;
