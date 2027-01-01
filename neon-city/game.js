@@ -1,5 +1,6 @@
 import {audioEnabled,audioVolume,setAudioSettings,saveAudioSettings,fxOutput,musicOutput} from './audio-options.js';
-import {estateSpawn,estateStreetEntrance,nearbyEstateTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,standFromEstateChair,moveInEstateOffice} from './estate-office.js';
+import {estateCardImage} from './estate-cards.js';
+import {estateSpawn,estateStreetEntrance,estateEmployeeAcrossDesk,nearbyEstateTarget,takeEstateWater,sipEstateWater,interactWithEstateStaff,standFromEstateChair,moveInEstateOffice} from './estate-office.js';
 import {CLERK_SIDE_REPLY,CLERK_BUMP_REPLY,behindClerkDesk} from './clerk-interaction.js';
 import {randomReply} from './random-reply.js';
 import {FriesShop,friesSpawn,friesDoor} from './fries.js';
@@ -450,6 +451,13 @@ function bartenderBehindBarReply(){
   notice=2.5;noticeText=CLERK_SIDE_REPLY;
 }
 function interactWhileSeated(x=0,y=0){
+  if(insideEstate&&playerSeat?.estateChair){
+    const employee=estateEmployeeAcrossDesk(player,currentVenue);
+    if(employee){
+      talkToVenueCharacter(employee,()=>insideEstate&&playerSeat?.estateChair&&estateEmployeeAcrossDesk(player,currentVenue)===employee);
+      return;
+    }
+  }
   if(!startBenchDialogue(x,y))useSeat();
 }
 function useSeat(cabSeat=null){
@@ -630,7 +638,7 @@ function openInventoryItem(){
   document.querySelector('#inventory-detail-title').textContent=examinedItem.name;
   document.querySelector('#inventory-item-description').textContent=examinedItem.description??'';
   const image=document.querySelector('#inventory-image');
-  const preview=examinedItem.newspaper?newspaperFrontPage(examinedItem.name).toDataURL():inventoryImage(examinedItem,drawInventoryObject);
+  const preview=examinedItem.estateEmployee?estateCardImage(examinedItem.estateEmployee):examinedItem.newspaper?newspaperFrontPage(examinedItem.name).toDataURL():inventoryImage(examinedItem,drawInventoryObject);
   image.hidden=!preview;image.alt=examinedItem.name;
   if(preview)image.src=preview;
   showItemActions();inventoryDetail.showModal();
@@ -1514,6 +1522,9 @@ function handleWorldInput(k,e){
         if(player.estateWater)player.estateWater.discarding=true;
         else{notice=2.5;noticeText="I DON'T HAVE ANYTHING TO THROW AWAY.";}
         return;
+      }
+      if((!fixture||fixture==='staff')&&estateEmployeeAcrossDesk(player,currentVenue)){
+        notice=2.5;noticeText='PLEASE, HAVE A SEAT.';return;
       }
       const reply=fixture==='computer'?'DO NOT TOUCH IT, PLEASE.':fixture==='staff'?interactWithEstateStaff(player,target.chair):null;
       if(reply){notice=2.5;noticeText=reply;}

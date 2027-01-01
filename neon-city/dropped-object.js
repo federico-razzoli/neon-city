@@ -16,7 +16,7 @@ import {drawArbreMagique} from './arbre-magique.js';
 export function drawDroppedObject(item,{face,quad,box},viewer=null){
   if(item.item.id==='spilled-fries')drawSpilledFries(item,face);
   else if(item.item.id==='flower')drawFlower({...item.item,...item},quad);
-  else if(['hotel-note','ticket'].includes(item.item.id))drawDroppedNote(item,face);
+  else if(item.item.estateEmployee||['hotel-note','ticket'].includes(item.item.id))drawDroppedNote(item,face);
   else if(item.item.newspaper){
     const {x,z,ground}=item,y=ground+.015;
     box(x-.15,ground+.003,z-.19,.3,.012,.38,'#bdb398','#e2d8b9');

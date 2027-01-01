@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {loadConversations} from './conversation-xml.js';
+import {estateCards} from './estate-cards.js';
 import {MAGIC_BOOT} from './magic-boot.js';
 
 // The key is the building sign. Only an explicit opt-in loads <id>-conversations.xml.
 const venues={
+  'HOMES 4 ALL':{id:'estate',hasConversationXml:true},
   'NEON PUB':{id:'pub',hasConversationXml:true},
   'BLUE NOTE':{id:'blue-note',hasConversationXml:false},
   'MIDNITE BOOKS':{id:'bookshop',hasConversationXml:false},
@@ -31,7 +33,7 @@ export function enterVenueDialogue(sign,purchases){
   const current={controller,data:null,pending:null};
   visit=current;
   const url=new URL(`./${venue.id}-conversations.xml`,import.meta.url);
-  current.pending=loadConversations(url,[MAGIC_BOOT],controller.signal,purchases).then(data=>{
+  current.pending=loadConversations(url,[MAGIC_BOOT,...estateCards],controller.signal,purchases).then(data=>{
     if(visit===current)current.data=data;
   }).catch(error=>{
     if(!controller.signal.aborted)console.error(error);

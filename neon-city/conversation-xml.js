@@ -57,7 +57,7 @@ export async function loadConversations(url,items=[],signal,purchases={}){
           return outcome?answer:declined;
         };
       }
-      for(const key of ['needs','unless','marks','starts']){
+      for(const key of ['needs','unless','needsItem','unlessItem','marks','starts']){
         if(element.hasAttribute(key))choice[key]=element.getAttribute(key);
       }
       if(element.hasAttribute('unlessAllMarks'))choice.unlessAllMarks=element.getAttribute('unlessAllMarks').trim().split(/\s+/);
@@ -75,6 +75,9 @@ export async function loadConversations(url,items=[],signal,purchases={}){
       }
       return choice;
     }));
+    if(node.getAttribute('allowGifts')==='false'){
+      for(const block of script)block.allowGifts=false;
+    }
     const gifts=Object.create(null),rules=new Map();
     for(const element of node.querySelectorAll(':scope > gifts > gift')){
       const item=element.getAttribute('item');

@@ -1,0 +1,44 @@
+<conversations>
+  <interactive allowGifts="false" id="janet" label="Talk to Janet Joyce">
+    <block id="greeting">
+      <choice ask="HI!" next="request">
+        <line>THANK YOU FOR CHOOSING HOMES 4 ALL!</line>
+        <line>HOW CAN I HELP YOU?</line>
+      </choice>
+    </block>
+    <block id="request">
+      <choice ask="I'D LIKE TO RENT A FLAT." next="goodbye">
+        <line>SORRY, YOU CAN'T. THE GAME IS STILL IN PROGRESS.</line>
+      </choice>
+    </block>
+    <block id="goodbye">
+      <choice ask="BYE!" ends="true" unlessItem="janet-card">
+        <line gives="janet-card">PLEASE, KEEP MY CARD. HAVE A GOOD NIGHT!</line>
+      </choice>
+      <choice ask="BYE!" ends="true" needsItem="janet-card">
+        <line>HAVE A GOOD NIGHT!</line>
+      </choice>
+    </block>
+  </interactive>
+  <interactive allowGifts="false" id="jay" label="Talk to Jay Jackson">
+    <block id="greeting">
+      <choice ask="HI!" next="request">
+        <line>THANK YOU FOR CHOOSING HOMES 4 ALL!</line>
+        <line>HOW CAN I HELP YOU?</line>
+      </choice>
+    </block>
+    <block id="request">
+      <choice ask="I'D LIKE TO RENT A FLAT." next="goodbye">
+        <line>SORRY, YOU CAN'T. THE GAME IS STILL IN PROGRESS.</line>
+      </choice>
+    </block>
+    <block id="goodbye">
+      <choice ask="BYE!" ends="true" unlessItem="jay-card">
+        <line gives="jay-card">PLEASE, KEEP MY CARD. HAVE A GOOD NIGHT!</line>
+      </choice>
+      <choice ask="BYE!" ends="true" needsItem="jay-card">
+        <line>HAVE A GOOD NIGHT!</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {facingClerkBehindDesk} from './clerk-interaction.js';
+import {captureEstateCard} from './estate-cards.js';
+import {acrossCounterTarget,facingClerkBehindDesk} from './clerk-interaction.js';
 import {doorwayTarget,nearestFloorTarget,nearestSurfaceTarget} from './three-floor-targets.js';
 import {createStorefrontStreet} from './three-storefront-street.js';
 import {estateFrontDoorCenter,frontageEntrance,frontageVenue} from './takeaway-frontage.js';
@@ -41,6 +42,13 @@ fixtures.push(
   {type:'dispenser',minX:cooler.x-.32,maxX:cooler.x+.29,minZ:cooler.z-.30,maxZ:cooler.z+.30},
   {type:'bin',minX:bin.x-.21,maxX:bin.x+.21,minZ:bin.z-.21,maxZ:bin.z+.21}
 );
+export function estateEmployeeAcrossDesk(player,venue){
+  const [side,main]=officeChairs(venue);
+  if(acrossCounterTarget(player,desk,main))return 'janet';
+  const local={x:player.z,z:-player.x,angle:player.angle+Math.PI/2};
+  const counter={x:sideDesk.z,z:-sideDesk.x-sideDesk.w,w:sideDesk.d,d:sideDesk.w};
+  return acrossCounterTarget(local,counter,{x:side.z,z:-side.x,radius:side.radius})?'jay':null;
+}
 export function nearbyEstateTarget(player,venue){
   const fixture=nearestSurfaceTarget(player,fixtures,1.45);
   if(fixture)return fixture;
@@ -527,7 +535,11 @@ export function createEstateOffice({streetScene}={}){
         return mesh;
       });
       return {
-        prepare:(renderer,frame)=>street.prepare(renderer,frame),
+        prepare(renderer,frame){
+          captureEstateCard(renderer,meshes[0],'jay');
+          captureEstateCard(renderer,meshes[1],'janet');
+          street.prepare(renderer,frame);
+        },
         update(frame){
           street.update(frame);
           const {currentVenue,player}=frame;
