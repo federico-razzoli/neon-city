@@ -639,6 +639,7 @@ function openInventoryItem(){
   document.querySelector('#inventory-item-description').textContent=examinedItem.description??'';
   const image=document.querySelector('#inventory-image');
   const preview=examinedItem.estateEmployee?estateCardImage(examinedItem.estateEmployee):examinedItem.newspaper?newspaperFrontPage(examinedItem.name).toDataURL():inventoryImage(examinedItem,drawInventoryObject);
+  image.classList.toggle("estate-card",Boolean(examinedItem.estateEmployee));
   image.hidden=!preview;image.alt=examinedItem.name;
   if(preview)image.src=preview;
   showItemActions();inventoryDetail.showModal();
