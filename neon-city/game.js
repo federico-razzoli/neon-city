@@ -249,6 +249,7 @@ function useDoor(forceCubicleExit=false){
         cubicleKnock.dispose();cubicleKnock=null;exitReaction=KNOCK_EXIT_TEXT;
         lavatoryLife.wait=Math.max(lavatoryLife.wait,8);
       }
+      if(lavatoryLife.cubicleBlackout)exitReaction='THAT WAS... SCARY!';
       lavatoryLife.leaveCubicle();
       Object.assign(player,outsideCubicle(insideCubicle));insideLavatory=true;
     }
