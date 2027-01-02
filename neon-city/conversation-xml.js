@@ -3,7 +3,11 @@
 export async function loadConversations(url,items=[],signal,purchases={}){
   const response=await fetch(url,{signal});
   if(!response.ok)throw new Error(`Cannot load ${url}: HTTP ${response.status}`);
-  const doc=new DOMParser().parseFromString(await response.text(),'application/xml');
+  return parseConversations(await response.text(),url,items,purchases);
+}
+
+export function parseConversations(source,url,items=[],purchases={}){
+  const doc=new DOMParser().parseFromString(source,'application/xml');
   const error=doc.querySelector('parsererror');
   if(error)throw new Error(`${url}: ${error.textContent}`);
   const inventory=new Map(items.map(item=>[item.id,item]));

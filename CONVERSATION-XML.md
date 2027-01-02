@@ -114,3 +114,11 @@ The purchase runs when the player confirms the choice. The arcade handler checks
 3. Connect each new conversation ID to its speaker or interaction. Existing examples include `talkToVenueCharacter` in [game.js](neon-city/game.js) and the pub introduction and follow-up lookups in [npc-dialogue.js](neon-city/npc-dialogue.js). A venue can also use JavaScript conversations.
 
 If a file fails to load, check the browser console. The [parser](neon-city/conversation-xml.js) reports malformed XML and errors such as duplicate IDs, unknown block destinations, unknown reward or purchase items, and missing purchase refusals.
+
+## Visual editing
+
+Open `/conversation-editor` on the Flask server. To link directly to the punk girl's interactive conversation, use `/conversation-editor?venue=pub&id=punk-pub`. Add `&kind=passive` for her introduction. **New conversation** creates an interactive placeholder in the selected venue. Use its stable ID when wiring the character interaction in game code.
+
+Select a step in the map to edit player choices, conditions, NPC lines and destinations. **Gift responses** edits the venue character's ordered offer rules. In the preview, use **Add item** to give yourself a ticket. Play from the start, offer it, and advance through the responses. Playing again retains the preview inventory and events. **Reset preview** clears them.
+
+Save updates the venue XML on disk. If another editor has saved since you opened the venue, the server rejects the overwrite. Open the editor on localhost to save directly. The API requires authentication for remote writes. Preview purchases simulate the XML price and quantity. Game-specific purchase behavior and follow-up handlers run in the game.

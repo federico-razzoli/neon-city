@@ -52,20 +52,8 @@ def main():
     PID_FILE.unlink(missing_ok=True)
     python = ROOT / ".venv/bin/python"
     interpreter = str(python)
-    try:
-        if not python.exists():
-            print("Creating virtual environment...", flush=True)
-            subprocess.run(
-                [sys.executable, "-m", "venv", str(ROOT / ".venv")],
-                cwd=ROOT, check=True,
-            )
-        print("Installing requirements...", flush=True)
-        subprocess.run(
-            [interpreter, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")],
-            cwd=ROOT, check=True,
-        )
-    except (OSError, subprocess.CalledProcessError) as exc:
-        print(f"Environment setup failed; app was not started: {exc}", file=sys.stderr)
+    if not python.exists():
+        print("Existing virtual environment required.", file=sys.stderr)
         return 1
     with LOG_FILE.open("w") as log:
         process = subprocess.Popen(
