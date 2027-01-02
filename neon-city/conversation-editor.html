@@ -2,7 +2,11 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conversation editor · Neon City</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10191c;color:#ecf2e9;font:15px/1.45 system-ui}header,main,footer{padding:18px clamp(16px,3vw,48px)}header{border-bottom:1px solid #435254}h1,h2,h3,p{margin:0 0 .6em}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}nav,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,input,textarea,select{font:inherit;color:inherit;background:#203034;border:1px solid #596b6c;padding:7px 10px;border-radius:5px}button{cursor:pointer}button:hover,button.active{border-color:#8fd4bd;background:#2d4943}button:disabled{opacity:.5;cursor:default}#save{background:#bce8c5;color:#12281e}main{display:grid;grid-template-columns:minmax(210px,1fr) minmax(290px,1.65fr) minmax(230px,1fr);gap:20px;align-items:start}section,article{background:#192629;border:1px solid #394b4d;border-radius:8px;padding:16px;min-width:0}article{margin:10px 0;background:#1c2c30}label{display:grid;gap:3px;margin:8px 0;color:#b8cdc8}textarea,input,select{max-width:100%}textarea{width:100%;min-height:66px}small,summary{color:#a9c4bd}summary{cursor:pointer}aside button{display:block;margin:5px 0;max-width:100%;text-align:left}output{display:block;padding-top:8px;color:#c4e6bb}fieldset{border:0;padding:0;margin:0}button:focus-visible,:focus-visible{outline:2px solid #ffe0a0} @media(max-width:900px){main{grid-template-columns:1fr 1.5fr}#preview{grid-column:1/-1}}@media(max-width:600px){main{display:block}section{margin-bottom:12px}}
-#map button[draggable]{cursor:grab}#map button[draggable]:active{cursor:grabbing}
+#map .step-heading,#map .reply-row{display:grid;grid-template-columns:minmax(0,1fr) 2rem;gap:4px;margin:5px 0}
+#map .step-heading button,#map .reply-row button{margin:0}
+#map .step-heading button:last-child,#map .reply-row button:last-child{text-align:center;padding:0;font-size:1.2rem}
+#map .step-heading button:first-child{overflow-wrap:anywhere}
+#map button[draggable]{cursor:grab;overflow-wrap:anywhere}#map button[draggable]:active{cursor:grabbing}
 #map li[data-drop="before"]{box-shadow:0 -2px #bce8c5}
 #map li[data-drop="after"]{box-shadow:0 2px #bce8c5}
 #map .add-reply{background:transparent;border:0;padding:3px 0;color:#a9c4bd;font-size:.875rem;text-decoration:underline;text-underline-offset:3px}

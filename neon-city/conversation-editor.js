@@ -97,8 +97,10 @@ function newBlock(){
   return block;
 }
 function editChoice(parent,node){
+  const heading=add(parent,'h2',attr(node,'ask')||'Untitled reply');
   const box=add(parent,'article');
-  field(box,node,'ask','Player reply');
+  const reply=field(box,node,'ask','Player reply');
+  reply.addEventListener('input',()=>{heading.textContent=reply.value||'Untitled reply';});
   const gates=details(box,'Visibility and choice settings');
   conditions(gates,node);
   for(const [key,label] of Object.entries({needsItem:'Requires item',unlessItem:'Hide with item',marks:'Set local mark',needsMarks:'Required local marks',unlessAllMarks:'Hide when all marks exist',starts:'Follow-up handler',id:'Choice ID'}))field(gates,node,key,label);
@@ -129,8 +131,21 @@ function map(){
   if(entry.tagName==='passive'){add(root,'p','Passive dialogue');return;}
   for(const [index,block] of blocks().entries()){
     const card=add(root,'article');
-    const btn=button(card,(index===0?'Start · ':'')+id(block),()=>{selected=block;render();});
+    const heading=add(card,'div');
+    heading.className='step-heading';
+    const btn=button(heading,(index===0?'Start · ':'')+id(block),()=>{selected=block;render();});
     btn.classList.toggle('active',selected===block);
+    const rename=button(heading,'✎',()=>{
+      const old=id(block),name=prompt('Rename step',old)?.trim();
+      if(!name||name===old)return;
+      if(blocks().some(b=>id(b)===name)){status('That step ID is already in use.');return;}
+      for(const choice of entry.querySelectorAll('choice[next]')){
+        if(attr(choice,'next')===old)choice.setAttribute('next',name);
+      }
+      set(block,'id',name);render();
+    });
+    rename.title='Rename step “'+id(block)+'”';
+    rename.setAttribute('aria-label',rename.title);
     const replies=add(card,'ul');
     let draggedChoice=null;
     function dropSide(event,item){
@@ -139,10 +154,19 @@ function map(){
     }
     for(const choice of children(block,'choice')){
       const item=add(replies,'li');
-      const reply=button(item,attr(choice,'ask')||'Untitled reply',()=>{
+      const row=add(item,'div');
+      row.className='reply-row';
+      const caption=attr(choice,'ask')||'Untitled reply';
+      const reply=button(row,caption,()=>{
         selected=block;selectedReply=choice;render();
         $('map').querySelector('[aria-current="true"]')?.focus();
       });
+      const discard=button(row,'×',()=>{
+        if(!confirm('Delete the player reply “'+caption+'” and its NPC lines?'))return;
+        choice.remove();changed();render();
+      });
+      discard.title='Delete reply “'+caption+'”';
+      discard.setAttribute('aria-label',discard.title);
       reply.draggable=true;
       reply.title='Drag to reorder within this step';
       reply.ondragstart=event=>{
@@ -200,17 +224,8 @@ function render(){
   map();
   const root=$('inspector');root.replaceChildren();
   if(selected.tagName==='block'){
-    add(root,'h2',id(selected));
-    button(root,'Rename step',()=>{
-      const old=id(selected),name=prompt('Step ID',old)?.trim();
-      if(!name||name===old)return;
-      if(blocks().some(b=>id(b)===name)){status('That step ID is already in use.');return;}
-      for(const choice of entry.querySelectorAll('choice[next]')){
-        if(attr(choice,'next')===old)choice.setAttribute('next',name);
-      }
-      set(selected,'id',name);render();
-    });
     if(selectedReply)editChoice(root,selectedReply);
+    else add(root,'h2','No player replies');
   }else if(selected.tagName==='interactive'){
     add(root,'h2','Gift responses');
     field(root,entry,'allowGifts','Offer gifts',['','true','false']);
