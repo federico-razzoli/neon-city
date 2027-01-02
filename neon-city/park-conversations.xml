@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <passive id="punk-girl">
+    <line>♪♫ COWS ARE COOL ♪</line>
+    <line>♪♫ H-BOMBS ARE COOL ♪</line>
+    <line>♪♫ THEY MESSED UP OUR CELLS ♪</line>
+    <line>♪♫ THEY FRIED OUR DNA ♪</line>
+    <line>♪♫ WE KEEP MUTATING ♪</line>
+    <line>♪♫ MOO-MUTATING ♪</line>
+    <line>♪♫ MOO-MUTATE LIKE NO TOMORROW ♪</line>
+    <line>A SONG LIKE THIS MIGHT CHANGE THE WORLD.</line>
+  </passive>
+  <passive id="teen-girl">
+    <line>I LOVE THIS PARK.</line>
+    <line>I WISH IT WERE BIGGER.</line>
+  </passive>
+  <passive id="tattooed-man">
+    <line>THIS PARK SUCKS.</line>
+  </passive>
+  <passive id="businessman">
+    <line>SORRY PAL, TIME IS MONEY.</line>
+  </passive>
+  <passive id="businesswoman">
+    <line>I CAME HERE TO RELAX.</line>
+    <line>IT DIDN'T WORK.</line>
+  </passive>
+  <passive id="robot">
+    <line>SO MANY LADYBUGS IN THIS PARK!</line>
+  </passive>
+  <passive id="mummy">
+    <line>THERE ARE LOTS OF PLACES LIKE THIS IN EGYPT.</line>
+    <line>BUT WITH LESS GRASS.</line>
+    <line>AND MORE SAND.</line>
+    <line>AND TOURISTS VISITING THE PYRAMIDS.</line>
+    <line>THEY TASTE GOOD.</line>
+    <line>I MEAN THE TOURISTS. NOT THE PYRAMIDS.</line>
+    <line>I GUESS I'M A BIT HOME-SICK.</line>
+  </passive>
+  <passive id="bald-man">
+    <line>HAVE YOU SEEN MY WIFE AROUND?</line>
+    <line>OH, WELL. I DON'T NEED HER.</line>
+  </passive>
+  <passive id="teen-nerd">
+    <line>DATABASE BENCHMARKING IS SUCH A FASCINATING SUBJECT!</line>
+    <line>ESPECIALLY WHEN IT COMES TO REPLICATION AND SHARDING.</line>
+  </passive>
+  <passive id="lisa">
+    <line>SO MANY RACISTS AND BIGOTS IN OUR GOVERNMENT!</line>
+    <line>THEY KNOW NOTHING ABOUT DEMOCRACY.</line>
+    <line>FUCKING TROGLODYTES!</line>
+    <line>SORRY. YOU CAME HERE TO RELAX, NOT TO TALK ABOUT THIS.</line>
+    <line>SEE YOU LATER.</line>
+  </passive>
+  <interactive id="punk-girl" label="Talk to the punk girl">
+    <gifts>
+      <gift item="ticket">
+        <line>WHAT DO YOU MEAN YOU HAVE A SURPRISE FOR ME?</line>
+        <line>OK, YOU HAVE MY ATTENTION... MEET ME AT THE PUB!</line>
+      </gift>
+      <gift item="any" needs="RADIOACTIVE_COWS_TICKET_MENTIONED" unless="PUNK_GIRL_HAS_TICKET">
+        <line>THIS IS NOT A TICKET FOR THE RADIOACTIVE COWS SHOW!</line>
+        <line>FIND ME ONE, IF YOU WANT TO MARRY ME.</line>
+      </gift>
+      <gift item="any">
+        <line>THANKS BUT NO THANKS.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="DO YOU LIKE THIS PARK?">
+        <line>YEAH. IT'S A BIT SMALL, THOUGH.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>MOO-MOO-BYE!</line>
+      </choice>
+    </block>
+  </interactive>
+  <interactive id="tattooed-man" label="Talk to the tattooed man">
+    <gifts>
+      <gift item="pastis-bottle">
+        <line>PASTIS SUCKS. BUT I'D BE HAPPY TO ACCEPT SOME BEER.</line>
+      </gift>
+      <gift item="flower">
+        <line>THIS FLOWER SUCKS.</line>
+        <line>IT REALLY DOES.</line>
+      </gift>
+      <gift item="pine-cone">
+        <line>THIS PINE CONE SUCKS.</line>
+        <line>IT REALLY DOES.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="I LIKE YOUR TATTOOS!">
+        <line>NAH. THEY SUCK.</line>
+      </choice>
+      <choice ask="LIFE IS GOOD">
+        <line>SURE. IF YOU LIKE THINGS THAT SUCK.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>IT WAS GREAT TALKING TO YOU!</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

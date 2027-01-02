@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<conversations>
+  <passive id="punk-girl">
+    <line>♪♫ I'M A RADIOACTIVE COW ♪</line>
+    <line>♪♫ YOU'RE A RADIOACTIVE COW ♪</line>
+    <line>♪♫ LET'S MOO TOGETHER ♪</line>
+    <line>♪♫ MOO ♪ MOO ♪ MOO ♪</line>
+    <line>♪♫ LET'S MOO FOREVER ♪</line>
+    <line>AND THEN, THERE'S THAT BEAUTIFUL CLAVICHORD SOLO...</line>
+    <line>♫ ♫ ♫ ♫ ♫ ♫ ♫</line>
+  </passive>
+  <passive id="teen-girl">
+    <line>THE GOVERNMENT SAYS THAT 2 + 2 = 5.</line>
+    <line>I THINK IT'S 4.</line>
+    <line>YOU SEE WHY IT'S IMPORTANT TO STUDY MATH?</line>
+  </passive>
+  <passive id="tattooed-man">
+    <line>THIS RIVER SUCKS.</line>
+  </passive>
+  <passive id="businessman">
+    <line>SORRY PAL, I'M IN HURRY.</line>
+  </passive>
+  <passive id="businesswoman">
+    <line>HAVE YOU MET NURSE JOY?</line>
+    <line>I THINK YOU TWO WOULD GET ALONG.</line>
+    <line>CAREFUL, THOUGH. I THINK SHE'S UP TO SOMETHING.</line>
+  </passive>
+  <passive id="robot">
+    <line>I'M HERE TO STUDY HUMANS.</line>
+    <line>I SUPPOSE I SHOULD STUDY YOU.</line>
+    <line>NO OFFENCE INTENDED, BUT I FIND YOU RATHER BORING.</line>
+  </passive>
+  <passive id="mummy">
+    <line>THIS DOESN'T LOOK LIKE EGYPT.</line>
+    <line>WHY AM I HERE?</line>
+  </passive>
+  <passive id="bald-man">
+    <line>I WAS PLANNING TO JUMP FROM A BRIDGE AND DISAPPEAR.</line>
+    <line>BUT NIGHT RIVER MADE MY MOOD BETTER.</line>
+    <line>THIS HAPPENS EVERY NIGHT.</line>
+    <line>FUCKING RIVER! I'M STILL HERE BECAUSE OF IT.</line>
+  </passive>
+  <passive id="teen-nerd">
+    <line>I LOVE REGULAR EXPRESSIONS.</line>
+    <line>I'M NOT SURE YOU CAN UNDERSTAND.</line>
+  </passive>
+  <passive id="lisa">
+    <line>I COME HERE WHEN I'M SAD.</line>
+    <line>NIGHT RIVER ALWAYS HELPS MY MOOD.</line>
+    <line>THOSE ROBOTS SCARE ME.</line>
+  </passive>
+  <interactive id="punk-girl" label="Talk to the punk girl">
+    <gifts>
+      <gift item="ticket">
+        <line>WHAT DO YOU MEAN YOU HAVE A SURPRISE FOR ME?</line>
+        <line>OK, YOU HAVE MY ATTENTION... MEET ME AT THE PUB!</line>
+      </gift>
+      <gift item="any" needs="RADIOACTIVE_COWS_TICKET_MENTIONED" unless="PUNK_GIRL_HAS_TICKET">
+        <line>THIS IS NOT A TICKET FOR THE RADIOACTIVE COWS SHOW!</line>
+        <line>FIND ME ONE, IF YOU WANT TO MARRY ME.</line>
+      </gift>
+      <gift item="any">
+        <line>THANKS BUT NO THANKS.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="I LOVE BLACK RIVER." next="river">
+        <line>I LOVE IT, TOO.</line>
+        <line>I WONDER IF IT'S RADIOACTIVE?</line>
+      </choice>
+      <choice ask="DO YOU COME HERE OFTEN?">
+        <line>YEAH. THIS PLACE IS SPECIAL.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>MOO-MOO-BYE!</line>
+      </choice>
+    </block>
+    <block id="river">
+      <choice ask="I DON'T THINK SO." next="greeting">
+        <line>OH, WELL. IT'S STILL BEAUTIFUL.</line>
+      </choice>
+    </block>
+  </interactive>
+  <interactive id="tattooed-man" label="Talk to the tattooed man">
+    <gifts>
+      <gift item="pastis-bottle">
+        <line>PASTIS SUCKS. BUT I'D BE HAPPY TO ACCEPT SOME BEER.</line>
+      </gift>
+      <gift item="flower">
+        <line>THIS FLOWER SUCKS.</line>
+        <line>IT REALLY DOES.</line>
+      </gift>
+      <gift item="pine-cone">
+        <line>THIS PINE CONE SUCKS.</line>
+        <line>IT REALLY DOES.</line>
+      </gift>
+    </gifts>
+    <block id="greeting">
+      <choice ask="I LIKE YOUR TATTOOS!">
+        <line>NAH. THEY SUCK.</line>
+      </choice>
+      <choice ask="LIFE IS GOOD">
+        <line>SURE. IF YOU LIKE THINGS THAT SUCK.</line>
+      </choice>
+      <choice ask="BYE!" ends="true">
+        <line>IT WAS GREAT TALKING TO YOU!</line>
+      </choice>
+    </block>
+  </interactive>
+</conversations>

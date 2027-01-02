@@ -18,6 +18,7 @@ If not, see <https://www.gnu.org/licenses/>.
 */
 
 import {followupFor} from './npc-dialogue.js?v=punk-girl-1';
+import {outdoorConversation} from './outdoor-dialogue.js';
 import {PassiveConversation} from './passive-conversation.js';
 import {placeLines,groundHeight} from './world.js?v=lavatory-talk-1';
 
@@ -25,7 +26,8 @@ import {placeLines,groundHeight} from './world.js?v=lavatory-talk-1';
 // starts it again from the first line, like sitting down at a pub table.
 export const TALK_MEMORY=5;
 // A contact is a walker and where they are: 'river', 'footpath', 'lavatory' or null.
-export const talksHere=({walker,place})=>placeLines(walker.type,place).length>0;
+const walkerLines=(type,place)=>outdoorConversation(type,place,'passive')??placeLines(type,place);
+export const talksHere=({walker,place})=>walkerLines(walker.type,place).length>0;
 
 // A walker with lines for their place talks to the player who blocks their
 // way. They say their first line at once, in place of the bump notice, then
@@ -34,7 +36,8 @@ export class WalkerTalk{
   constructor(random=Math.random,onStart=null){this.random=random;this.onStart=onStart;this.walker=null;this.place=null;this.conversation=null;this.apart=0;}
   start({walker,place}){
     this.walker=walker;this.place=place;
-    this.conversation=new PassiveConversation(placeLines(walker.type,place),{random:this.random,followup:followupFor(walker.type,place)});
+    const followup=outdoorConversation(walker.type,place,'interactive')??followupFor(walker.type,place);
+    this.conversation=new PassiveConversation(walkerLines(walker.type,place),{random:this.random,followup});
     this.onStart?.(walker,this.conversation);
   }
   // SPACE deliberately chooses a nearby speaker in the player's view.

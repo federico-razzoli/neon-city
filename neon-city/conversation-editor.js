@@ -395,7 +395,10 @@ async function init(){
   const response=await fetch('/conversation-editor/venues');
   if(!response.ok)throw Error('Could not load venue list.');
   const names=await response.json(),query=new URLSearchParams(location.search);
-  for(const name of names)option($('venue'),name);
+  for(const name of names){
+    const label=name.replace(/[-_]+/g,' ').replace(/\b[a-z]/g,letter=>letter.toUpperCase());
+    option($('venue'),name,label);
+  }
   $('venue').value=names.includes(query.get('venue'))?query.get('venue'):names.includes('pub')?'pub':names[0];
   await load($('venue').value,query);
 }
